@@ -3,8 +3,8 @@
 > **Scientific Integrity Rule**: Every numerical metric recorded here MUST originate strictly from an actual verified JSON run log in `experiments/logs/*.json`. Never fabricate, guess, or placeholder-fill fake experimental numbers. Not-yet-run metrics are marked explicitly as `TBD (pending Phase X)`.
 
 ## Current Status
-- **Active Phase**: Phase 1 (8M Pilot on Colab L4 — Approved & In Progress; **Phase 0 Exit Gate PASSED**)
-- **Colab Units Spent**: `0.63 / 2500.0` (`0.63 / 30.0` Phase 0; source of truth: `experiments/BUDGET_LEDGER.csv`)
+- **Active Phase**: Phase 1 (8M Pilot Pretraining Complete; NT-3 Eval & RC-PLE Motif Sanity In Progress)
+- **Colab Units Spent**: `4.57 / 2500.0` (`0.63 / 30.0` Phase 0 + `3.94 / 150.0` Phase 1 pretraining; source of truth: `experiments/BUDGET_LEDGER.csv`)
 - **Paper & Figures Sync**: Run `python3 scripts/make_figures.py` after each completed phase to regenerate `paper/generated_tables.tex` and `paper/figures/` strictly from `experiments/logs/*.json`.
 
 ---
@@ -35,13 +35,22 @@ Source logs: `experiments/logs/phase0_smoke.json`, `experiments/logs/train_phase
 
 ---
 
-## Phase 1: 8M Pilot Comparison (L4, Cap: 150 units)
-Expected logs: `experiments/logs/train_pilot_*.json`, `experiments/logs/eval_nt3_*.json`
+## Phase 1: 8M Pilot Comparison (L4, Pretraining Complete — 3.94 / 150.0 units; NT-3 Eval Pending)
+Source logs: `experiments/logs/train_phase1_summary.json`, `experiments/logs/train_pilot_deltakmer_8m.json`, `experiments/logs/train_pilot_transformer_8m.json`, `experiments/BUDGET_LEDGER.csv` (`phase1_l4_pilot_8m`, 47.3 min NVIDIA L4 `sm_89`, 22.03 GB, native `bf16`, `fla` `0.6.1`).
 
-| Run ID | Model | Params | Tokens (bp) | Val MLM Loss | Val PPL | 3-Task NT Avg MCC | Log File |
-|--------|-------|--------|-------------|--------------|---------|-------------------|----------|
-| `pilot_transformer` | B1: Dense-BiTransformer | TBD (pending Phase 1) | TBD (pending Phase 1) | TBD (pending Phase 1) | TBD (pending Phase 1) | TBD (pending Phase 1) | `TBD (pending Phase 1)` |
-| `pilot_deltakmer` | DeltaKmer (3:1 + RC-PLE) | TBD (pending Phase 1) | TBD (pending Phase 1) | TBD (pending Phase 1) | TBD (pending Phase 1) | TBD (pending Phase 1) | `TBD (pending Phase 1)` |
+- **L4 Verification**: `pytest -v tests/test_model_torch.py` **37/37 PASSED** (`177.75s`, including `test_fla_gated_deltanet_cuda_compatibility` in native `bf16`).
+- **Full GRCh38 Primary Assembly**: `3,088,269,832` total bp (`2,937,639,113` non-N bp; `682,035` valid 4,096-bp train chunks on chr1–19+X+Y, `25,360` val chunks on chr20–21, chr22 held out for test; prepared in `119.93s`).
+- **Controlled Iso-Active Setup**: `configs/pilot_8m.yaml`, `seq_len=4,096`, `bs=8 x ga=4 = 131,072 bp/step`, `500` steps (`65,536,000` bp = `65.54M` bp each), identical GRCh38 data & `seed=42`, native `bf16`, `0.66%` active backbone parameter spread (`8,465,616` vs. `8,409,792`), zero NaNs.
+
+| Run ID | Model | Active / Total Params | Tokens (bp) | Val MLM Loss | Val PPL | Mean Thr. / Peak VRAM | 3-Task NT Avg MCC | Log File |
+|--------|-------|-----------------------|-------------|--------------|---------|-----------------------|-------------------|----------|
+| `pilot_transformer_8m` | B1: `Dense-BiTransformer` | `8.41M / 8.41M` (`0` PLE) | `65.54M` | `1.18296` | `3.2640` | `67.88 kbp/s` / `7.215 GB` | TBD (pending Phase 1 eval) | `experiments/logs/train_pilot_transformer_8m.json` |
+| `pilot_deltakmer_8m` | **`DeltaKmer` (3:1 + RC-PLE, FLA 6/6)** | `8.47M / 10.70M` (`2.23M` PLE) | `65.54M` | **`1.10980`** | **`3.0337`** | `50.42 kbp/s` / `11.351 GB` | TBD (pending Phase 1 eval) | `experiments/logs/train_pilot_deltakmer_8m.json` |
+
+- **Val Trajectory (steps 100 → 200 → 300 → 400 → 500)**:
+  - `pilot_deltakmer_8m` PPL: `3.3249 → 3.1366 → 3.0956 → 3.0722 → 3.0337` (already beats Transformer's final 500-step PPL `3.2640` by step 200 = `26.21M` bp, >2.5× pretraining sample efficiency; `-0.07316` val loss / `-0.2303` val PPL = `-7.06%` relative).
+  - `pilot_transformer_8m` PPL: `3.5016 → 3.4057 → 3.3775 → 3.3326 → 3.2640`.
+- **HF Checkpoints Backed Up**: `your-hf-account/chromis-checkpoints/pilot/pilot_deltakmer_8m_final.pt`, `your-hf-account/chromis-checkpoints/pilot/pilot_transformer_8m_final.pt`.
 
 ---
 
