@@ -279,6 +279,19 @@ def test_block_sparse_long_context_memory_sanity(seq_len: int) -> None:
     assert max(diff_f, diff_r) < 1e-4, f"16k+ RC equivariance violated: {max(diff_f, diff_r)}"
 
 
+def _native_bf16_supported() -> bool:
+    """Return True only for Ampere/Ada/Hopper+ GPUs with native bf16 (excludes T4 sm_75 emulation)."""
+    if not torch.cuda.is_available():
+        return False
+    major, _ = torch.cuda.get_device_capability()
+    if major < 8:
+        return False
+    try:
+        return bool(torch.cuda.is_bf16_supported(including_emulation=False))
+    except TypeError:
+        return bool(torch.cuda.is_bf16_supported())
+
+
 @pytest.mark.skipif(not (torch.cuda.is_available() and HAS_FLA), reason="Requires CUDA + flash-linear-attention")
 def test_fla_gated_deltanet_cuda_compatibility() -> None:
     """Verify BiGatedDeltaNetMixer runs cleanly with fla.layers.GatedDeltaNet on CUDA."""
@@ -293,7 +306,7 @@ def test_fla_gated_deltanet_cuda_compatibility() -> None:
         sparse_top_k_blocks=2,
         ple_dim=32,
     )
-    dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+    dtype = torch.bfloat16 if _native_bf16_supported() else torch.float16
     model = DeltaKmerForMaskedLM(cfg, prefer_fla=True).cuda().to(dtype)
     x = torch.randint(A_ID, T_ID + 1, (2, 128), device="cuda")
     labels = torch.full_like(x, -100)
