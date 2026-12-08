@@ -339,6 +339,10 @@ By induction and final $\RCRMSNorm$, claim~(i) holds.
 For~(iii), summing $\tfrac{1}{2}(H^{(+)}_{N,i} + H^{(-)}_{N,i})$ over $i$ with $m_{L-1-i} = m_i$ re-indexes $i \mapsto L-1-i$ and swaps the two summands, leaving $\bar{h}(\RC(x)) = \bar{h}(x)$ and therefore $y(\RC(x)) = y(x)$.
 \end{proof}
 
+\begin{remark}[Empirical CUDA Verification]
+In Phase~0 CUDA FP32 verification across all five model variants (\texttt{transformer}, \texttt{bi\_ssm}, \texttt{pure\_deltanet}, \texttt{hybrid\_no\_ple}, and \ModelName{}), maximum reverse-complement equivariance error is \phaseZeroRcEquivMax{} and maximum sequence-classification invariance error is \phaseZeroRcInvMax{} (verified in \texttt{experiments/logs/phase0\_smoke.json}), confirming Proposition~\ref{prop:rc} to floating-point machine precision.
+\end{remark}
+
 \begin{proposition}[Zero MLM Target Leakage in $\RCPLE$]
 \label{prop:leak}
 Let $x \in \mathcal{V}^L$ be an unmasked DNA sequence and $\tilde{x}$ its masked input under any MLM mask set $\mathcal{M} \subseteq \{0,\dots,L-1\}$ such that $\tilde{x}_j = \texttt{<MASK>}$ for all $j \in \mathcal{M}$. Then for every scale $k \in \mathcal{K}$ and every position $i \in \{0,\dots,L-1\}$, the extracted $k$-mer indices $\kappa^{(L)}_i(\tilde{x}), \kappa^{(R)}_i(\tilde{x})$ are strictly independent of the hidden ground-truth tokens $\{x_j : j \in \mathcal{M}\}$.
@@ -648,7 +652,7 @@ All code, training configurations, evaluation harnesses, exact unit tests for RC
 \section{Model Configurations and Hyperparameters}
 \label{app:configs}
 
-Table~\ref{tab:configs} lists the exact architectural and optimization hyperparameters across all four configurations in \texttt{configs/}.
+Table~\ref{tab:configs} lists the exact architectural and optimization hyperparameters across all four configurations in \texttt{configs/}. In Phase~0 verification on a Colab Tesla T4 GPU (\texttt{configs/tiny\_smoke.yaml}, 200 steps, 6/6 FLA Triton layers active in FP16), \ModelName{} converged cleanly with zero NaNs to validation MLM loss \phaseZeroSmokeValLoss{} (perplexity \phaseZeroSmokeValPpl{}).
 
 \begin{table}[h]
   \centering

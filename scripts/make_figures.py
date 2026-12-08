@@ -1257,6 +1257,25 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
         lines.append(_macro_cmd(f"tabSixBgDelta{tag}", _fmt_signed(r.get("bg_site_delta_loss"), 4, r"\tbd{Phase 4}")))
         lines.append(_macro_cmd(f"tabSixExcessDelta{tag}", _fmt_signed(r.get("motif_vs_bg_excess_delta"), 4, r"\tbd{Phase 4}")))
 
+    # --- Phase 0 CUDA Verification Macros (from phase0_smoke.json & train_phase0_smoke_5m.json) ---
+    lines.append("")
+    lines.append("% --- Phase 0 CUDA RC-Exactness & Smoke Verification ---")
+    p0_log = _read_json(logs_dir / "phase0_smoke.json") or {}
+    p0_rc = ((p0_log.get("steps") or {}).get("rc_exactness_cuda") or {})
+    if p0_rc:
+        equiv_max = max(float(v["rc_equivariance_max_diff"]) for v in p0_rc.values() if "rc_equivariance_max_diff" in v)
+        inv_max = max(float(v["rc_invariance_max_diff"]) for v in p0_rc.values() if "rc_invariance_max_diff" in v)
+        lines.append(_macro_cmd("phaseZeroRcEquivMax", "$0.0$" if equiv_max == 0.0 else _fmt_sci(equiv_max)))
+        lines.append(_macro_cmd("phaseZeroRcInvMax", _fmt_sci(inv_max)))
+    else:
+        lines.append(_macro_cmd("phaseZeroRcEquivMax", r"\tbd{Phase 0}"))
+        lines.append(_macro_cmd("phaseZeroRcInvMax", r"\tbd{Phase 0}"))
+
+    p0_train = _read_json(logs_dir / "train_phase0_smoke_5m.json") or ((p0_log.get("steps") or {}).get("smoke_train_200") or {})
+    p0_sum = p0_train.get("summary") or {}
+    lines.append(_macro_cmd("phaseZeroSmokeValLoss", _fmt_float(p0_sum.get("best_val_loss"), 5, r"\tbd{Phase 0}")))
+    lines.append(_macro_cmd("phaseZeroSmokeValPpl", _fmt_float(p0_sum.get("best_val_ppl"), 4, r"\tbd{Phase 0}")))
+
     # --- Phase 3 Main 60M & Abstract Highlights ---
     lines.append("")
     lines.append("% --- Abstract & Phase 3 Main Model Highlights ---")
