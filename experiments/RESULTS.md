@@ -3,8 +3,8 @@
 > **Scientific Integrity Rule**: Every numerical metric recorded here MUST originate strictly from an actual verified JSON run log in `experiments/logs/*.json`. Never fabricate, guess, or placeholder-fill fake experimental numbers. Not-yet-run metrics are marked explicitly as `TBD (pending Phase X)`.
 
 ## Current Status
-- **Active Phase**: Phase 1 (8M Pilot Pretraining Complete; NT-3 Eval & RC-PLE Motif Sanity In Progress)
-- **Colab Units Spent**: `4.57 / 2500.0` (`0.63 / 30.0` Phase 0 + `3.94 / 150.0` Phase 1 pretraining; source of truth: `experiments/BUDGET_LEDGER.csv`)
+- **Active Phase**: Phase 2 (6-Way Iso-Active 25M Ablation on Colab A100 — **Phase 1 Exit Gate PASSED**)
+- **Colab Units Spent**: `21.41 / 2500.0` (`0.86%`; `0.63 / 30.0` Phase 0 + `20.78 / 150.0` Phase 1 [`3.94` pretrain + `16.84` eval]; source of truth: `experiments/BUDGET_LEDGER.csv`)
 - **Paper & Figures Sync**: Run `python3 scripts/make_figures.py` after each completed phase to regenerate `paper/generated_tables.tex` and `paper/figures/` strictly from `experiments/logs/*.json`.
 
 ---
@@ -35,21 +35,37 @@ Source logs: `experiments/logs/phase0_smoke.json`, `experiments/logs/train_phase
 
 ---
 
-## Phase 1: 8M Pilot Comparison (L4, Pretraining Complete — 3.94 / 150.0 units; NT-3 Eval Pending)
-Source logs: `experiments/logs/train_phase1_summary.json`, `experiments/logs/train_pilot_deltakmer_8m.json`, `experiments/logs/train_pilot_transformer_8m.json`, `experiments/BUDGET_LEDGER.csv` (`phase1_l4_pilot_8m`, 47.3 min NVIDIA L4 `sm_89`, 22.03 GB, native `bf16`, `fla` `0.6.1`).
+## Phase 1: 8M Pilot Comparison (PASSED — 20.78 / 150.0 units: 3.94 pretrain + 16.84 eval)
+Source logs: `experiments/logs/train_phase1_summary.json`, `train_pilot_deltakmer_8m.json`, `train_pilot_transformer_8m.json`, `eval_pilot_deltakmer_8m_nt3.json`, `eval_pilot_transformer_8m_nt3.json`, `eval_pilot_nt3_compare_ft.json`, `eval_pilot_nt3_compare_lp.json`, `motif_pilot_deltakmer_8m.json`, and `experiments/BUDGET_LEDGER.csv`.
 
 - **L4 Verification**: `pytest -v tests/test_model_torch.py` **37/37 PASSED** (`177.75s`, including `test_fla_gated_deltanet_cuda_compatibility` in native `bf16`).
 - **Full GRCh38 Primary Assembly**: `3,088,269,832` total bp (`2,937,639,113` non-N bp; `682,035` valid 4,096-bp train chunks on chr1–19+X+Y, `25,360` val chunks on chr20–21, chr22 held out for test; prepared in `119.93s`).
-- **Controlled Iso-Active Setup**: `configs/pilot_8m.yaml`, `seq_len=4,096`, `bs=8 x ga=4 = 131,072 bp/step`, `500` steps (`65,536,000` bp = `65.54M` bp each), identical GRCh38 data & `seed=42`, native `bf16`, `0.66%` active backbone parameter spread (`8,465,616` vs. `8,409,792`), zero NaNs.
+- **Controlled Iso-Active Pretraining Setup**: `configs/pilot_8m.yaml`, `seq_len=4,096`, `bs=8 x ga=4 = 131,072 bp/step`, `500` steps (`65,536,000` bp = `65.54M` bp each), identical GRCh38 data & `seed=42`, native `bf16`, `0.66%` active backbone parameter spread (`8,465,616` vs. `8,409,792`), zero NaNs.
 
-| Run ID | Model | Active / Total Params | Tokens (bp) | Val MLM Loss | Val PPL | Mean Thr. / Peak VRAM | 3-Task NT Avg MCC | Log File |
-|--------|-------|-----------------------|-------------|--------------|---------|-----------------------|-------------------|----------|
-| `pilot_transformer_8m` | B1: `Dense-BiTransformer` | `8.41M / 8.41M` (`0` PLE) | `65.54M` | `1.18296` | `3.2640` | `67.88 kbp/s` / `7.215 GB` | TBD (pending Phase 1 eval) | `experiments/logs/train_pilot_transformer_8m.json` |
-| `pilot_deltakmer_8m` | **`DeltaKmer` (3:1 + RC-PLE, FLA 6/6)** | `8.47M / 10.70M` (`2.23M` PLE) | `65.54M` | **`1.10980`** | **`3.0337`** | `50.42 kbp/s` / `11.351 GB` | TBD (pending Phase 1 eval) | `experiments/logs/train_pilot_deltakmer_8m.json` |
+| Run ID | Model | Active / Total Params | Tokens (bp) | Val MLM Loss | Val PPL | Mean Thr. / Peak VRAM | NT-3 FT Avg MCC | NT-3 LP Avg MCC | RC-Flip Rate | Log File |
+|--------|-------|-----------------------|-------------|--------------|---------|-----------------------|-----------------|-----------------|--------------|----------|
+| `pilot_transformer_8m` | B1: `Dense-BiTransformer` | `8.41M / 8.41M` (`0` PLE) | `65.54M` | `1.18296` | `3.2640` | `67.88 kbp/s` / `7.215 GB` | `0.4283` (`0.7824` AUROC, `66.54%` Acc) | `0.4391` (`0.7906` AUROC) | `0.00%` | `experiments/logs/train_pilot_transformer_8m.json` |
+| `pilot_deltakmer_8m` | **`DeltaKmer` (3:1 + RC-PLE, FLA 6/6)** | `8.47M / 10.70M` (`2.23M` PLE) | `65.54M` | **`1.10980`** | **`3.0337`** | `50.42 kbp/s` / `11.351 GB` | **`0.6188`** (**`0.8894`** AUROC, **`78.90%`** Acc) | **`0.4712`** (**`0.8074`** AUROC) | **`0.00%`** | `experiments/logs/train_pilot_deltakmer_8m.json` |
 
 - **Val Trajectory (steps 100 → 200 → 300 → 400 → 500)**:
   - `pilot_deltakmer_8m` PPL: `3.3249 → 3.1366 → 3.0956 → 3.0722 → 3.0337` (already beats Transformer's final 500-step PPL `3.2640` by step 200 = `26.21M` bp, >2.5× pretraining sample efficiency; `-0.07316` val loss / `-0.2303` val PPL = `-7.06%` relative).
   - `pilot_transformer_8m` PPL: `3.5016 → 3.4057 → 3.3775 → 3.3326 → 3.2640`.
+- **Per-Task NT-3 Pilot Evaluation** (3 seeds `42, 43, 44`, official `InstaDeepAI/nucleotide_transformer_downstream_tasks_revised` splits, zero test leakage, native `bf16` on L4):
+
+| NT-3 Task | `pilot_deltakmer_8m` FT MCC (AUROC) | `pilot_transformer_8m` FT MCC (AUROC) | FT Delta MCC | `pilot_deltakmer_8m` LP MCC | `pilot_transformer_8m` LP MCC | RC-Flip Rate (Both) |
+|-----------|-------------------------------------|---------------------------------------|--------------|-----------------------------|-------------------------------|---------------------|
+| `promoter_all` | **`0.7032 ± 0.0062`** (`0.9321`) | `0.6828 ± 0.0169` (`0.9164`) | `+0.0205` | **`0.7000 ± 0.0070`** | `0.6964 ± 0.0047` | `0.00%` |
+| `enhancers` | **`0.5043 ± 0.0145`** (`0.8307`) | `0.3930 ± 0.0472` (`0.7547`) | `+0.1113` | **`0.4563 ± 0.0030`** | `0.3755 ± 0.0053` | `0.00%` |
+| `splice_sites_all` | **`0.6489 ± 0.0974`** (`0.9052`) | `0.2092 ± 0.0052` (`0.6762`) | `+0.4397` | **`0.2573 ± 0.0081`** | `0.2454 ± 0.0173` | `0.00%` |
+| **Macro Avg** | **`0.6188`** (**`0.8894`**) | `0.4283` (`0.7824`) | **`+0.1905` (+44.5%)** | **`0.4712`** | `0.4391` | **`0.00%`** |
+
+- **Statistical Significance (`eval_pilot_nt3_compare_ft.json` / `eval_pilot_nt3_compare_lp.json`)**:
+  - Full Fine-Tuning: **3/3 wins**, mean diff **`+0.1905`**, paired bootstrap 95% CI `[+0.0205, +0.4397]`, `p_two_sided = 0.0355`, `p_one_sided_gt = 0.0001` (exact DP Wilcoxon `p_one_sided_gt = 0.125`, `p_two_sided = 0.25`, smallest possible for `n=3`); `max_rc_prob_abs_diff = 0.001834` (DeltaKmer) / `0.000379` (Transformer).
+  - Linear Probe: **3/3 wins**, mean diff **`+0.0321`**, paired bootstrap 95% CI `[+0.0035, +0.0809]`, `p_two_sided = 0.0386`, `p_one_sided_gt = 0.0001`; `max_rc_prob_abs_diff = 1e-6` (both).
+- **Pilot RC-PLE Interpretability & Causal Chr22 Knockout (`motif_pilot_deltakmer_8m.json`, 500-step 8M pilot)**:
+  - Layer gate `mean_abs` grew from `0.05` init to `[0.0682, 0.0663, 0.0647, 0.0640, 0.0668, 0.0685, 0.0697, 0.0906]` (deepest layer highest).
+  - Stage-specific 6-mer biological motif enrichment already emerged at 500 steps: early `gc_box` (`MW AUROC=0.7307, MW p=0.0253`), middle `kozak` (`FE=5.94x, MW AUROC=0.7970, MW p=0.0033, HG p=0.0410`), late `tata_box` (`FE=6.93x, MW AUROC=0.7392, MW p=0.0214, HG p=0.0302`).
+  - Causal knockout on real held-out `chr22` (`128 x 1,024 bp`, intact loss `1.160254` / PPL `3.19075`, motif-site loss `1.095754`, bg-site loss `1.174957`): all-PLE knockout overall `delta_loss = -0.000009` (`-0.0009%` PPL) is near zero at 500 steps, while motif sites selectively degrade (`motif_site_delta_loss = +0.000417`, `bg_site_delta_loss = -0.000106`, **`motif_vs_bg_excess_delta = +0.000523`**; 3-mer-only excess `+0.000450`, 6-mer-only excess `+0.000065`).
 - **HF Checkpoints Backed Up**: `your-hf-account/chromis-checkpoints/pilot/pilot_deltakmer_8m_final.pt`, `your-hf-account/chromis-checkpoints/pilot/pilot_transformer_8m_final.pt`.
 
 ---
