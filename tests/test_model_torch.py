@@ -22,7 +22,12 @@ from deltakmer.blocks import (  # noqa: E402
     BiAttentionMixer,
     ReferenceMamba2,
 )
-from deltakmer.config import VALID_VARIANTS, DeltaKmerConfig  # noqa: E402
+from deltakmer.config import (  # noqa: E402
+    VALID_VARIANTS,
+    DeltaKmerConfig,
+    audit_ablation_param_budget,
+    load_yaml_config,
+)
 from deltakmer.model import (  # noqa: E402
     DeltaKmerForMaskedLM,
     DeltaKmerForSequenceClassification,
@@ -37,7 +42,11 @@ def rc_batch(input_ids: torch.Tensor) -> torch.Tensor:
     return torch.flip(comp[input_ids], dims=[1])
 
 
-def _small_cfg(variant: str, gradient_checkpointing: bool = False) -> DeltaKmerConfig:
+def _small_cfg(
+    variant: str,
+    gradient_checkpointing: bool = False,
+    ple_injection_mode: str = "per_layer",
+) -> DeltaKmerConfig:
     return DeltaKmerConfig(
         variant=variant,
         d_model=32,
@@ -50,6 +59,7 @@ def _small_cfg(variant: str, gradient_checkpointing: bool = False) -> DeltaKmerC
         ssm_expand=2,
         ssm_chunk_size=16,
         use_rc_ple=(variant == "deltakmer"),
+        ple_injection_mode=ple_injection_mode,
         ple_k_values=[3, 6],
         ple_dim=16,
         gradient_checkpointing=gradient_checkpointing,
@@ -303,3 +313,88 @@ def test_fla_gated_deltanet_cuda_compatibility() -> None:
     max_diff = (logits_rc - expected_rc).abs().max().item()
     # Allow bf16 tolerance (still tight, < 5e-3)
     assert max_diff < 5e-3, f"FLA CUDA bf16 RC equivariance error too large: {max_diff}"
+
+
+@pytest.mark.parametrize("seq_len", [37, 128])
+def test_ple_input_only_ablation_mode(seq_len: int) -> None:
+    """Verify ple_injection_mode='input_only' injects RC-PLE only at layer 0, preserves exact
+    RC equivariance/invariance (< 1e-4), zero MLM leakage, and clean fwd/bwd gradients."""
+    torch.manual_seed(17)
+    cfg = _small_cfg("deltakmer", ple_injection_mode="input_only")
+    model = DeltaKmerForMaskedLM(cfg, prefer_fla=False)
+
+    # Structural check: ONLY layer 0 owns rc_ple
+    ple_flags = [layer.rc_ple is not None for layer in model.backbone.layers]
+    assert ple_flags == [True, False, False, False]
+
+    # Exact RC equivariance (< 1e-4)
+    model.eval()
+    x = torch.randint(A_ID, T_ID + 1, (2, seq_len))
+    x[:, 5] = MASK_ID
+    with torch.no_grad():
+        logits = model(x)["logits"]
+        logits_rc = model(rc_batch(x))["logits"]
+    comp = build_complement_token_map(cfg.vocab_size)
+    expected_rc = torch.flip(logits.index_select(dim=-1, index=comp), dims=[1])
+    assert (logits_rc - expected_rc).abs().max().item() < 1e-4
+
+    # Zero MLM leakage (mutate raw base before placing MASK_ID -> logits stay bit-identical)
+    x_raw1 = torch.randint(A_ID, T_ID + 1, (2, seq_len))
+    x_raw2 = x_raw1.clone()
+    x_raw2[:, 5] = A_ID + ((x_raw1[:, 5] - A_ID + 1) % 4)
+    x_raw1[:, 5] = MASK_ID
+    x_raw2[:, 5] = MASK_ID
+    with torch.no_grad():
+        assert torch.equal(model(x_raw1)["logits"], model(x_raw2)["logits"])
+
+    # Exact RC invariance on classifier
+    clf = DeltaKmerForSequenceClassification(cfg, num_labels=2, prefer_fla=False).eval()
+    with torch.no_grad():
+        c_diff = (clf(x)["logits"] - clf(rc_batch(x))["logits"]).abs().max().item()
+    assert c_diff < 1e-4
+
+    # Forward + backward
+    model.train()
+    labels = torch.full_like(x, -100)
+    labels[:, 5] = A_ID
+    loss = model(x, labels=labels)["loss"]
+    assert torch.isfinite(loss)
+    loss.backward()
+    assert model.backbone.layers[0].rc_ple.gate.grad is not None
+
+
+@pytest.mark.parametrize("variant", VALID_VARIANTS)
+def test_analytic_param_estimate_matches_torch_exact(variant: str) -> None:
+    """Verify DeltaKmerConfig.estimate_parameters() matches actual PyTorch parameter counts exactly."""
+    for mode in ("per_layer", "input_only"):
+        if variant != "deltakmer" and mode == "input_only":
+            continue
+        cfg = _small_cfg(variant, ple_injection_mode=mode)
+        model = DeltaKmerForMaskedLM(cfg, prefer_fla=False)
+        actual = model.backbone.count_parameters()
+        est = cfg.estimate_parameters(use_fla_deltanet=False)
+        assert actual["total"] == est["total"], f"{variant}/{mode}: total {actual} vs {est}"
+        assert actual["active_backbone"] == est["active_backbone"]
+        assert actual["rc_ple"] == est["rc_ple"]
+
+
+@pytest.mark.parametrize("cfg_name", ["ablation_25m.yaml", "pilot_8m.yaml"])
+def test_ablation_variants_iso_active_params_torch(cfg_name: str) -> None:
+    """Verify instantiated PyTorch models across all 5 ablation variants have <=3% active param spread."""
+    repo_root = Path(__file__).resolve().parent.parent
+    _, _, base_cfg, _ = load_yaml_config(repo_root / "configs" / cfg_name)
+    report = audit_ablation_param_budget(base_cfg, max_spread_pct=3.0, use_fla_deltanet=False)
+    assert report["within_budget"]
+
+    actives = {}
+    for variant in VALID_VARIANTS:
+        _, _, cfg_v, _ = load_yaml_config(repo_root / "configs" / cfg_name)
+        cfg_v.variant = variant
+        cfg_v.__post_init__()
+        model = DeltaKmerForMaskedLM(cfg_v, prefer_fla=False)
+        counts = model.backbone.count_parameters()
+        assert counts["active_backbone"] == report["variants"][variant]["active_backbone"]
+        actives[variant] = counts["active_backbone"]
+
+    spread_pct = 100.0 * (max(actives.values()) - min(actives.values())) / min(actives.values())
+    assert spread_pct <= 3.0, f"{cfg_name} torch active param spread {spread_pct:.2f}% > 3%: {actives}"

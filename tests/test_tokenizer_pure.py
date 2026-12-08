@@ -11,7 +11,13 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from deltakmer.config import VALID_VARIANTS, DeltaKmerConfig, load_yaml_config
+from deltakmer.config import (
+    VALID_PLE_INJECTION_MODES,
+    VALID_VARIANTS,
+    DeltaKmerConfig,
+    audit_ablation_param_budget,
+    load_yaml_config,
+)
 from deltakmer.data import apply_mlm_mask_ids
 from deltakmer.tokenizer import (
     MASK_ID,
@@ -110,6 +116,36 @@ class TestDNATokenizerAndKmers(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             DeltaKmerConfig(variant="nonexistent_variant")
+
+    def test_ple_injection_modes(self) -> None:
+        self.assertEqual(VALID_PLE_INJECTION_MODES, ("per_layer", "input_only"))
+        cfg_pl = DeltaKmerConfig(variant="deltakmer", n_layers=8, ple_injection_mode="per_layer")
+        cfg_io = DeltaKmerConfig(variant="deltakmer", n_layers=8, ple_injection_mode="input_only")
+        self.assertEqual([cfg_pl.layer_uses_rc_ple(i) for i in range(8)], [True] * 8)
+        self.assertEqual([cfg_io.layer_uses_rc_ple(i) for i in range(8)], [True] + [False] * 7)
+
+        est_pl = cfg_pl.estimate_parameters()
+        est_io = cfg_io.estimate_parameters()
+        self.assertEqual(est_pl["active_backbone"], est_io["active_backbone"])
+        self.assertEqual(est_pl["rc_ple"], 8 * est_io["rc_ple"])
+
+        with self.assertRaises(ValueError):
+            DeltaKmerConfig(variant="deltakmer", ple_injection_mode="invalid_mode")
+
+    def test_ablation_iso_active_param_budget_within_3pct(self) -> None:
+        if importlib.util.find_spec("yaml") is None:
+            self.skipTest("PyYAML not installed in local CPU environment")
+        for cfg_name in ("ablation_25m.yaml", "pilot_8m.yaml"):
+            _, _, model_cfg, _ = load_yaml_config(REPO_ROOT / "configs" / cfg_name)
+            for use_fla in (False, True):
+                report = audit_ablation_param_budget(
+                    model_cfg, max_spread_pct=3.0, use_fla_deltanet=use_fla
+                )
+                self.assertTrue(
+                    report["within_budget"],
+                    f"{cfg_name} (fla={use_fla}) active param spread {report['spread_pct']}% > 3%: {report['variants']}",
+                )
+                self.assertLessEqual(report["spread_pct"], 3.0)
 
     def test_yaml_configs_load_cleanly(self) -> None:
         if importlib.util.find_spec("yaml") is None:

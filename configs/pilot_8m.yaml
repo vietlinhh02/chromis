@@ -14,9 +14,11 @@ model:
   sparse_top_k_blocks: 6
   use_rc_equivariance: true
   use_rc_ple: true
+  ple_injection_mode: "per_layer"  # per_layer | input_only
   ple_k_values: [3, 6]
   ple_dim: 64
   mlp_ratio: 2.667
+  iso_active_params: true          # iso-match baseline FFN width to 3:1 hybrid active params (<=3% spread)
   dropout: 0.0
   max_seq_len: 4096
   gradient_checkpointing: false

@@ -69,9 +69,19 @@ class RCLinear(nn.Module):
 class RCSwiGLU(nn.Module):
     """Exact RC-equivariant SwiGLU feed-forward network with cross-strand coupling."""
 
-    def __init__(self, d_model: int, mlp_ratio: float = 2.667) -> None:
+    def __init__(
+        self,
+        d_model: int,
+        mlp_ratio: float = 2.667,
+        hidden_dim: int | None = None,
+    ) -> None:
         super().__init__()
-        hidden = int(math.ceil((d_model * mlp_ratio) / 64) * 64)
+        hidden = (
+            int(hidden_dim)
+            if hidden_dim is not None
+            else int(math.ceil((d_model * mlp_ratio) / 64) * 64)
+        )
+        self.hidden_dim = hidden
         self.gate_proj = RCLinear(d_model, hidden, bias=False)
         self.up_proj = RCLinear(d_model, hidden, bias=False)
         self.down_proj = RCLinear(hidden, d_model, bias=False)
@@ -647,7 +657,7 @@ class DeltaKmerBlock(nn.Module):
 
         self.rc_ple = (
             RCPerLayerKmerEmbedding(cfg.ple_k_values, cfg.ple_dim, cfg.d_model)
-            if cfg.use_rc_ple
+            if cfg.layer_uses_rc_ple(layer_idx)
             else None
         )
         self.norm1 = RCRMSNorm(cfg.d_model, eps=cfg.rms_norm_eps)
@@ -677,7 +687,9 @@ class DeltaKmerBlock(nn.Module):
             self.mixer = BiAttentionMixer(cfg.d_model, cfg.n_heads, sparse=False)
 
         self.norm2 = RCRMSNorm(cfg.d_model, eps=cfg.rms_norm_eps)
-        self.mlp = RCSwiGLU(cfg.d_model, mlp_ratio=cfg.mlp_ratio)
+        self.mlp = RCSwiGLU(
+            cfg.d_model, mlp_ratio=cfg.mlp_ratio, hidden_dim=cfg.mlp_hidden_dim()
+        )
 
     def forward(
         self,
