@@ -1,0 +1,1183 @@
+#!/usr/bin/env python3
+"""Publication figure & LaTeX table macro generator for DeltaKmer.
+
+Strictly enforces scientific integrity:
+  - Every experimental number written to `paper/generated_tables.tex` or plotted
+    in Figures 2-5 MUST originate from real JSON logs in `experiments/logs/*.json`.
+  - Missing logs are never guessed or placeholder-filled with fake numbers:
+    figures gracefully skip missing logs and LaTeX macros emit `\\tbd{Phase X}`.
+
+Aligned directly with the exact JSON schemas produced by:
+  - scripts/train_pretrain.py   (train_history, val_history, summary, param_counts)
+  - scripts/eval_downstream.py  (suites.nt18 / suites.gb8 / suites.vep)
+  - scripts/bench_efficiency.py (results[variant][len] / records with throughput_kbp_per_sec)
+  - scripts/analyze_kmer_ple.py (layers, stage_summary[early|middle|late], kmers['6mer'])
+
+Figure 1 (architecture schematic) contains no experimental metrics and can be
+rendered immediately via matplotlib (PDF/PNG/SVG) or pure-Python SVG fallback.
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import math
+from pathlib import Path
+from typing import Any
+
+try:
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.patches as mpatches
+    import matplotlib.pyplot as plt
+
+    HAS_MATPLOTLIB = True
+except Exception:
+    HAS_MATPLOTLIB = False
+
+try:
+    import numpy as np
+
+    HAS_NUMPY = True
+except Exception:
+    HAS_NUMPY = False
+
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_LOGS_DIR = REPO_ROOT / "experiments" / "logs"
+DEFAULT_FIGURES_DIR = REPO_ROOT / "paper" / "figures"
+DEFAULT_TABLES_OUT = REPO_ROOT / "paper" / "generated_tables.tex"
+
+# Consistent colorblind-safe Okabe-Ito palette across all figures
+VARIANT_STYLES: dict[str, dict[str, Any]] = {
+    "transformer": {"label": "B1: Dense-BiTransformer", "color": "#CC79A7", "marker": "s", "ls": "--"},
+    "bi_ssm": {"label": "B2: Bi-SSM (Caduceus-like)", "color": "#E69F00", "marker": "^", "ls": "-."},
+    "pure_deltanet": {"label": "B3: Pure-BiDeltaNet", "color": "#56B4E9", "marker": "D", "ls": ":"},
+    "hybrid_no_ple": {"label": "B4: Hybrid-BiDeltaNet-SA", "color": "#009E73", "marker": "v", "ls": "-"},
+    "deltakmer": {"label": "DeltaKmer (Ours)", "color": "#0072B2", "marker": "o", "ls": "-"},
+}
+
+VARIANT_ORDER = ["transformer", "bi_ssm", "pure_deltanet", "hybrid_no_ple", "deltakmer"]
+EFFICIENCY_LENGTHS = [1024, 4096, 16384, 32768, 65536, 131072]
+VEP_LENGTHS = [1024, 4096, 16384, 32768]
+
+NT18_CATEGORIES: dict[str, tuple[str, ...]] = {
+    "histone": (
+        "H2AFZ", "H3K27ac", "H3K27me3", "H3K36me3", "H3K4me1",
+        "H3K4me2", "H3K4me3", "H3K9ac", "H3K9me3", "H4K20me1",
+    ),
+    "promoter": ("promoter_all", "promoter_no_tata", "promoter_tata"),
+    "enhancer": ("enhancers", "enhancers_types"),
+    "splice": ("splice_sites_all", "splice_sites_acceptors", "splice_sites_donors"),
+}
+
+
+def _configure_mpl_style() -> None:
+    if not HAS_MATPLOTLIB:
+        return
+    plt.rcParams.update(
+        {
+            "font.family": "sans-serif",
+            "font.sans-serif": ["DejaVu Sans", "Arial", "Helvetica"],
+            "font.size": 9,
+            "axes.titlesize": 10,
+            "axes.titleweight": "bold",
+            "axes.labelsize": 9,
+            "xtick.labelsize": 8,
+            "ytick.labelsize": 8,
+            "legend.fontsize": 8,
+            "axes.spines.top": False,
+            "axes.spines.right": False,
+            "axes.grid": True,
+            "grid.alpha": 0.25,
+            "grid.linestyle": "--",
+            "figure.dpi": 300,
+            "savefig.bbox": "tight",
+            "savefig.pad_inches": 0.05,
+        }
+    )
+
+
+def _read_json(path: Path) -> dict[str, Any] | None:
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {"data": data}
+    except Exception as exc:
+        print(f"[make_figures] WARNING: failed to parse {path}: {exc}")
+        return None
+
+
+def _latex_escape(text: str) -> str:
+    replacements = {
+        "\\": r"\textbackslash{}",
+        "&": r"\&",
+        "%": r"\%",
+        "$": r"\$",
+        "#": r"\#",
+        "_": r"\_",
+        "{": r"\{",
+        "}": r"\}",
+        "~": r"\textasciitilde{}",
+        "^": r"\textasciicircum{}",
+    }
+    out = str(text)
+    for k, v in replacements.items():
+        out = out.replace(k, v)
+    return out
+
+
+def _fmt_float(val: Any, digits: int = 3, default: str = r"\tbd{Phase 4}") -> str:
+    if val is None:
+        return default
+    try:
+        f = float(val)
+        if math.isnan(f) or math.isinf(f):
+            return default
+        return f"{f:.{digits}f}"
+    except (TypeError, ValueError):
+        return default
+
+
+def _fmt_params_m(val: Any, default: str = r"\tbd{Phase 2}") -> str:
+    if val is None:
+        return default
+    try:
+        f = float(val)
+        if f > 1e4:
+            f = f / 1e6
+        return f"{f:.2f}M"
+    except (TypeError, ValueError):
+        return default
+
+
+def _fmt_tokens_b(val: Any, default: str = r"\tbd{Phase 2}") -> str:
+    if val is None:
+        return default
+    try:
+        f = float(val)
+        if f > 1e6:
+            return f"{f / 1e9:.2f}B"
+        return f"{f:.2f}B"
+    except (TypeError, ValueError):
+        return default
+
+
+# =============================================================================
+# Schema-Aware Extractors (matching train_pretrain, eval_downstream, bench, motif)
+# =============================================================================
+
+
+def _get_train_history(data: dict[str, Any]) -> list[dict[str, Any]]:
+    for key in ("train_history", "history"):
+        h = data.get(key)
+        if isinstance(h, list) and h:
+            return h
+    return []
+
+
+def _extract_last_val_ppl(train_log: dict[str, Any] | None) -> float | None:
+    if not train_log:
+        return None
+    summary = train_log.get("summary") or {}
+    for k in ("best_val_ppl", "final_val_ppl"):
+        if summary.get(k) is not None:
+            return float(summary[k])
+        if train_log.get(k) is not None:
+            return float(train_log[k])
+    for key in ("val_history", "train_history", "history"):
+        hist = train_log.get(key)
+        if isinstance(hist, list):
+            for rec in reversed(hist):
+                if isinstance(rec, dict) and rec.get("val_ppl") is not None:
+                    return float(rec["val_ppl"])
+    return None
+
+
+def _extract_tokens_seen(train_log: dict[str, Any] | None) -> float | None:
+    if not train_log:
+        return None
+    summary = train_log.get("summary") or {}
+    for k in ("total_tokens_seen", "total_tokens_bp"):
+        if summary.get(k) is not None:
+            return float(summary[k])
+        if train_log.get(k) is not None:
+            return float(train_log[k])
+    return None
+
+
+def _extract_throughput_kbp(train_log: dict[str, Any] | None) -> float | None:
+    if not train_log:
+        return None
+    summary = train_log.get("summary") or {}
+    for k in ("mean_kbp_per_sec", "avg_kbp_per_sec"):
+        if summary.get(k) is not None:
+            return float(summary[k])
+        if train_log.get(k) is not None:
+            return float(train_log[k])
+    hist = _get_train_history(train_log)
+    vals = [float(r["kbp_per_sec"]) for r in hist if isinstance(r, dict) and "kbp_per_sec" in r]
+    if vals:
+        return sum(vals[-5:]) / len(vals[-5:])
+    return None
+
+
+def _extract_suite_metrics(eval_log: dict[str, Any] | None, suite_name: str) -> dict[str, Any]:
+    """Extract suite block from eval_downstream.py (`suites.<suite_name>`) or flat dict."""
+    if not eval_log:
+        return {}
+    suites = eval_log.get("suites")
+    if isinstance(suites, dict) and isinstance(suites.get(suite_name), dict):
+        return suites[suite_name]
+    return eval_log
+
+
+def _extract_classification_avg(eval_log: dict[str, Any] | None, suite_name: str, metric: str) -> float | None:
+    suite = _extract_suite_metrics(eval_log, suite_name)
+    if not suite:
+        return None
+    # Prefer finetune over linear_probe if both exist
+    agg = suite.get("aggregate") or {}
+    for mode in ("finetune", "linear_probe"):
+        mblock = agg.get(mode)
+        if isinstance(mblock, dict) and mblock.get(f"avg_{metric}") is not None:
+            return float(mblock[f"avg_{metric}"])
+    # Flat fallback
+    for k in (f"macro_avg_{metric}", f"avg_{metric}"):
+        if suite.get(k) is not None:
+            return float(suite[k])
+    return None
+
+
+def _extract_nt18_category_means(eval_log: dict[str, Any] | None) -> dict[str, float]:
+    suite = _extract_suite_metrics(eval_log, "nt18")
+    if not suite:
+        return {}
+    if isinstance(suite.get("category_means"), dict):
+        return {k: float(v) for k, v in suite["category_means"].items() if v is not None}
+    tasks = suite.get("tasks") or {}
+    if not isinstance(tasks, dict):
+        return {}
+    out: dict[str, float] = {}
+    for cat, task_names in NT18_CATEGORIES.items():
+        vals: list[float] = []
+        for t in task_names:
+            tentry = tasks.get(t)
+            if not isinstance(tentry, dict):
+                continue
+            for mode in ("finetune", "linear_probe"):
+                m = ((tentry.get(mode) or {}).get("summary") or {}).get("mcc")
+                if isinstance(m, dict) and m.get("mean") is not None:
+                    vals.append(float(m["mean"]))
+                    break
+        if vals:
+            out[cat] = sum(vals) / len(vals)
+    return out
+
+
+def _extract_vep_by_length(eval_log: dict[str, Any] | None) -> dict[int, dict[str, Any]]:
+    """Aggregate zero-shot VEP AUROC per context length across tasks."""
+    suite = _extract_suite_metrics(eval_log, "vep")
+    if not suite:
+        return {}
+    # Direct flat schema
+    for key in ("by_context_len", "by_context_length", "results_by_length"):
+        if isinstance(suite.get(key), dict):
+            return {
+                int(k): (v if isinstance(v, dict) else {"auroc": v})
+                for k, v in suite[key].items()
+            }
+    # Nested tasks schema emitted by eval_downstream.py
+    tasks = suite.get("tasks") or {}
+    if not isinstance(tasks, dict):
+        return {}
+    acc: dict[int, list[float]] = {}
+    oom_lens: set[int] = set()
+    for tentry in tasks.values():
+        if not isinstance(tentry, dict):
+            continue
+        by_len = tentry.get("by_context_len") or {}
+        for k, rec in by_len.items():
+            slen = int(k)
+            if isinstance(rec, dict) and rec.get("oom"):
+                oom_lens.add(slen)
+            elif isinstance(rec, dict) and rec.get("auroc") is not None:
+                acc.setdefault(slen, []).append(float(rec["auroc"]))
+    out: dict[int, dict[str, Any]] = {}
+    for slen in set(acc.keys()) | oom_lens:
+        if slen in acc:
+            out[slen] = {"auroc": sum(acc[slen]) / len(acc[slen]), "oom": False}
+        else:
+            out[slen] = {"oom": True}
+    return out
+
+
+def _parse_efficiency_log(data: dict[str, Any]) -> dict[str, dict[int, dict[str, Any]]]:
+    """Normalize bench_efficiency.json into {variant: {seq_len: record}}."""
+    out: dict[str, dict[int, dict[str, Any]]] = {}
+    records = data.get("results") or data.get("records") or data.get("benchmarks")
+    if isinstance(records, dict):
+        for var, vmap in records.items():
+            if isinstance(vmap, dict):
+                for slen, rec in vmap.items():
+                    if isinstance(rec, dict):
+                        out.setdefault(str(var), {})[int(slen)] = rec
+    elif isinstance(records, list):
+        for rec in records:
+            if not isinstance(rec, dict):
+                continue
+            var = rec.get("variant")
+            slen = rec.get("seq_len") or rec.get("length")
+            if var and slen is not None:
+                out.setdefault(str(var), {})[int(slen)] = rec
+    return out
+
+
+def _get_eff_kbp(rec: dict[str, Any]) -> float | None:
+    for k in ("throughput_kbp_per_sec", "throughput_kbp_s", "kbp_per_sec"):
+        if rec.get(k) is not None:
+            return float(rec[k])
+    for k in ("throughput_bp_per_sec", "throughput_bp_s", "bp_per_sec"):
+        if rec.get(k) is not None:
+            return float(rec[k]) / 1000.0
+    return None
+
+
+# =============================================================================
+# Figure 1: Architecture Comparison Schematic (matplotlib + pure-Python SVG)
+# =============================================================================
+
+
+def _generate_fig1_svg(out_path: Path) -> None:
+    """Zero-dependency pure-Python vector SVG for Figure 1 (DeltaKmer architecture)."""
+    W, H = 1120, 480
+
+    def esc(s: str) -> str:
+        return html.escape(s, quote=True)
+
+    parts: list[str] = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">',
+        "<defs>",
+        '  <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">',
+        '    <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#334155"/>',
+        "  </marker>",
+        '  <marker id="arrowBlue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">',
+        '    <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#0369A1"/>',
+        "  </marker>",
+        '  <marker id="arrowTeal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">',
+        '    <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#0F766E"/>',
+        "  </marker>",
+        "</defs>",
+        "<style>",
+        '  .title { font: 700 13.5px "DejaVu Sans", Arial, sans-serif; fill: #0F172A; }',
+        '  .subtitle { font: 600 11px "DejaVu Sans", Arial, sans-serif; fill: #475569; }',
+        '  .box-t { font: 700 11px "DejaVu Sans", Arial, sans-serif; fill: #0F172A; }',
+        '  .box-s { font: 400 9.5px "DejaVu Sans", Arial, sans-serif; fill: #334155; }',
+        '  .badge { font: 700 9.5px "DejaVu Sans", Arial, sans-serif; fill: #FFFFFF; }',
+        '  .mono { font: 600 10px "DejaVu Sans Mono", monospace; fill: #1E293B; }',
+        "</style>",
+        f'<rect x="0" y="0" width="{W}" height="{H}" fill="#FFFFFF"/>',
+    ]
+
+    def panel(x: float, y: float, w: float, h: float, title: str, subtitle: str, stroke: str, bg: str) -> None:
+        parts.append(
+            f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="10" fill="{bg}" stroke="{stroke}" stroke-width="1.6"/>'
+        )
+        parts.append(f'<text x="{x + 14}" y="{y + 24}" class="title">{esc(title)}</text>')
+        parts.append(f'<text x="{x + 14}" y="{y + 41}" class="subtitle">{esc(subtitle)}</text>')
+
+    def box(
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        line1: str,
+        line2: str = "",
+        fill: str = "#F8FAFC",
+        stroke: str = "#64748B",
+        stroke_w: float = 1.3,
+    ) -> None:
+        parts.append(
+            f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="6" fill="{fill}" stroke="{stroke}" stroke-width="{stroke_w}"/>'
+        )
+        if line2:
+            parts.append(
+                f'<text x="{x + w / 2}" y="{y + h / 2 - 4}" text-anchor="middle" class="box-t">{esc(line1)}</text>'
+            )
+            parts.append(
+                f'<text x="{x + w / 2}" y="{y + h / 2 + 11}" text-anchor="middle" class="box-s">{esc(line2)}</text>'
+            )
+        elif line1:
+            parts.append(
+                f'<text x="{x + w / 2}" y="{y + h / 2 + 4}" text-anchor="middle" class="box-t">{esc(line1)}</text>'
+            )
+
+    def arrow(x1: float, y1: float, x2: float, y2: float, color: str = "#334155", marker: str = "arrow") -> None:
+        parts.append(
+            f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{color}" stroke-width="1.5" marker-end="url(#{marker})"/>'
+        )
+
+    # Panel (a): Quadratic Dense Transformer
+    panel(16, 16, 240, 448, "(a) Dense Transformer", "O(L²) memory & compute", "#CBD5E1", "#F8FAFC")
+    box(38, 386, 196, 42, "DNA Input (k-mer / BPE)", "Broken SNV & RC alignment", "#F1F5F9", "#94A3B8")
+    arrow(136, 386, 136, 354)
+    box(38, 294, 196, 58, "Full Self-Attention", "All-to-all QK^T matrix", "#FCE7F3", "#BE185D")
+    arrow(136, 294, 136, 262)
+    box(38, 204, 196, 56, "Feed-Forward (SwiGLU)", "× N Transformer layers", "#F1F5F9", "#64748B")
+    arrow(136, 204, 136, 172)
+    box(38, 126, 196, 44, "Post-hoc RC Averaging", "2× inference cost", "#FEF3C7", "#B45309")
+    parts.append('<rect x="38" y="64" width="196" height="44" rx="6" fill="#FEE2E2" stroke="#DC2626" stroke-width="1.2"/>')
+    parts.append('<text x="136" y="83" text-anchor="middle" class="box-t" fill="#991B1B">Bottleneck:</text>')
+    parts.append('<text x="136" y="99" text-anchor="middle" class="box-s" fill="#991B1B">OOMs at long genomic contexts</text>')
+
+    # Panel (b): Pure Bidirectional SSM (Caduceus)
+    panel(272, 16, 240, 448, "(b) Pure Bi-SSM (Caduceus)", "O(L) decaying recurrent state", "#CBD5E1", "#F8FAFC")
+    box(294, 386, 196, 42, "Single-Base RC Streams", "H(+) and H(-) paired", "#FEF9C3", "#CA8A04")
+    arrow(392, 386, 392, 354)
+    box(294, 294, 196, 58, "Bi-Mamba2 / Bi-SSM", "Fixed state h_t = A h_{t-1} + Bx", "#FFEDD5", "#C2410C")
+    arrow(392, 294, 392, 262)
+    box(294, 204, 196, 56, "All Layers Pure SSM", "No sparse global lookup", "#F1F5F9", "#64748B")
+    arrow(392, 204, 392, 172)
+    box(294, 126, 196, 44, "Exact RC Equivariance", "Zero-cost symmetry", "#DCFCE7", "#15803D")
+    parts.append('<rect x="294" y="64" width="196" height="44" rx="6" fill="#FEF3C7" stroke="#D97706" stroke-width="1.2"/>')
+    parts.append('<text x="392" y="83" text-anchor="middle" class="box-t" fill="#92400E">Limitation:</text>')
+    parts.append('<text x="392" y="99" text-anchor="middle" class="box-s" fill="#92400E">State compression blurs motifs</text>')
+
+    # Panel (c): DeltaKmer (Ours)
+    panel(
+        528,
+        16,
+        576,
+        448,
+        "(c) DeltaKmer (Ours): 3:1 Bi-GDN + Bi-BSA + Leak-Free RC-PLE",
+        "Exact RC equivariance | O(L) linear-sparse scaling | Collision-free 3-mer & 6-mer tables",
+        "#0284C7",
+        "#F0F9FF",
+    )
+
+    box(548, 398, 255, 48, "1-bp Paired-Strand Embedding", "H(+) = E(x),   H(-) = E(comp(x))", "#E0F2FE", "#0284C7", 1.5)
+    box(
+        822,
+        398,
+        262,
+        48,
+        "Leak-Free RC-PLE Cache (k ∈ {3, 6})",
+        "4³=64 & 4⁶=4096 exact base-4; MASK→0",
+        "#CCFBF1",
+        "#0D9488",
+        1.5,
+    )
+
+    parts.append(
+        '<rect x="548" y="136" width="536" height="240" rx="8" fill="#FFFFFF" stroke="#0369A1" stroke-width="1.4" stroke-dasharray="6,4"/>'
+    )
+    parts.append('<rect x="560" y="124" width="246" height="22" rx="4" fill="#0369A1"/>')
+    parts.append('<text x="683" y="139" text-anchor="middle" class="badge">3:1 Macro-Block (repeated N/4 times)</text>')
+
+    box(
+        566,
+        294,
+        262,
+        66,
+        "3× Bi-Gated DeltaNet (Bi-GDN)",
+        "5'→3' & 3'→5' delta rule + RCLinear + RCSwiGLU",
+        "#DBEAFE",
+        "#1D4ED8",
+        1.5,
+    )
+    arrow(697, 294, 697, 254, "#0369A1", "arrowBlue")
+    box(
+        566,
+        186,
+        262,
+        66,
+        "1× Bi-Block-Sparse Attn (Bi-BSA)",
+        "Local ±1 + Top-K global blocks (B=64, RoPE)",
+        "#EDE9FE",
+        "#6D28D9",
+        1.5,
+    )
+    parts.append('<text x="697" y="172" text-anchor="middle" class="mono">O(L·K·B) global enhancer–promoter retrieval</text>')
+
+    box(856, 204, 212, 142, "", "", "#F0FDFA", "#0F766E", 1.5)
+    parts.append('<text x="962" y="226" text-anchor="middle" class="box-t" fill="#115E59">Per-Layer RC-PLE (Layer ℓ)</text>')
+    parts.append('<text x="962" y="246" text-anchor="middle" class="mono">k=3: centered [i-1, i+1]</text>')
+    parts.append('<text x="962" y="263" text-anchor="middle" class="mono">k=6: ½(L-shift + R-shift)</text>')
+    parts.append('<text x="962" y="285" text-anchor="middle" class="box-s">ΔH(+) = γ_ℓ ⊙ W_ℓ Σ_k E_{ℓ,k}(m)</text>')
+    parts.append('<text x="962" y="302" text-anchor="middle" class="box-s">ΔH(-) = γ_ℓ ⊙ W_ℓ Σ_k E_{ℓ,k}(rc(m))</text>')
+    parts.append('<rect x="872" y="314" width="180" height="22" rx="4" fill="#0F766E"/>')
+    parts.append('<text x="962" y="329" text-anchor="middle" class="badge">Zero MLM Target Leakage</text>')
+
+    arrow(675, 398, 675, 362, "#0369A1", "arrowBlue")
+    arrow(962, 398, 962, 348, "#0F766E", "arrowTeal")
+    arrow(856, 326, 830, 326, "#0F766E", "arrowTeal")
+    arrow(856, 224, 830, 224, "#0F766E", "arrowTeal")
+
+    arrow(697, 136, 697, 112, "#0369A1", "arrowBlue")
+    box(548, 62, 262, 48, "RC-Equivariant MLM Head", "z = ½(W H(+) + Π_τ(W H(-)))", "#DCFCE7", "#15803D", 1.4)
+    box(822, 62, 262, 48, "RC-Invariant Classifier Head", "Pool(½(H(+) + H(-))) → MLP", "#DCFCE7", "#15803D", 1.4)
+    parts.append(
+        '<path d="M 697 124 L 953 124 L 953 112" fill="none" stroke="#0369A1" stroke-width="1.5" marker-end="url(#arrowBlue)"/>'
+    )
+
+    parts.append("</svg>")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text("\n".join(parts) + "\n", encoding="utf-8")
+
+
+def _generate_fig1_matplotlib(out_dir: Path, formats: list[str]) -> list[Path]:
+    _configure_mpl_style()
+    fig, ax = plt.subplots(figsize=(11.2, 4.8))
+    ax.set_xlim(0, 112)
+    ax.set_ylim(0, 48)
+    ax.axis("off")
+
+    def add_panel(x: float, y: float, w: float, h: float, title: str, sub: str, ec: str, fc: str) -> None:
+        rect = mpatches.FancyBboxPatch(
+            (x, y), w, h, boxstyle="round,pad=0.3,rounding_size=1.0", linewidth=1.4, edgecolor=ec, facecolor=fc
+        )
+        ax.add_patch(rect)
+        ax.text(x + 1.4, y + h - 2.3, title, fontsize=9.5, fontweight="bold", color="#0F172A", va="top")
+        ax.text(x + 1.4, y + h - 4.3, sub, fontsize=7.8, fontweight="semibold", color="#475569", va="top")
+
+    def add_box(x: float, y: float, w: float, h: float, t1: str, t2: str, fc: str, ec: str) -> None:
+        rect = mpatches.FancyBboxPatch(
+            (x, y), w, h, boxstyle="round,pad=0.2,rounding_size=0.6", linewidth=1.2, edgecolor=ec, facecolor=fc
+        )
+        ax.add_patch(rect)
+        if t2:
+            ax.text(x + w / 2, y + h * 0.63, t1, fontsize=8.0, fontweight="bold", color="#0F172A", ha="center", va="center")
+            ax.text(x + w / 2, y + h * 0.30, t2, fontsize=6.9, color="#334155", ha="center", va="center")
+        else:
+            ax.text(x + w / 2, y + h * 0.50, t1, fontsize=8.0, fontweight="bold", color="#0F172A", ha="center", va="center")
+
+    def add_arrow(x1: float, y1: float, x2: float, y2: float, color: str = "#334155") -> None:
+        ax.annotate("", xy=(x2, y2), xytext=(x1, y1), arrowprops=dict(arrowstyle="-|>", color=color, lw=1.3))
+
+    add_panel(1.5, 1.5, 24.0, 45.0, "(a) Dense Transformer", "O(L²) memory & compute", "#CBD5E1", "#F8FAFC")
+    add_box(3.5, 4.5, 20.0, 4.5, "DNA Input (k-mer / BPE)", "Broken SNV & RC alignment", "#F1F5F9", "#94A3B8")
+    add_arrow(13.5, 9.2, 13.5, 12.2)
+    add_box(3.5, 12.5, 20.0, 6.0, "Full Self-Attention", "All-to-all QK^T matrix", "#FCE7F3", "#BE185D")
+    add_arrow(13.5, 18.7, 13.5, 21.7)
+    add_box(3.5, 22.0, 20.0, 5.5, "Feed-Forward (SwiGLU)", "× N Transformer layers", "#F1F5F9", "#64748B")
+    add_arrow(13.5, 27.7, 13.5, 30.7)
+    add_box(3.5, 31.0, 20.0, 4.5, "Post-hoc RC Averaging", "2× inference cost", "#FEF3C7", "#B45309")
+    add_box(3.5, 36.8, 20.0, 4.2, "Bottleneck: OOMs at", "long genomic contexts", "#FEE2E2", "#DC2626")
+
+    add_panel(27.0, 1.5, 24.0, 45.0, "(b) Pure Bi-SSM (Caduceus)", "O(L) decaying state", "#CBD5E1", "#F8FAFC")
+    add_box(29.0, 4.5, 20.0, 4.5, "Single-Base RC Streams", "Paired H(+) and H(-)", "#FEF9C3", "#CA8A04")
+    add_arrow(39.0, 9.2, 39.0, 12.2)
+    add_box(29.0, 12.5, 20.0, 6.0, "Bi-Mamba2 / Bi-SSM", "Fixed state h_t = A h_{t-1} + Bx", "#FFEDD5", "#C2410C")
+    add_arrow(39.0, 18.7, 39.0, 21.7)
+    add_box(29.0, 22.0, 20.0, 5.5, "All Layers Pure SSM", "No sparse global lookup", "#F1F5F9", "#64748B")
+    add_arrow(39.0, 27.7, 39.0, 30.7)
+    add_box(29.0, 31.0, 20.0, 4.5, "Exact RC Equivariance", "Zero-cost symmetry", "#DCFCE7", "#15803D")
+    add_box(29.0, 36.8, 20.0, 4.2, "Limitation: State decay", "blurs distant motif recall", "#FEF3C7", "#D97706")
+
+    add_panel(
+        52.5, 1.5, 58.0, 45.0,
+        "(c) DeltaKmer (Ours): 3:1 Bi-GDN + Bi-BSA + RC-PLE",
+        "Exact RC equivariance | O(L) linear-sparse | Collision-free 3-mer & 6-mer tables",
+        "#0284C7", "#F0F9FF",
+    )
+    add_box(54.5, 4.0, 25.5, 4.6, "1-bp Paired-Strand Emb", "H(+) = E(x), H(-) = E(comp(x))", "#E0F2FE", "#0284C7")
+    add_box(82.0, 4.0, 26.5, 4.6, "Leak-Free RC-PLE Cache", "4³=64 & 4⁶=4096 exact; MASK→0", "#CCFBF1", "#0D9488")
+
+    frame = mpatches.FancyBboxPatch(
+        (54.5, 11.0), 54.0, 23.0, boxstyle="round,pad=0.2,rounding_size=0.8",
+        linewidth=1.3, linestyle="--", edgecolor="#0369A1", facecolor="#FFFFFF",
+    )
+    ax.add_patch(frame)
+    ax.text(68.0, 34.4, "3:1 Macro-Block (× N/4)", fontsize=7.8, fontweight="bold", color="#FFFFFF",
+            ha="center", va="center", bbox=dict(boxstyle="round,pad=0.3", fc="#0369A1", ec="none"))
+
+    add_box(56.5, 12.5, 26.0, 6.5, "3× Bi-Gated DeltaNet", "5'→3' & 3'→5' delta rule + RCLinear", "#DBEAFE", "#1D4ED8")
+    add_arrow(69.5, 19.2, 69.5, 22.8, "#0369A1")
+    add_box(56.5, 23.0, 26.0, 6.5, "1× Bi-Block-Sparse Attn", "Local ±1 + Top-K global (B=64, RoPE)", "#EDE9FE", "#6D28D9")
+    ax.text(69.5, 31.3, "O(L·K·B) global motif retrieval", fontsize=7.0, family="monospace", ha="center", color="#1E293B")
+
+    add_box(
+        85.5, 13.5, 21.5, 15.0,
+        "Per-Layer RC-PLE (ℓ)",
+        "k=3 centered; k=6 ½(L+R)\nΔH(+) = γ_ℓ⊙W_ℓ ΣE(m)\nΔH(-) = γ_ℓ⊙W_ℓ ΣE(rc(m))\nZero MLM leakage",
+        "#F0FDFA", "#0F766E",
+    )
+    add_arrow(67.2, 8.8, 67.2, 12.3, "#0369A1")
+    add_arrow(96.0, 8.8, 96.0, 13.3, "#0F766E")
+    add_arrow(85.3, 16.0, 82.7, 16.0, "#0F766E")
+    add_arrow(85.3, 26.0, 82.7, 26.0, "#0F766E")
+
+    add_box(54.5, 36.8, 25.5, 4.5, "RC-Equivariant MLM Head", "z = ½(W H(+) + Π_τ(W H(-)))", "#DCFCE7", "#15803D")
+    add_box(82.0, 36.8, 26.5, 4.5, "RC-Invariant Classifier", "Pool(½(H(+) + H(-))) → MLP", "#DCFCE7", "#15803D")
+    add_arrow(69.5, 34.2, 69.5, 36.6, "#0369A1")
+    ax.plot([69.5, 95.2], [35.3, 35.3], color="#0369A1", lw=1.3)
+    add_arrow(95.2, 35.3, 95.2, 36.6, "#0369A1")
+
+    saved: list[Path] = []
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for fmt in formats:
+        p = out_dir / f"fig1_architecture.{fmt}"
+        fig.savefig(p, format=fmt)
+        saved.append(p)
+    plt.close(fig)
+    return saved
+
+
+def make_fig1(figures_dir: Path, formats: list[str]) -> list[Path]:
+    if HAS_MATPLOTLIB:
+        return _generate_fig1_matplotlib(figures_dir, formats)
+    svg_path = figures_dir / "fig1_architecture.svg"
+    _generate_fig1_svg(svg_path)
+    return [svg_path]
+
+
+# =============================================================================
+# Figure 2: Pretraining Curves
+# =============================================================================
+
+
+def _load_train_logs(logs_dir: Path) -> list[tuple[Path, dict[str, Any]]]:
+    logs: list[tuple[Path, dict[str, Any]]] = []
+    for pattern in ("train_*.json", "ablation_*.json", "phase0_smoke.json"):
+        for p in sorted(logs_dir.glob(pattern)):
+            data = _read_json(p)
+            if data and _get_train_history(data):
+                logs.append((p, data))
+    return logs
+
+
+def make_fig2(logs_dir: Path, figures_dir: Path, formats: list[str]) -> list[Path]:
+    if not HAS_MATPLOTLIB:
+        print("[make_figures] Fig 2 skipped (matplotlib not installed).")
+        return []
+    logs = _load_train_logs(logs_dir)
+    if not logs:
+        print("[make_figures] Fig 2 skipped (no training logs in experiments/logs/).")
+        return []
+
+    _configure_mpl_style()
+    fig, (ax_loss, ax_ppl) = plt.subplots(1, 2, figsize=(9.2, 3.6))
+
+    plotted = 0
+    for path, data in logs:
+        variant = data.get("variant") or (data.get("model_cfg") or {}).get("variant", path.stem)
+        style = VARIANT_STYLES.get(
+            variant, {"label": data.get("run_name") or data.get("experiment_name") or path.stem, "color": None, "ls": "-"}
+        )
+        hist = _get_train_history(data)
+        steps = [h["step"] for h in hist if "step" in h and "train_loss" in h]
+        losses = [h["train_loss"] for h in hist if "step" in h and "train_loss" in h]
+        ppls = [h.get("train_ppl", math.exp(min(h["train_loss"], 20.0))) for h in hist if "step" in h and "train_loss" in h]
+        if not steps:
+            continue
+        ax_loss.plot(steps, losses, label=style["label"], color=style["color"], linestyle=style["ls"], lw=1.8)
+        ax_ppl.plot(steps, ppls, label=style["label"], color=style["color"], linestyle=style["ls"], lw=1.8)
+        plotted += 1
+
+    if plotted == 0:
+        plt.close(fig)
+        print("[make_figures] Fig 2 skipped (no valid step/train_loss entries).")
+        return []
+
+    ax_loss.set_title("(a) Pretraining MLM Loss")
+    ax_loss.set_xlabel("Optimization Step")
+    ax_loss.set_ylabel("Cross-Entropy Loss (nats)")
+    ax_ppl.set_title("(b) Pretraining Perplexity")
+    ax_ppl.set_xlabel("Optimization Step")
+    ax_ppl.set_ylabel("Perplexity (exp(loss))")
+    ax_ppl.legend(frameon=False, loc="upper right")
+
+    saved: list[Path] = []
+    figures_dir.mkdir(parents=True, exist_ok=True)
+    for fmt in formats:
+        p = figures_dir / f"fig2_pretraining_curves.{fmt}"
+        fig.savefig(p, format=fmt)
+        saved.append(p)
+    plt.close(fig)
+    return saved
+
+
+# =============================================================================
+# Figure 3: Efficiency Scaling 1k -> 131k bp
+# =============================================================================
+
+
+def make_fig3(logs_dir: Path, figures_dir: Path, formats: list[str]) -> list[Path]:
+    if not HAS_MATPLOTLIB:
+        print("[make_figures] Fig 3 skipped (matplotlib not installed).")
+        return []
+    raw = _read_json(logs_dir / "bench_efficiency.json")
+    if not raw:
+        print("[make_figures] Fig 3 skipped (experiments/logs/bench_efficiency.json missing).")
+        return []
+    parsed = _parse_efficiency_log(raw)
+    if not parsed:
+        print("[make_figures] Fig 3 skipped (no records in bench_efficiency.json).")
+        return []
+
+    _configure_mpl_style()
+    fig, (ax_thr, ax_mem) = plt.subplots(1, 2, figsize=(9.4, 3.7))
+
+    for var in VARIANT_ORDER:
+        if var not in parsed:
+            continue
+        style = VARIANT_STYLES[var]
+        xs_ok, thr_ok, mem_ok, xs_oom = [], [], [], []
+        for slen in sorted(parsed[var]):
+            rec = parsed[var][slen]
+            if rec.get("oom"):
+                xs_oom.append(slen)
+            else:
+                kbp_s = _get_eff_kbp(rec)
+                vram = rec.get("peak_vram_gb") or rec.get("peak_memory_gb")
+                if kbp_s is not None and vram is not None:
+                    xs_ok.append(slen)
+                    thr_ok.append(float(kbp_s))
+                    mem_ok.append(float(vram))
+        if xs_ok:
+            ax_thr.plot(
+                xs_ok, thr_ok, label=style["label"], color=style["color"],
+                marker=style["marker"], linestyle=style["ls"], lw=1.8, markersize=5,
+            )
+            ax_mem.plot(
+                xs_ok, mem_ok, label=style["label"], color=style["color"],
+                marker=style["marker"], linestyle=style["ls"], lw=1.8, markersize=5,
+            )
+        if xs_oom:
+            oom_y = max(mem_ok) * 1.12 if mem_ok else 40.0
+            ax_mem.scatter(xs_oom, [oom_y] * len(xs_oom), marker="x", s=55, color="#DC2626", zorder=6)
+
+    for ax in (ax_thr, ax_mem):
+        ax.set_xscale("log", base=2)
+        ax.set_xticks(EFFICIENCY_LENGTHS)
+        ax.set_xticklabels(["1k", "4k", "16k", "32k", "64k", "131k"])
+        ax.set_xlabel("Sequence Length (bp)")
+
+    ax_thr.set_title("(a) Training Throughput (Fwd+Bwd)")
+    ax_thr.set_ylabel("Throughput (kbp / sec)")
+    ax_mem.set_title("(b) Peak CUDA Memory Scaling")
+    ax_mem.set_ylabel("Peak VRAM (GB)")
+    ax_mem.legend(frameon=False, loc="upper left")
+
+    saved: list[Path] = []
+    figures_dir.mkdir(parents=True, exist_ok=True)
+    for fmt in formats:
+        p = figures_dir / f"fig3_efficiency_scaling.{fmt}"
+        fig.savefig(p, format=fmt)
+        saved.append(p)
+    plt.close(fig)
+    return saved
+
+
+# =============================================================================
+# Figure 4: Downstream Benchmarks (NT-18, GB-8, Long-Range VEP)
+# =============================================================================
+
+
+def make_fig4(logs_dir: Path, figures_dir: Path, formats: list[str]) -> list[Path]:
+    if not HAS_MATPLOTLIB:
+        print("[make_figures] Fig 4 skipped (matplotlib not installed).")
+        return []
+    eval_files = sorted(logs_dir.glob("eval_*.json"))
+    if not eval_files:
+        print("[make_figures] Fig 4 skipped (no experiments/logs/eval_*.json yet).")
+        return []
+
+    _configure_mpl_style()
+    fig, axes = plt.subplots(1, 3, figsize=(11.5, 3.6))
+
+    nt_labels, nt_scores = [], []
+    gb_labels, gb_scores = [], []
+    vep_curves: list[tuple[str, list[int], list[float]]] = []
+
+    for p in eval_files:
+        d = _read_json(p)
+        if not d:
+            continue
+        name = d.get("name") or p.stem.replace("eval_", "")
+        mcc = _extract_classification_avg(d, "nt18", "mcc")
+        if mcc is not None:
+            nt_labels.append(name)
+            nt_scores.append(mcc)
+        acc = _extract_classification_avg(d, "gb8", "accuracy")
+        if acc is not None:
+            gb_labels.append(name)
+            gb_scores.append(acc)
+        vep_map = _extract_vep_by_length(d)
+        xs = [k for k in sorted(vep_map) if not vep_map[k].get("oom") and vep_map[k].get("auroc") is not None]
+        if xs:
+            vep_curves.append((name, xs, [float(vep_map[k]["auroc"]) for k in xs]))
+
+    if not (nt_scores or gb_scores or vep_curves):
+        plt.close(fig)
+        print("[make_figures] Fig 4 skipped (eval_*.json files contain no plottable NT-18/GB-8/VEP metrics).")
+        return []
+
+    axes[0].set_title("(a) Nucleotide Transformer (18 Tasks)")
+    if nt_scores:
+        axes[0].bar(range(len(nt_labels)), nt_scores, color="#0072B2")
+        axes[0].set_xticks(range(len(nt_labels)))
+        axes[0].set_xticklabels(nt_labels, rotation=25, ha="right")
+        axes[0].set_ylabel("Mean MCC")
+    else:
+        axes[0].text(0.5, 0.5, "Pending Phase 4", ha="center", va="center", transform=axes[0].transAxes)
+
+    axes[1].set_title("(b) Genomic Benchmarks (8 Tasks)")
+    if gb_scores:
+        axes[1].bar(range(len(gb_labels)), gb_scores, color="#009E73")
+        axes[1].set_xticks(range(len(gb_labels)))
+        axes[1].set_xticklabels(gb_labels, rotation=25, ha="right")
+        axes[1].set_ylabel("Mean Top-1 Accuracy")
+    else:
+        axes[1].text(0.5, 0.5, "Pending Phase 4", ha="center", va="center", transform=axes[1].transAxes)
+
+    axes[2].set_title("(c) Long-Range VEP (Zero-Shot LLR)")
+    if vep_curves:
+        for name, xs, ys in vep_curves:
+            axes[2].plot(xs, ys, marker="o", lw=1.8, label=name)
+        axes[2].set_xscale("log", base=2)
+        axes[2].set_xticks(VEP_LENGTHS)
+        axes[2].set_xticklabels(["1k", "4k", "16k", "32k"])
+        axes[2].set_xlabel("Context Length (bp)")
+        axes[2].set_ylabel("AUROC")
+        axes[2].legend(frameon=False)
+    else:
+        axes[2].text(0.5, 0.5, "Pending Phase 4", ha="center", va="center", transform=axes[2].transAxes)
+
+    saved: list[Path] = []
+    figures_dir.mkdir(parents=True, exist_ok=True)
+    for fmt in formats:
+        p = figures_dir / f"fig4_downstream_benchmarks.{fmt}"
+        fig.savefig(p, format=fmt)
+        saved.append(p)
+    plt.close(fig)
+    return saved
+
+
+# =============================================================================
+# Figure 5: RC-PLE Layer Gate & Biological Motif Enrichment Heatmap
+# =============================================================================
+
+
+def make_fig5(logs_dir: Path, figures_dir: Path, formats: list[str]) -> list[Path]:
+    if not HAS_MATPLOTLIB:
+        print("[make_figures] Fig 5 skipped (matplotlib not installed).")
+        return []
+    data = _read_json(logs_dir / "motif_ple.json")
+    if not data or not isinstance(data.get("layers"), list) or not data["layers"]:
+        print("[make_figures] Fig 5 skipped (experiments/logs/motif_ple.json missing).")
+        return []
+
+    _configure_mpl_style()
+    layers = data["layers"]
+    layer_ids = [int(x.get("layer", i)) for i, x in enumerate(layers)]
+    gate_abs = [
+        float((x.get("gate_stats") or {}).get("mean_abs", x.get("gate_mean_abs", 0.0)))
+        for x in layers
+    ]
+
+    # Extract motif family enrichment z-scores / norms per layer
+    fam_names: list[str] = []
+    for entry in layers:
+        enr = ((entry.get("kmers") or {}).get("6mer") or {}).get("motif_enrichment") or {}
+        for fam in enr:
+            if fam != "all_biological_motifs" and fam not in fam_names:
+                fam_names.append(fam)
+
+    fig, (ax_gate, ax_heat) = plt.subplots(1, 2, figsize=(9.8, 3.8), gridspec_kw={"width_ratios": [1, 1.45]})
+    ax_gate.plot(layer_ids, gate_abs, marker="o", color="#0072B2", lw=2.0)
+    ax_gate.set_title("(a) RC-PLE Gate Magnitude vs. Depth")
+    ax_gate.set_xlabel("Layer Index $\\ell$")
+    ax_gate.set_ylabel("Mean $|\\gamma_\\ell|$")
+
+    if fam_names and HAS_NUMPY:
+        mat = np.zeros((len(fam_names), len(layer_ids)), dtype=float)
+        for j, entry in enumerate(layers):
+            enr = ((entry.get("kmers") or {}).get("6mer") or {}).get("motif_enrichment") or {}
+            for i, fam in enumerate(fam_names):
+                frec = enr.get(fam) or {}
+                mat[i, j] = float(frec.get("mean_zscore", frec.get("fold_enrichment", 0.0)))
+        im = ax_heat.imshow(mat, aspect="auto", cmap="viridis")
+        ax_heat.set_yticks(range(len(fam_names)))
+        ax_heat.set_yticklabels(fam_names, fontsize=7.5)
+        ax_heat.set_xticks(range(len(layer_ids)))
+        ax_heat.set_xticklabels([str(i) for i in layer_ids], fontsize=7.5)
+        ax_heat.set_xlabel("Layer Index $\\ell$")
+        ax_heat.set_title("(b) 6-mer Biological Motif Family Enrichment by Depth")
+        fig.colorbar(im, ax=ax_heat, fraction=0.046, pad=0.04, label="Mean Z-Score")
+    else:
+        ax_heat.text(0.5, 0.5, "No motif enrichment matrix in log", ha="center", va="center", transform=ax_heat.transAxes)
+        ax_heat.set_axis_off()
+
+    saved: list[Path] = []
+    figures_dir.mkdir(parents=True, exist_ok=True)
+    for fmt in formats:
+        p = figures_dir / f"fig5_rc_ple_motifs.{fmt}"
+        fig.savefig(p, format=fmt)
+        saved.append(p)
+    plt.close(fig)
+    return saved
+
+
+# =============================================================================
+# Auto-Generated LaTeX Table Macros (paper/generated_tables.tex)
+# =============================================================================
+
+
+def _find_first_json(logs_dir: Path, names: list[str]) -> dict[str, Any] | None:
+    for name in names:
+        d = _read_json(logs_dir / name)
+        if d:
+            return d
+    return None
+
+
+def _macro_cmd(name: str, value: str) -> str:
+    return f"\\newcommand{{\\{name}}}{{{value}}}"
+
+
+def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
+    """Scan experiments/logs/*.json and emit paper/generated_tables.tex.
+
+    Never fabricates any number: missing logs emit `\\tbd{Phase X}`.
+    """
+    lines: list[str] = [
+        "% AUTO-GENERATED by scripts/make_figures.py from experiments/logs/*.json",
+        "% DO NOT EDIT MANUALLY — re-run `python3 scripts/make_figures.py --tables`.",
+        "% Scientific integrity rule: every numeric value comes strictly from real JSON logs;",
+        "% pending runs are explicitly marked via \\tbd{Phase X}.",
+        "",
+    ]
+
+    var_macro_suffix = {
+        "transformer": "Bone",
+        "bi_ssm": "Btwo",
+        "pure_deltanet": "Bthree",
+        "hybrid_no_ple": "Bfour",
+        "deltakmer": "Deltakmer",
+    }
+
+    eff_raw = _read_json(logs_dir / "bench_efficiency.json")
+    eff_parsed = _parse_efficiency_log(eff_raw) if eff_raw else {}
+
+    # --- Table 1: Controlled 28M Ablation (Phase 2) ---
+    lines.append("% --- Table 1: Controlled 28M Architecture Ablation (Phase 2) ---")
+    for var in VARIANT_ORDER:
+        sfx = var_macro_suffix[var]
+        tlog = _find_first_json(
+            logs_dir,
+            [f"train_ablation_{var}.json", f"ablation_{var}.json", f"train_ablation_28m_{var}.json"],
+        )
+        eval_log = _find_first_json(
+            logs_dir,
+            [f"eval_{var}.json", f"eval_ablation_{var}.json", f"eval_nt18_{var}.json"],
+        )
+        gb_log = _find_first_json(
+            logs_dir,
+            [f"eval_gb8_{var}.json", f"eval_{var}.json", f"eval_ablation_{var}.json"],
+        )
+        pcounts = (tlog or {}).get("param_counts") or {}
+
+        active_p = _fmt_params_m(pcounts.get("active_backbone"), r"\tbd{Phase 2}")
+        ple_p = "0" if var != "deltakmer" else _fmt_params_m(pcounts.get("rc_ple"), r"\tbd{Phase 2}")
+        tokens_b = _fmt_tokens_b(_extract_tokens_seen(tlog), r"\tbd{Phase 2}")
+        val_ppl = _fmt_float(_extract_last_val_ppl(tlog), 3, r"\tbd{Phase 2}")
+        nt_mcc = _fmt_float(_extract_classification_avg(eval_log, "nt18", "mcc"), 3, r"\tbd{Phase 2/4}")
+        gb_acc = _fmt_float(_extract_classification_avg(gb_log, "gb8", "accuracy"), 3, r"\tbd{Phase 4}")
+
+        thr_val = None
+        if var in eff_parsed and 4096 in eff_parsed[var] and not eff_parsed[var][4096].get("oom"):
+            thr_val = _get_eff_kbp(eff_parsed[var][4096])
+        if thr_val is None:
+            thr_val = _extract_throughput_kbp(tlog)
+        thr_str = _fmt_float(thr_val, 1, r"\tbd{Phase 2/4}")
+
+        lines.append(_macro_cmd(f"tabOneActive{sfx}", active_p))
+        lines.append(_macro_cmd(f"tabOnePle{sfx}", ple_p))
+        lines.append(_macro_cmd(f"tabOneTokens{sfx}", tokens_b))
+        lines.append(_macro_cmd(f"tabOneValPpl{sfx}", val_ppl))
+        lines.append(_macro_cmd(f"tabOneNtMcc{sfx}", nt_mcc))
+        lines.append(_macro_cmd(f"tabOneGbAcc{sfx}", gb_acc))
+        lines.append(_macro_cmd(f"tabOneThr{sfx}", thr_str))
+
+    # --- Table 2: NT-18 & GB-8 Downstream Benchmarks (Phase 4) ---
+    lines.append("")
+    lines.append("% --- Table 2: Downstream Regulatory Genomics (NT-18 & GB-8, Phase 4) ---")
+    nt_main = _find_first_json(
+        logs_dir,
+        ["eval_deltakmer_60m.json", "eval_nt18_deltakmer_60m.json", "eval_nt18_deltakmer.json"],
+    )
+    gb_main = _find_first_json(
+        logs_dir,
+        ["eval_deltakmer_60m.json", "eval_gb8_deltakmer_60m.json", "eval_gb8_deltakmer.json"],
+    )
+    nt_cats = _extract_nt18_category_means(nt_main)
+    lines.append(_macro_cmd("tabTwoNtHistone", _fmt_float(nt_cats.get("histone"), 3, r"\tbd{Phase 4}")))
+    lines.append(_macro_cmd("tabTwoNtPromoter", _fmt_float(nt_cats.get("promoter"), 3, r"\tbd{Phase 4}")))
+    lines.append(_macro_cmd("tabTwoNtEnhancer", _fmt_float(nt_cats.get("enhancer"), 3, r"\tbd{Phase 4}")))
+    lines.append(_macro_cmd("tabTwoNtSplice", _fmt_float(nt_cats.get("splice"), 3, r"\tbd{Phase 4}")))
+    lines.append(_macro_cmd("tabTwoNtAvg", _fmt_float(_extract_classification_avg(nt_main, "nt18", "mcc"), 3, r"\tbd{Phase 4}")))
+    lines.append(_macro_cmd("tabTwoGbAcc", _fmt_float(_extract_classification_avg(gb_main, "gb8", "accuracy"), 3, r"\tbd{Phase 4}")))
+    lines.append(_macro_cmd("tabTwoGbFone", _fmt_float(_extract_classification_avg(gb_main, "gb8", "macro_f1"), 3, r"\tbd{Phase 4}")))
+
+    # --- Table 3: Long-Range VEP (Phase 4) ---
+    lines.append("")
+    lines.append("% --- Table 3: Long-Range Variant Effect Prediction (Zero-Shot LLR AUROC, Phase 4) ---")
+    len_tag = {
+        1024: "OneK",
+        4096: "FourK",
+        16384: "SixteenK",
+        32768: "ThirtyTwoK",
+        65536: "SixtyFourK",
+        131072: "OneThirtyOneK",
+    }
+    for var in VARIANT_ORDER:
+        sfx = var_macro_suffix[var]
+        vep_candidates = [f"eval_vep_{var}.json", f"eval_{var}.json"]
+        if var == "deltakmer":
+            vep_candidates = ["eval_vep_deltakmer_60m.json", "eval_deltakmer_60m.json"] + vep_candidates
+        vep_log = _find_first_json(logs_dir, vep_candidates)
+        by_len = _extract_vep_by_length(vep_log)
+        for slen in VEP_LENGTHS:
+            rec = by_len.get(slen)
+            if rec is None:
+                val_str = r"\tbd{Phase 4}"
+            elif rec.get("oom"):
+                val_str = r"\textsc{OOM}"
+            else:
+                val_str = _fmt_float(rec.get("auroc"), 3, r"\tbd{Phase 4}")
+            lines.append(_macro_cmd(f"tabThreeVep{sfx}{len_tag[slen]}", val_str))
+
+    # --- Table 4: Systems Efficiency Scaling (Phase 4) ---
+    lines.append("")
+    lines.append("% --- Table 4: Systems Efficiency Scaling (1k-131k bp, A100, Phase 4) ---")
+    for var in VARIANT_ORDER:
+        sfx = var_macro_suffix[var]
+        vmap = eff_parsed.get(var, {})
+        for slen in EFFICIENCY_LENGTHS:
+            rec = vmap.get(slen)
+            if rec is None:
+                cell = r"\tbd{Phase 4}"
+            elif rec.get("oom"):
+                cell = r"\textsc{OOM}"
+            else:
+                kbp = _get_eff_kbp(rec)
+                vram = rec.get("peak_vram_gb") or rec.get("peak_memory_gb")
+                cell = f"{kbp:.1f} / {float(vram):.1f}" if (kbp is not None and vram is not None) else r"\tbd{Phase 4}"
+            lines.append(_macro_cmd(f"tabFourEff{sfx}{len_tag[slen]}", cell))
+
+    # --- Table 5: RC-PLE Biological Motif Enrichment (Phase 4) ---
+    lines.append("")
+    lines.append("% --- Table 5: RC-PLE Motif Enrichment across Network Depth (Phase 4) ---")
+    motif_log = _read_json(logs_dir / "motif_ple.json") or {}
+    stage_summary = motif_log.get("stage_summary") or {}
+
+    for band_cap, band_key in (("Early", "early"), ("Middle", "middle"), ("Late", "late")):
+        srec = stage_summary.get(band_key)
+        if not isinstance(srec, dict):
+            lines.append(_macro_cmd(f"tabFiveGate{band_cap}", r"\tbd{Phase 4}"))
+            lines.append(_macro_cmd(f"tabFiveTopKmers{band_cap}", r"\tbd{Phase 4}"))
+            lines.append(_macro_cmd(f"tabFiveMotifs{band_cap}", r"\tbd{Phase 4}"))
+            lines.append(_macro_cmd(f"tabFivePval{band_cap}", r"\tbd{Phase 4}"))
+            continue
+
+        gate_str = _fmt_float(srec.get("gate_mean_abs_avg"), 4, r"\tbd{Phase 4}")
+        k6 = (srec.get("kmers") or {}).get("6mer") or {}
+        top_list = k6.get("top_canonical_kmers") or []
+        top_kmers = [str(it.get("canonical_kmer", "")) for it in top_list[:4] if it.get("canonical_kmer")]
+        fams: list[str] = []
+        for it in top_list[:10]:
+            for fm in it.get("motif_families") or []:
+                if fm not in fams:
+                    fams.append(str(fm))
+        kmer_str = ", ".join(f"\\texttt{{{_latex_escape(k)}}}" for k in top_kmers) or r"\tbd{Phase 4}"
+        motif_str = ", ".join(_latex_escape(f) for f in fams[:3]) or "---"
+
+        enr_all = (k6.get("motif_enrichment") or {}).get("all_biological_motifs") or {}
+        pval = enr_all.get("hypergeometric_p") or enr_all.get("permutation_p") or enr_all.get("mann_whitney_p")
+        pval_str = f"${float(pval):.2e}$" if pval is not None else r"\tbd{Phase 4}"
+
+        lines.append(_macro_cmd(f"tabFiveGate{band_cap}", gate_str))
+        lines.append(_macro_cmd(f"tabFiveTopKmers{band_cap}", kmer_str))
+        lines.append(_macro_cmd(f"tabFiveMotifs{band_cap}", motif_str))
+        lines.append(_macro_cmd(f"tabFivePval{band_cap}", pval_str))
+
+    # --- Phase 3 Main 60M & Abstract Highlights ---
+    lines.append("")
+    lines.append("% --- Abstract & Phase 3 Main Model Highlights ---")
+    main_log = _find_first_json(
+        logs_dir,
+        ["train_deltakmer_60m_stage3.json", "train_deltakmer_60m_main.json", "train_deltakmer_60m.json"],
+    )
+    lines.append(_macro_cmd("absValPplMain", _fmt_float(_extract_last_val_ppl(main_log), 3, r"\tbd{Phase 3}")))
+    lines.append(_macro_cmd("absNtAvgMain", r"\tabTwoNtAvg"))
+    lines.append(_macro_cmd("absGbAccMain", r"\tabTwoGbAcc"))
+    lines.append(_macro_cmd("absVepLongMain", r"\tabThreeVepDeltakmerThirtyTwoK"))
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return out_path
+
+
+# =============================================================================
+# CLI Entry Point
+# =============================================================================
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Generate DeltaKmer publication figures and LaTeX table macros from verified JSON logs."
+    )
+    parser.add_argument("--logs-dir", type=Path, default=DEFAULT_LOGS_DIR, help="Directory containing JSON logs")
+    parser.add_argument("--figures-dir", type=Path, default=DEFAULT_FIGURES_DIR, help="Output directory for figures")
+    parser.add_argument("--tables-out", type=Path, default=DEFAULT_TABLES_OUT, help="Output LaTeX macros file")
+    parser.add_argument(
+        "--formats",
+        nargs="+",
+        default=["pdf", "png", "svg"],
+        help="Output formats when matplotlib is available (default: pdf png svg)",
+    )
+    parser.add_argument(
+        "--tables",
+        action="store_true",
+        help="Shortcut for `--only tables` (auto-generate paper/generated_tables.tex only)",
+    )
+    parser.add_argument(
+        "--only",
+        nargs="*",
+        choices=["fig1", "fig2", "fig3", "fig4", "fig5", "tables"],
+        default=None,
+        help="Optionally generate only selected artifacts",
+    )
+    args = parser.parse_args()
+
+    if args.tables:
+        targets = {"tables"}
+    else:
+        targets = set(args.only) if args.only else {"fig1", "fig2", "fig3", "fig4", "fig5", "tables"}
+
+    print(f"[make_figures] matplotlib={HAS_MATPLOTLIB} numpy={HAS_NUMPY} logs_dir={args.logs_dir}")
+
+    generated: list[Path] = []
+    if "fig1" in targets:
+        generated.extend(make_fig1(args.figures_dir, args.formats))
+    if "fig2" in targets:
+        generated.extend(make_fig2(args.logs_dir, args.figures_dir, args.formats))
+    if "fig3" in targets:
+        generated.extend(make_fig3(args.logs_dir, args.figures_dir, args.formats))
+    if "fig4" in targets:
+        generated.extend(make_fig4(args.logs_dir, args.figures_dir, args.formats))
+    if "fig5" in targets:
+        generated.extend(make_fig5(args.logs_dir, args.figures_dir, args.formats))
+    if "tables" in targets:
+        generated.append(generate_latex_tables(args.logs_dir, args.tables_out))
+
+    for p in generated:
+        print(f"[make_figures] Wrote {p}")
+
+
+if __name__ == "__main__":
+    main()

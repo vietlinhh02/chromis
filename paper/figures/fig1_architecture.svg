@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="480" viewBox="0 0 1120 480">
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#334155"/>
+  </marker>
+  <marker id="arrowBlue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#0369A1"/>
+  </marker>
+  <marker id="arrowTeal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#0F766E"/>
+  </marker>
+</defs>
+<style>
+  .title { font: 700 13.5px "DejaVu Sans", Arial, sans-serif; fill: #0F172A; }
+  .subtitle { font: 600 11px "DejaVu Sans", Arial, sans-serif; fill: #475569; }
+  .box-t { font: 700 11px "DejaVu Sans", Arial, sans-serif; fill: #0F172A; }
+  .box-s { font: 400 9.5px "DejaVu Sans", Arial, sans-serif; fill: #334155; }
+  .badge { font: 700 9.5px "DejaVu Sans", Arial, sans-serif; fill: #FFFFFF; }
+  .mono { font: 600 10px "DejaVu Sans Mono", monospace; fill: #1E293B; }
+</style>
+<rect x="0" y="0" width="1120" height="480" fill="#FFFFFF"/>
+<rect x="16" y="16" width="240" height="448" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.6"/>
+<text x="30" y="40" class="title">(a) Dense Transformer</text>
+<text x="30" y="57" class="subtitle">O(L²) memory &amp; compute</text>
+<rect x="38" y="386" width="196" height="42" rx="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.3"/>
+<text x="136.0" y="403.0" text-anchor="middle" class="box-t">DNA Input (k-mer / BPE)</text>
+<text x="136.0" y="418.0" text-anchor="middle" class="box-s">Broken SNV &amp; RC alignment</text>
+<line x1="136" y1="386" x2="136" y2="354" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
+<rect x="38" y="294" width="196" height="58" rx="6" fill="#FCE7F3" stroke="#BE185D" stroke-width="1.3"/>
+<text x="136.0" y="319.0" text-anchor="middle" class="box-t">Full Self-Attention</text>
+<text x="136.0" y="334.0" text-anchor="middle" class="box-s">All-to-all QK^T matrix</text>
+<line x1="136" y1="294" x2="136" y2="262" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
+<rect x="38" y="204" width="196" height="56" rx="6" fill="#F1F5F9" stroke="#64748B" stroke-width="1.3"/>
+<text x="136.0" y="228.0" text-anchor="middle" class="box-t">Feed-Forward (SwiGLU)</text>
+<text x="136.0" y="243.0" text-anchor="middle" class="box-s">× N Transformer layers</text>
+<line x1="136" y1="204" x2="136" y2="172" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
+<rect x="38" y="126" width="196" height="44" rx="6" fill="#FEF3C7" stroke="#B45309" stroke-width="1.3"/>
+<text x="136.0" y="144.0" text-anchor="middle" class="box-t">Post-hoc RC Averaging</text>
+<text x="136.0" y="159.0" text-anchor="middle" class="box-s">2× inference cost</text>
+<rect x="38" y="64" width="196" height="44" rx="6" fill="#FEE2E2" stroke="#DC2626" stroke-width="1.2"/>
+<text x="136" y="83" text-anchor="middle" class="box-t" fill="#991B1B">Bottleneck:</text>
+<text x="136" y="99" text-anchor="middle" class="box-s" fill="#991B1B">OOMs at long genomic contexts</text>
+<rect x="272" y="16" width="240" height="448" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.6"/>
+<text x="286" y="40" class="title">(b) Pure Bi-SSM (Caduceus)</text>
+<text x="286" y="57" class="subtitle">O(L) decaying recurrent state</text>
+<rect x="294" y="386" width="196" height="42" rx="6" fill="#FEF9C3" stroke="#CA8A04" stroke-width="1.3"/>
+<text x="392.0" y="403.0" text-anchor="middle" class="box-t">Single-Base RC Streams</text>
+<text x="392.0" y="418.0" text-anchor="middle" class="box-s">H(+) and H(-) paired</text>
+<line x1="392" y1="386" x2="392" y2="354" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
+<rect x="294" y="294" width="196" height="58" rx="6" fill="#FFEDD5" stroke="#C2410C" stroke-width="1.3"/>
+<text x="392.0" y="319.0" text-anchor="middle" class="box-t">Bi-Mamba2 / Bi-SSM</text>
+<text x="392.0" y="334.0" text-anchor="middle" class="box-s">Fixed state h_t = A h_{t-1} + Bx</text>
+<line x1="392" y1="294" x2="392" y2="262" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
+<rect x="294" y="204" width="196" height="56" rx="6" fill="#F1F5F9" stroke="#64748B" stroke-width="1.3"/>
+<text x="392.0" y="228.0" text-anchor="middle" class="box-t">All Layers Pure SSM</text>
+<text x="392.0" y="243.0" text-anchor="middle" class="box-s">No sparse global lookup</text>
+<line x1="392" y1="204" x2="392" y2="172" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
+<rect x="294" y="126" width="196" height="44" rx="6" fill="#DCFCE7" stroke="#15803D" stroke-width="1.3"/>
+<text x="392.0" y="144.0" text-anchor="middle" class="box-t">Exact RC Equivariance</text>
+<text x="392.0" y="159.0" text-anchor="middle" class="box-s">Zero-cost symmetry</text>
+<rect x="294" y="64" width="196" height="44" rx="6" fill="#FEF3C7" stroke="#D97706" stroke-width="1.2"/>
+<text x="392" y="83" text-anchor="middle" class="box-t" fill="#92400E">Limitation:</text>
+<text x="392" y="99" text-anchor="middle" class="box-s" fill="#92400E">State compression blurs motifs</text>
+<rect x="528" y="16" width="576" height="448" rx="10" fill="#F0F9FF" stroke="#0284C7" stroke-width="1.6"/>
+<text x="542" y="40" class="title">(c) DeltaKmer (Ours): 3:1 Bi-GDN + Bi-BSA + Leak-Free RC-PLE</text>
+<text x="542" y="57" class="subtitle">Exact RC equivariance | O(L) linear-sparse scaling | Collision-free 3-mer &amp; 6-mer tables</text>
+<rect x="548" y="398" width="255" height="48" rx="6" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.5"/>
+<text x="675.5" y="418.0" text-anchor="middle" class="box-t">1-bp Paired-Strand Embedding</text>
+<text x="675.5" y="433.0" text-anchor="middle" class="box-s">H(+) = E(x),   H(-) = E(comp(x))</text>
+<rect x="822" y="398" width="262" height="48" rx="6" fill="#CCFBF1" stroke="#0D9488" stroke-width="1.5"/>
+<text x="953.0" y="418.0" text-anchor="middle" class="box-t">Leak-Free RC-PLE Cache (k ∈ {3, 6})</text>
+<text x="953.0" y="433.0" text-anchor="middle" class="box-s">4³=64 &amp; 4⁶=4096 exact base-4; MASK→0</text>
+<rect x="548" y="136" width="536" height="240" rx="8" fill="#FFFFFF" stroke="#0369A1" stroke-width="1.4" stroke-dasharray="6,4"/>
+<rect x="560" y="124" width="246" height="22" rx="4" fill="#0369A1"/>
+<text x="683" y="139" text-anchor="middle" class="badge">3:1 Macro-Block (repeated N/4 times)</text>
+<rect x="566" y="294" width="262" height="66" rx="6" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.5"/>
+<text x="697.0" y="323.0" text-anchor="middle" class="box-t">3× Bi-Gated DeltaNet (Bi-GDN)</text>
+<text x="697.0" y="338.0" text-anchor="middle" class="box-s">5&#x27;→3&#x27; &amp; 3&#x27;→5&#x27; delta rule + RCLinear + RCSwiGLU</text>
+<line x1="697" y1="294" x2="697" y2="254" stroke="#0369A1" stroke-width="1.5" marker-end="url(#arrowBlue)"/>
+<rect x="566" y="186" width="262" height="66" rx="6" fill="#EDE9FE" stroke="#6D28D9" stroke-width="1.5"/>
+<text x="697.0" y="215.0" text-anchor="middle" class="box-t">1× Bi-Block-Sparse Attn (Bi-BSA)</text>
+<text x="697.0" y="230.0" text-anchor="middle" class="box-s">Local ±1 + Top-K global blocks (B=64, RoPE)</text>
+<text x="697" y="172" text-anchor="middle" class="mono">O(L·K·B) global enhancer–promoter retrieval</text>
+<rect x="856" y="204" width="212" height="142" rx="6" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.5"/>
+<text x="962" y="226" text-anchor="middle" class="box-t" fill="#115E59">Per-Layer RC-PLE (Layer ℓ)</text>
+<text x="962" y="246" text-anchor="middle" class="mono">k=3: centered [i-1, i+1]</text>
+<text x="962" y="263" text-anchor="middle" class="mono">k=6: ½(L-shift + R-shift)</text>
+<text x="962" y="285" text-anchor="middle" class="box-s">ΔH(+) = γ_ℓ ⊙ W_ℓ Σ_k E_{ℓ,k}(m)</text>
+<text x="962" y="302" text-anchor="middle" class="box-s">ΔH(-) = γ_ℓ ⊙ W_ℓ Σ_k E_{ℓ,k}(rc(m))</text>
+<rect x="872" y="314" width="180" height="22" rx="4" fill="#0F766E"/>
+<text x="962" y="329" text-anchor="middle" class="badge">Zero MLM Target Leakage</text>
+<line x1="675" y1="398" x2="675" y2="362" stroke="#0369A1" stroke-width="1.5" marker-end="url(#arrowBlue)"/>
+<line x1="962" y1="398" x2="962" y2="348" stroke="#0F766E" stroke-width="1.5" marker-end="url(#arrowTeal)"/>
+<line x1="856" y1="326" x2="830" y2="326" stroke="#0F766E" stroke-width="1.5" marker-end="url(#arrowTeal)"/>
+<line x1="856" y1="224" x2="830" y2="224" stroke="#0F766E" stroke-width="1.5" marker-end="url(#arrowTeal)"/>
+<line x1="697" y1="136" x2="697" y2="112" stroke="#0369A1" stroke-width="1.5" marker-end="url(#arrowBlue)"/>
+<rect x="548" y="62" width="262" height="48" rx="6" fill="#DCFCE7" stroke="#15803D" stroke-width="1.4"/>
+<text x="679.0" y="82.0" text-anchor="middle" class="box-t">RC-Equivariant MLM Head</text>
+<text x="679.0" y="97.0" text-anchor="middle" class="box-s">z = ½(W H(+) + Π_τ(W H(-)))</text>
+<rect x="822" y="62" width="262" height="48" rx="6" fill="#DCFCE7" stroke="#15803D" stroke-width="1.4"/>
+<text x="953.0" y="82.0" text-anchor="middle" class="box-t">RC-Invariant Classifier Head</text>
+<text x="953.0" y="97.0" text-anchor="middle" class="box-s">Pool(½(H(+) + H(-))) → MLP</text>
+<path d="M 697 124 L 953 124 L 953 112" fill="none" stroke="#0369A1" stroke-width="1.5" marker-end="url(#arrowBlue)"/>
+</svg>
