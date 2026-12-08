@@ -1,0 +1,40 @@
+# Phase 3 Main Model: DeltaKmer-60M with Progressive Long-Context Extension (A100 GPU)
+experiment_name: "deltakmer_60m_main"
+seed: 42
+
+model:
+  variant: "deltakmer"
+  vocab_size: 8
+  d_model: 384                  # per-strand dim (paired RC hidden = 768)
+  n_layers: 16                  # 4 macro-blocks of (3x Bi-DeltaNet + 1x SparseAttn)
+  n_heads: 12
+  sparse_interval: 4
+  sparse_block_size: 64
+  sparse_top_k_blocks: 12
+  use_rc_equivariance: true
+  use_rc_ple: true
+  ple_k_values: [3, 6]
+  ple_dim: 192
+  mlp_ratio: 2.667
+  dropout: 0.0
+  max_seq_len: 32768
+
+# Progressive curriculum:
+# Stage 1: seq_len=4096  (~8B bp)
+# Stage 2: seq_len=16384 (~4B bp)
+# Stage 3: seq_len=32768 (~2B bp)
+training:
+  seq_len: 4096
+  batch_size: 16
+  grad_accum_steps: 4           # 262,144 bp / step
+  max_steps: 30000
+  lr: 4.0e-4
+  min_lr: 4.0e-5
+  warmup_steps: 1000
+  weight_decay: 0.1
+  grad_clip: 1.0
+  mask_prob: 0.15
+  bf16: true
+  log_every: 50
+  eval_every: 1000
+  save_every: 1000

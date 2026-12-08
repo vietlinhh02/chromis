@@ -1,0 +1,37 @@
+# Phase 2 Controlled Compute-Matched Ablation (~28M active params, A100 GPU)
+# Override model.variant via CLI: transformer | bi_ssm | pure_deltanet | hybrid_no_ple | deltakmer
+experiment_name: "ablation_28m"
+seed: 42
+
+model:
+  variant: "deltakmer"
+  vocab_size: 8
+  d_model: 256                  # per-strand dim (paired RC hidden = 512)
+  n_layers: 12                  # 3 macro-blocks of (3x Bi-DeltaNet + 1x SparseAttn)
+  n_heads: 8
+  sparse_interval: 4
+  sparse_block_size: 64
+  sparse_top_k_blocks: 8
+  use_rc_equivariance: true
+  use_rc_ple: true
+  ple_k_values: [3, 6]
+  ple_dim: 128
+  mlp_ratio: 2.667
+  dropout: 0.0
+  max_seq_len: 8192
+
+training:
+  seq_len: 4096
+  batch_size: 16
+  grad_accum_steps: 4           # 64 seqs * 4096 = 262,144 bp / step
+  max_steps: 12000              # ~3.15B bp per ablation variant (~1 epoch GRCh38)
+  lr: 5.0e-4
+  min_lr: 5.0e-5
+  warmup_steps: 600
+  weight_decay: 0.1
+  grad_clip: 1.0
+  mask_prob: 0.15
+  bf16: true
+  log_every: 50
+  eval_every: 500
+  save_every: 1000

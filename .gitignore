@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+dist/
+build/
+
+# Large model weights & raw genomic data (NEVER commit to Git!)
+*.pt
+*.pth
+*.ckpt
+*.bin
+*.safetensors
+*.onnx
+*.fa
+*.fna
+*.fasta
+*.fq
+*.fastq
+*.gz
+*.bz2
+*.xz
+*.h5
+*.hdf5
+*.npy
+*.npz
+*.parquet
+data/raw/
+data/processed/
+checkpoints/
+wandb/
+mlruns/
+
+# Colab CLI scratch configs
+.colab-scratch/
+*.colab.json
+
+# OS / Editor
+.DS_Store
+*.swp
+.vscode/
+.idea/

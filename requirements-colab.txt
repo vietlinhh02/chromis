@@ -1,0 +1,15 @@
+# Exact runtime dependencies for Google Colab GPU VMs (T4 / L4 / A100)
+# PyTorch + CUDA usually come preinstalled on Colab; install extras cleanly:
+flash-linear-attention
+einops>=0.8.0
+datasets>=2.20.0
+transformers>=4.44.0
+accelerate>=0.33.0
+huggingface_hub>=0.24.0
+scikit-learn>=1.4.0
+scipy>=1.12.0
+pyyaml>=6.0
+matplotlib>=3.8.0
+seaborn>=0.13.0
+tqdm>=4.66.0
+pytest>=8.0.0

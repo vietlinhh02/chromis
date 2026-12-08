@@ -1,0 +1,36 @@
+# Phase 0 Smoke Test Config (~5M params, T4 GPU, < 10 minutes)
+experiment_name: "smoke_5m_deltakmer"
+seed: 42
+
+model:
+  variant: "deltakmer"          # transformer | bi_ssm | pure_deltanet | hybrid_no_ple | deltakmer
+  vocab_size: 8                 # PAD, MASK, UNK/N, A, C, G, T, BOS/EOS
+  d_model: 128                  # per-strand dim (paired RC hidden = 2 * d_model = 256)
+  n_layers: 8                   # 2 macro-blocks of (3x Bi-DeltaNet + 1x SparseAttn)
+  n_heads: 4
+  sparse_interval: 4            # every 4th layer is Block-Sparse Attention
+  sparse_block_size: 64
+  sparse_top_k_blocks: 4
+  use_rc_equivariance: true
+  use_rc_ple: true
+  ple_k_values: [3, 6]          # exact 3-mer (64) + 6-mer (4096) tables
+  ple_dim: 64                   # projected into per-strand d_model via gated residual
+  mlp_ratio: 2.667
+  dropout: 0.0
+  max_seq_len: 2048
+
+training:
+  seq_len: 1024
+  batch_size: 8
+  grad_accum_steps: 2
+  max_steps: 200
+  lr: 6.0e-4
+  min_lr: 6.0e-5
+  warmup_steps: 20
+  weight_decay: 0.1
+  grad_clip: 1.0
+  mask_prob: 0.15
+  bf16: true
+  log_every: 10
+  eval_every: 50
+  save_every: 100
