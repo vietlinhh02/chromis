@@ -321,7 +321,8 @@ def detect_fla_active(model: DeltaKmerForMaskedLM) -> dict[str, Any]:
         cls_name = type(m).__name__
         if cls_name == "BiGatedDeltaNetMixer":
             deltanet_layers += 1
-            if getattr(m, "use_fla", False):
+            sub = getattr(m, "gdn_5to3", None)
+            if sub is not None and type(sub).__name__ != "ReferenceGatedDeltaNet":
                 fla_layers += 1
     return {
         "deltanet_layers": deltanet_layers,

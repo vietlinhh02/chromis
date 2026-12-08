@@ -197,8 +197,11 @@ def is_already_prepared(out_dir: Path, mode: str, write_fasta: bool) -> bool:
         bin_file = out_dir / split_info["bin_file"]
         if not bin_file.exists() or bin_file.stat().st_size != split_info["total_bp"]:
             return False
-        if write_fasta and split_info.get("fasta_file"):
-            fa_file = out_dir / split_info["fasta_file"]
+        if write_fasta:
+            fa_name = split_info.get("fasta_file")
+            if not fa_name:
+                return False
+            fa_file = out_dir / fa_name
             if not fa_file.exists() or fa_file.stat().st_size == 0:
                 return False
     return True
