@@ -26,57 +26,92 @@ def resolve_token() -> str:
     raise SystemExit("Missing HF token: set HF_TOKEN env var or populate ~/.cache/huggingface/token")
 
 
-def cmd_upload(args: argparse.Namespace) -> None:
+def upload_to_hf(
+    local_path: str | Path,
+    remote_path: str,
+    repo_id: str = DEFAULT_REPO,
+    message: str | None = None,
+) -> str:
+    """Upload a local file or folder to the private HF checkpoint repo."""
     from huggingface_hub import HfApi
 
     token = resolve_token()
     api = HfApi(token=token)
-    src = Path(args.path)
+    src = Path(local_path)
     if not src.exists():
-        raise SystemExit(f"Path not found: {src}")
+        raise FileNotFoundError(f"Path not found: {src}")
 
     if src.is_dir():
         api.upload_folder(
-            repo_id=args.repo,
+            repo_id=repo_id,
             repo_type="model",
             folder_path=str(src),
-            path_in_repo=args.remote_path,
-            commit_message=args.message or f"sync {args.remote_path}",
+            path_in_repo=remote_path,
+            commit_message=message or f"sync {remote_path}",
         )
     else:
         api.upload_file(
-            repo_id=args.repo,
+            repo_id=repo_id,
             repo_type="model",
             path_or_fileobj=str(src),
-            path_in_repo=args.remote_path,
-            commit_message=args.message or f"upload {args.remote_path}",
+            path_in_repo=remote_path,
+            commit_message=message or f"upload {remote_path}",
         )
-    print(f"[hf_sync] Uploaded {src} -> {args.repo}/{args.remote_path}")
+    return f"{repo_id}/{remote_path}"
 
 
-def cmd_download(args: argparse.Namespace) -> None:
+def download_from_hf(
+    local_dir: str | Path = "checkpoints",
+    remote_file: str | None = None,
+    pattern: str | None = None,
+    repo_id: str = DEFAULT_REPO,
+) -> str:
+    """Download a checkpoint file or folder snapshot from the private HF repo."""
     from huggingface_hub import hf_hub_download, snapshot_download
 
     token = resolve_token()
-    dst = Path(args.local_dir)
+    dst = Path(local_dir)
     dst.mkdir(parents=True, exist_ok=True)
-    if args.remote_file:
-        out = hf_hub_download(
-            repo_id=args.repo,
+    if remote_file:
+        return hf_hub_download(
+            repo_id=repo_id,
             repo_type="model",
-            filename=args.remote_file,
+            filename=remote_file,
             local_dir=str(dst),
             token=token,
         )
+    return snapshot_download(
+        repo_id=repo_id,
+        repo_type="model",
+        allow_patterns=pattern or "*",
+        local_dir=str(dst),
+        token=token,
+    )
+
+
+def cmd_upload(args: argparse.Namespace) -> None:
+    try:
+        dest = upload_to_hf(
+            local_path=args.path,
+            remote_path=args.remote_path,
+            repo_id=args.repo,
+            message=args.message,
+        )
+    except FileNotFoundError as exc:
+        raise SystemExit(str(exc)) from exc
+    print(f"[hf_sync] Uploaded {args.path} -> {dest}")
+
+
+def cmd_download(args: argparse.Namespace) -> None:
+    out = download_from_hf(
+        local_dir=args.local_dir,
+        remote_file=args.remote_file,
+        pattern=args.pattern,
+        repo_id=args.repo,
+    )
+    if args.remote_file:
         print(f"[hf_sync] Downloaded {args.repo}/{args.remote_file} -> {out}")
     else:
-        out = snapshot_download(
-            repo_id=args.repo,
-            repo_type="model",
-            allow_patterns=args.pattern or "*",
-            local_dir=str(dst),
-            token=token,
-        )
         print(f"[hf_sync] Snapshot downloaded to {out}")
 
 
