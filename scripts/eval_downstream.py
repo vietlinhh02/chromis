@@ -1209,7 +1209,9 @@ def run_finetune_seed(
 
         # Keep effective batch size identical while capping microbatch tokens to prevent CUDA OOM
         max_seq_obs = max((min(len(s), max_len) if max_len else len(s) for s in train_seqs), default=1)
-        micro_bs = max(1, min(batch_size, max_tokens_per_microbatch // max(1, max_seq_obs)))
+        raw_micro = max(1, min(batch_size, max_tokens_per_microbatch // max(1, max_seq_obs)))
+        n_accum = math.ceil(batch_size / raw_micro)
+        micro_bs = math.ceil(batch_size / n_accum)
         steps_per_epoch = max(1, math.ceil(len(train_seqs) / batch_size))
         total_steps = epochs * steps_per_epoch
         warmup_steps = max(1, int(0.1 * total_steps))
