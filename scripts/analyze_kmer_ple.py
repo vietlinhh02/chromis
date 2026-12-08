@@ -19,11 +19,13 @@ Saves structured JSON to `experiments/logs/motif_ple.json`.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import math
 import random
 import subprocess
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Sequence
@@ -742,6 +744,322 @@ def resolve_checkpoint_path(
 
 
 # ---------------------------------------------------------------------------
+# Causal RC-PLE Layer-Knockout Analysis (--knockout-eval)
+# ---------------------------------------------------------------------------
+
+def find_motif_site_mask(
+    raw_token_ids: Sequence[int],
+    canon_motif_set: set[str],
+    k: int = 6,
+) -> list[bool]:
+    """Return per-position boolean mask marking bases inside any canonical biological k-mer.
+
+    Computed strictly on the unmasked validation sequence (for post-hoc stratified loss
+    attribution only — NEVER fed to the model).
+    """
+    from deltakmer.tokenizer import BASE4_TO_CHAR, TOKEN_TO_BASE4
+
+    n = len(raw_token_ids)
+    mask = [False] * n
+    if n < k or not canon_motif_set:
+        return mask
+
+    chars = [BASE4_TO_CHAR[TOKEN_TO_BASE4[t]] if t in TOKEN_TO_BASE4 else "N" for t in raw_token_ids]
+    seq = "".join(chars)
+    for i in range(n - k + 1):
+        sub = seq[i : i + k]
+        if "N" in sub:
+            continue
+        if canonical_kmer(sub) in canon_motif_set:
+            for p in range(i, i + k):
+                mask[p] = True
+    return mask
+
+
+def compute_knockout_delta(
+    intact_loss: float,
+    ko_loss: float,
+    intact_motif_loss: float | None = None,
+    ko_motif_loss: float | None = None,
+    intact_bg_loss: float | None = None,
+    ko_bg_loss: float | None = None,
+) -> dict[str, Any]:
+    """Compute MLM loss & perplexity deltas for a causal RC-PLE knockout intervention."""
+    intact_ppl = math.exp(min(intact_loss, 20.0))
+    ko_ppl = math.exp(min(ko_loss, 20.0))
+    delta_loss = ko_loss - intact_loss
+    delta_ppl = ko_ppl - intact_ppl
+    rel_ppl_pct = (100.0 * delta_ppl / intact_ppl) if intact_ppl > 0.0 else 0.0
+
+    rec: dict[str, Any] = {
+        "loss": round(ko_loss, 6),
+        "ppl": round(ko_ppl, 5),
+        "delta_loss": round(delta_loss, 6),
+        "delta_ppl": round(delta_ppl, 5),
+        "rel_ppl_increase_pct": round(rel_ppl_pct, 4),
+    }
+    if intact_motif_loss is not None and ko_motif_loss is not None:
+        m_delta = ko_motif_loss - intact_motif_loss
+        rec["motif_site_loss"] = round(ko_motif_loss, 6)
+        rec["motif_site_delta_loss"] = round(m_delta, 6)
+    if intact_bg_loss is not None and ko_bg_loss is not None:
+        b_delta = ko_bg_loss - intact_bg_loss
+        rec["bg_site_loss"] = round(ko_bg_loss, 6)
+        rec["bg_site_delta_loss"] = round(b_delta, 6)
+    if (
+        intact_motif_loss is not None
+        and ko_motif_loss is not None
+        and intact_bg_loss is not None
+        and ko_bg_loss is not None
+    ):
+        rec["motif_vs_bg_excess_delta"] = round(
+            (ko_motif_loss - intact_motif_loss) - (ko_bg_loss - intact_bg_loss), 6
+        )
+    return rec
+
+
+def run_rc_ple_knockout_eval(
+    ckpt_path: Path,
+    args: argparse.Namespace,
+) -> dict[str, Any]:
+    """Measure causal validation MLM loss/PPL increase when knocking out RC-PLE gates/tables."""
+    import torch
+    import torch.nn.functional as F
+
+    from deltakmer.config import DeltaKmerConfig, load_yaml_config
+    from deltakmer.data import apply_mlm_mask_ids, generate_synthetic_dna_batch, iter_fasta_sequences
+    from deltakmer.model import DeltaKmerForMaskedLM
+    from deltakmer.tokenizer import DNATokenizer
+
+    t0 = time.time()
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if device.type == "cuda":
+        if args.dtype == "bf16" and torch.cuda.is_bf16_supported():
+            use_amp, amp_dtype = True, torch.bfloat16
+        elif args.dtype in ("bf16", "fp16"):
+            use_amp, amp_dtype = True, torch.float16
+        else:
+            use_amp, amp_dtype = False, torch.float32
+    else:
+        use_amp, amp_dtype = False, torch.float32
+
+    try:
+        ckpt_obj = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+    except TypeError:
+        ckpt_obj = torch.load(ckpt_path, map_location="cpu")
+
+    valid_fields = {f.name for f in dataclasses.fields(DeltaKmerConfig)}
+    if isinstance(ckpt_obj, dict) and isinstance(ckpt_obj.get("model_cfg"), dict):
+        filtered = {k: v for k, v in ckpt_obj["model_cfg"].items() if k in valid_fields}
+        model_cfg = DeltaKmerConfig(**filtered)
+    elif args.config:
+        _, _, model_cfg, _ = load_yaml_config(args.config)
+    else:
+        raise ValueError("Knockout eval requires `model_cfg` inside checkpoint or `--config` fallback.")
+
+    if model_cfg.max_seq_len < args.knockout_seq_len:
+        model_cfg.max_seq_len = args.knockout_seq_len
+
+    model = DeltaKmerForMaskedLM(model_cfg, prefer_fla=not args.no_fla).to(device)
+    raw_sd = ckpt_obj["model"] if isinstance(ckpt_obj, dict) and "model" in ckpt_obj else ckpt_obj
+    sd = {k.replace("_orig_mod.", ""): v for k, v in raw_sd.items()}
+    missing, unexpected = model.load_state_dict(sd, strict=False)
+    if missing or unexpected:
+        print(f"[analyze:knockout] load_state_dict: missing={len(missing)}, unexpected={len(unexpected)}")
+    model.eval()
+
+    # Build fixed validation sequences (either real held-out FASTA or synthetic)
+    n_seqs = args.knockout_batches * args.knockout_batch_size
+    if args.knockout_fasta:
+        tok = DNATokenizer()
+        allowed_chroms = (
+            {
+                (c.strip() if c.strip().startswith("chr") else f"chr{c.strip()}")
+                for c in args.knockout_chroms.split(",")
+                if c.strip()
+            }
+            if args.knockout_chroms
+            else None
+        )
+        raw_seqs: list[list[int]] = []
+        seq_len = args.knockout_seq_len
+        for chrom, seq in iter_fasta_sequences(args.knockout_fasta):
+            chrom_norm = chrom if chrom.startswith("chr") else f"chr{chrom}"
+            if allowed_chroms is not None and chrom_norm not in allowed_chroms:
+                continue
+            for start in range(0, len(seq) - seq_len + 1, seq_len):
+                sub = seq[start : start + seq_len]
+                if (sub.count("N") + sub.count("n")) > 0.1 * seq_len:
+                    continue
+                raw_seqs.append(tok.encode(sub))
+                if len(raw_seqs) >= n_seqs:
+                    break
+            if len(raw_seqs) >= n_seqs:
+                break
+        if not raw_seqs:
+            raise ValueError(
+                f"No valid sequences of length {seq_len} found in {args.knockout_fasta} "
+                f"(chroms={args.knockout_chroms})."
+            )
+        source_desc = f"fasta:{args.knockout_fasta}"
+    else:
+        raw_seqs = generate_synthetic_dna_batch(n_seqs, args.knockout_seq_len, seed=args.knockout_seed)
+        source_desc = "synthetic_motif_planted"
+
+    fam6, _ = build_canonical_motif_sets(RAW_BIOLOGICAL_6MER_FAMILIES)
+    all_bio_6mers: set[str] = set()
+    for s in fam6.values():
+        all_bio_6mers |= s
+
+    # Pre-build deterministic masked batches + motif-site attribution masks
+    rng = random.Random(args.knockout_seed)
+    batches: list[tuple[Any, Any, Any]] = []
+    total_masked = 0
+    total_motif_masked = 0
+    for i in range(0, len(raw_seqs), args.knockout_batch_size):
+        chunk = raw_seqs[i : i + args.knockout_batch_size]
+        inp_rows, lbl_rows, mot_rows = [], [], []
+        for raw_ids in chunk:
+            masked, labels = apply_mlm_mask_ids(raw_ids, mask_prob=args.knockout_mask_prob, rng=rng)
+            mot_mask = find_motif_site_mask(raw_ids, all_bio_6mers, k=6)
+            inp_rows.append(masked)
+            lbl_rows.append(labels)
+            mot_rows.append(mot_mask)
+            for l_val, is_mot in zip(labels, mot_mask):
+                if l_val != -100:
+                    total_masked += 1
+                    if is_mot:
+                        total_motif_masked += 1
+        batches.append(
+            (
+                torch.tensor(inp_rows, dtype=torch.long),
+                torch.tensor(lbl_rows, dtype=torch.long),
+                torch.tensor(mot_rows, dtype=torch.bool),
+            )
+        )
+
+    def _eval_fixed_batches() -> tuple[float, float | None, float | None]:
+        tot_loss_sum = 0.0
+        tot_count = 0
+        mot_loss_sum = 0.0
+        mot_count = 0
+        bg_loss_sum = 0.0
+        bg_count = 0
+        with torch.no_grad():
+            for inp_cpu, lbl_cpu, mot_cpu in batches:
+                inp = inp_cpu.to(device, non_blocking=True)
+                lbl = lbl_cpu.to(device, non_blocking=True)
+                mot = mot_cpu.to(device, non_blocking=True)
+                with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
+                    logits = model(inp)["logits"]  # [B, L, V]
+                token_loss = F.cross_entropy(
+                    logits.float().reshape(-1, logits.size(-1)),
+                    lbl.reshape(-1),
+                    ignore_index=-100,
+                    reduction="none",
+                ).reshape_as(lbl)
+                valid = lbl != -100
+                mot_v = valid & mot
+                bg_v = valid & (~mot)
+
+                tot_loss_sum += float(token_loss[valid].sum().item())
+                tot_count += int(valid.sum().item())
+                if mot_v.any():
+                    mot_loss_sum += float(token_loss[mot_v].sum().item())
+                    mot_count += int(mot_v.sum().item())
+                if bg_v.any():
+                    bg_loss_sum += float(token_loss[bg_v].sum().item())
+                    bg_count += int(bg_v.sum().item())
+        overall = tot_loss_sum / max(1, tot_count)
+        m_loss = (mot_loss_sum / mot_count) if mot_count > 0 else None
+        b_loss = (bg_loss_sum / bg_count) if bg_count > 0 else None
+        return overall, m_loss, b_loss
+
+    ple_layers = [
+        (idx, layer.rc_ple)
+        for idx, layer in enumerate(model.backbone.layers)
+        if getattr(layer, "rc_ple", None) is not None
+    ]
+    if not ple_layers:
+        raise ValueError("Model backbone has no active RC-PLE modules to knock out.")
+
+    intact_loss, intact_mot, intact_bg = _eval_fixed_batches()
+
+    def _run_with_zeroed_gates(target_indices: set[int]) -> dict[str, Any]:
+        saved: list[tuple[Any, Any]] = []
+        try:
+            with torch.no_grad():
+                for idx, rc_ple in ple_layers:
+                    if idx in target_indices:
+                        saved.append((rc_ple.gate, rc_ple.gate.detach().clone()))
+                        rc_ple.gate.zero_()
+            kl, km, kb = _eval_fixed_batches()
+            return compute_knockout_delta(intact_loss, kl, intact_mot, km, intact_bg, kb)
+        finally:
+            with torch.no_grad():
+                for param, orig in saved:
+                    param.copy_(orig)
+
+    def _run_with_zeroed_k_table(k_str: str) -> dict[str, Any] | None:
+        saved: list[tuple[Any, Any]] = []
+        try:
+            with torch.no_grad():
+                for _, rc_ple in ple_layers:
+                    if k_str in rc_ple.tables:
+                        w = rc_ple.tables[k_str].weight
+                        saved.append((w, w.detach().clone()))
+                        w.zero_()
+            if not saved:
+                return None
+            kl, km, kb = _eval_fixed_batches()
+            return compute_knockout_delta(intact_loss, kl, intact_mot, km, intact_bg, kb)
+        finally:
+            with torch.no_grad():
+                for param, orig in saved:
+                    param.copy_(orig)
+
+    all_indices = {idx for idx, _ in ple_layers}
+    knockout_all = _run_with_zeroed_gates(all_indices)
+    knockout_3mer = _run_with_zeroed_k_table("3")
+    knockout_6mer = _run_with_zeroed_k_table("6")
+
+    stages = partition_layer_stages(len(model.backbone.layers))
+    knockout_stages = {
+        sname: _run_with_zeroed_gates(set(s_idxs))
+        for sname, s_idxs in stages.items()
+        if s_idxs
+    }
+
+    knockout_layers = []
+    for idx, _ in ple_layers:
+        rec = _run_with_zeroed_gates({idx})
+        rec["layer"] = idx
+        knockout_layers.append(rec)
+
+    return {
+        "data_source": source_desc,
+        "seq_len": args.knockout_seq_len,
+        "n_sequences": len(raw_seqs),
+        "n_masked_tokens": total_masked,
+        "n_motif_masked_tokens": total_motif_masked,
+        "device": str(device),
+        "dtype": str(amp_dtype).replace("torch.", ""),
+        "intact": {
+            "loss": round(intact_loss, 6),
+            "ppl": round(math.exp(min(intact_loss, 20.0)), 5),
+            "motif_site_loss": round(intact_mot, 6) if intact_mot is not None else None,
+            "bg_site_loss": round(intact_bg, 6) if intact_bg is not None else None,
+        },
+        "knockout_all_ple": knockout_all,
+        "knockout_3mer_only": knockout_3mer,
+        "knockout_6mer_only": knockout_6mer,
+        "knockout_stages": knockout_stages,
+        "knockout_layers": knockout_layers,
+        "elapsed_sec": round(time.time() - t0, 2),
+    }
+
+
+# ---------------------------------------------------------------------------
 # Pure-Python Dry-Run Verification (0 GPU, 0 Torch, 0 Fake Logs)
 # ---------------------------------------------------------------------------
 
@@ -810,6 +1128,27 @@ def run_dry_run_checks() -> None:
     assert late_tata["hypergeom_p"] < 1e-6
     assert res["depth_trends"]["6mer"]["tata_box"]["spearman_rho_vs_depth"] > 0.9
 
+    # Verify causal knockout motif attribution & delta math in pure Python
+    from deltakmer.tokenizer import DNATokenizer
+
+    tok = DNATokenizer()
+    all_bio_6: set[str] = set()
+    for s in fam6.values():
+        all_bio_6 |= s
+    test_ids = tok.encode("GGGGGG" + "TATAAA" + "GGGGGG")
+    mot_mask = find_motif_site_mask(test_ids, all_bio_6, k=6)
+    assert mot_mask == [False] * 6 + [True] * 6 + [False] * 6, f"Unexpected motif mask: {mot_mask}"
+    ko_delta = compute_knockout_delta(
+        intact_loss=1.0,
+        ko_loss=1.2,
+        intact_motif_loss=0.8,
+        ko_motif_loss=1.3,
+        intact_bg_loss=1.05,
+        ko_bg_loss=1.15,
+    )
+    assert abs(ko_delta["delta_loss"] - 0.2) < 1e-6
+    assert abs(ko_delta["motif_vs_bg_excess_delta"] - 0.4) < 1e-6
+
     print(
         json.dumps(
             {
@@ -821,6 +1160,7 @@ def run_dry_run_checks() -> None:
                 "planted_late_tata_auroc": late_tata["mann_whitney_auroc"],
                 "planted_late_tata_hypergeom_p": late_tata["hypergeom_p"],
                 "planted_tata_depth_rho": res["depth_trends"]["6mer"]["tata_box"]["spearman_rho_vs_depth"],
+                "knockout_delta_check": ko_delta,
             },
             indent=2,
         )
@@ -858,6 +1198,24 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--n-permutations", type=int, default=5000, help="Monte-Carlo permutations for p-values")
     parser.add_argument("--seed", type=int, default=42, help="Random seed for permutation tests")
+
+    # Causal RC-PLE layer-knockout evaluation options
+    parser.add_argument(
+        "--knockout-eval",
+        action="store_true",
+        help="Run causal RC-PLE layer/stage/scale knockout evaluation (MLM loss & PPL delta)",
+    )
+    parser.add_argument("--config", default=None, help="Fallback YAML config for --knockout-eval if ckpt lacks model_cfg")
+    parser.add_argument("--knockout-fasta", default=None, help="Validation FASTA(.gz) for --knockout-eval (default: synthetic)")
+    parser.add_argument("--knockout-chroms", default="chr20,chr21,chr22", help="Comma-separated held-out chroms for --knockout-fasta")
+    parser.add_argument("--knockout-seq-len", type=int, default=1024, help="Sequence length (bp) for --knockout-eval")
+    parser.add_argument("--knockout-batches", type=int, default=16, help="Number of fixed validation batches for --knockout-eval")
+    parser.add_argument("--knockout-batch-size", type=int, default=8, help="Batch size for --knockout-eval")
+    parser.add_argument("--knockout-mask-prob", type=float, default=0.15, help="MLM mask probability for --knockout-eval")
+    parser.add_argument("--knockout-seed", type=int, default=42, help="Deterministic RNG seed for --knockout-eval")
+    parser.add_argument("--dtype", choices=["bf16", "fp16", "fp32"], default="bf16", help="AMP precision on CUDA for --knockout-eval")
+    parser.add_argument("--no-fla", action="store_true", help="Disable flash-linear-attention Triton kernel for --knockout-eval")
+
     parser.add_argument(
         "--out-json",
         default=str(REPO_ROOT / "experiments" / "logs" / "motif_ple.json"),
@@ -902,6 +1260,10 @@ def main() -> None:
         },
         **analysis,
     }
+
+    if args.knockout_eval:
+        print(f"[analyze] Running causal RC-PLE knockout evaluation on {ckpt_path}...")
+        report["causal_knockout"] = run_rc_ple_knockout_eval(ckpt_path, args)
 
     out_path = Path(args.out_json)
     out_path.parent.mkdir(parents=True, exist_ok=True)

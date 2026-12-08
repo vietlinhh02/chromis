@@ -46,6 +46,7 @@ from deltakmer.tokenizer import (  # noqa: E402
     PAD_ID,
     T_ID,
     DNATokenizer,
+    reverse_complement_str,
 )
 
 # ---------------------------------------------------------------------------
@@ -260,24 +261,298 @@ def compute_classification_metrics(
     return metrics
 
 
+def compute_rc_consistency(
+    preds_fwd: Sequence[int],
+    preds_rc: Sequence[int],
+    probs_fwd: Sequence[Sequence[float]] | None = None,
+    probs_rc: Sequence[Sequence[float]] | None = None,
+) -> dict[str, float]:
+    """Measure empirical reverse-complement prediction consistency on test sequences.
+
+    Returns:
+      - `rc_flip_rate`: fraction of test items where argmax(f(x)) != argmax(f(RC(x)))
+      - `rc_flip_count`: integer count of flipped predictions
+      - `rc_prob_max_abs_diff`: max |P(x) - P(RC(x))| over all items & classes
+      - `rc_prob_mean_abs_diff`: mean |P(x) - P(RC(x))| over all items & classes
+    """
+    n = len(preds_fwd)
+    if n == 0 or len(preds_rc) != n:
+        return {
+            "rc_flip_rate": 0.0,
+            "rc_flip_count": 0,
+            "rc_prob_max_abs_diff": 0.0,
+            "rc_prob_mean_abs_diff": 0.0,
+        }
+    flips = sum(1 for a, b in zip(preds_fwd, preds_rc) if int(a) != int(b))
+    max_diff = 0.0
+    sum_diff = 0.0
+    n_entries = 0
+    if probs_fwd is not None and probs_rc is not None and len(probs_fwd) == len(probs_rc):
+        for pf, pr in zip(probs_fwd, probs_rc):
+            for a, b in zip(pf, pr):
+                d = abs(float(a) - float(b))
+                if d > max_diff:
+                    max_diff = d
+                sum_diff += d
+                n_entries += 1
+    return {
+        "rc_flip_rate": round(flips / n, 6),
+        "rc_flip_count": flips,
+        "rc_prob_max_abs_diff": round(max_diff, 8),
+        "rc_prob_mean_abs_diff": round(sum_diff / max(1, n_entries), 8),
+    }
+
+
+def paired_bootstrap_test(
+    scores_a: Sequence[float],
+    scores_b: Sequence[float],
+    n_boot: int = 10000,
+    seed: int = 42,
+    alpha: float = 0.05,
+) -> dict[str, Any]:
+    """Paired bootstrap confidence interval and hypothesis test for H1: mean(A) != mean(B).
+
+    Uses percentile 95% CI on paired differences `d_i = a_i - b_i`, plus centered-null
+    two-sided bootstrap p-value and one-sided P_boot(mean(d*) <= 0).
+    """
+    if len(scores_a) != len(scores_b):
+        raise ValueError(f"Mismatched lengths: {len(scores_a)} vs {len(scores_b)}")
+    n = len(scores_a)
+    if n == 0:
+        return {"n": 0, "mean_diff": 0.0, "ci95_low": 0.0, "ci95_high": 0.0, "p_two_sided": 1.0, "p_one_sided_gt": 1.0}
+
+    diffs = [float(a) - float(b) for a, b in zip(scores_a, scores_b)]
+    obs_mean = sum(diffs) / n
+    sorted_d = sorted(diffs)
+    obs_median = sorted_d[n // 2] if n % 2 == 1 else 0.5 * (sorted_d[n // 2 - 1] + sorted_d[n // 2])
+    n_wins = sum(1 for d in diffs if d > 1e-12)
+    n_losses = sum(1 for d in diffs if d < -1e-12)
+    n_ties = n - n_wins - n_losses
+
+    rng = random.Random(seed)
+    boot_means: list[float] = []
+    null_extreme = 0
+    le_zero = 0
+    centered = [d - obs_mean for d in diffs]
+
+    for _ in range(n_boot):
+        s_diff = 0.0
+        s_null = 0.0
+        for _ in range(n):
+            idx = rng.randrange(n)
+            s_diff += diffs[idx]
+            s_null += centered[idx]
+        m_diff = s_diff / n
+        m_null = s_null / n
+        boot_means.append(m_diff)
+        if abs(m_null) >= abs(obs_mean) - 1e-12:
+            null_extreme += 1
+        if m_diff <= 0.0:
+            le_zero += 1
+
+    boot_means.sort()
+    lo_idx = max(0, min(n_boot - 1, int(math.floor((alpha / 2.0) * n_boot))))
+    hi_idx = max(0, min(n_boot - 1, int(math.ceil((1.0 - alpha / 2.0) * n_boot)) - 1))
+
+    return {
+        "n": n,
+        "mean_a": round(sum(float(x) for x in scores_a) / n, 6),
+        "mean_b": round(sum(float(x) for x in scores_b) / n, 6),
+        "mean_diff": round(obs_mean, 6),
+        "median_diff": round(obs_median, 6),
+        "n_wins": n_wins,
+        "n_ties": n_ties,
+        "n_losses": n_losses,
+        "ci95_low": round(boot_means[lo_idx], 6),
+        "ci95_high": round(boot_means[hi_idx], 6),
+        "p_two_sided": round((null_extreme + 1) / (n_boot + 1), 6),
+        "p_one_sided_gt": round((le_zero + 1) / (n_boot + 1), 6),
+        "n_boot": n_boot,
+    }
+
+
+def _wilcoxon_exact_dp_tail(n: int, w_obs: int) -> float:
+    """Exact P(W+ <= w_obs) under H0 for n untied non-zero differences via O(n^3) DP."""
+    max_s = n * (n + 1) // 2
+    dp = [0] * (max_s + 1)
+    dp[0] = 1
+    cur_max = 0
+    for r in range(1, n + 1):
+        for s in range(cur_max, -1, -1):
+            dp[s + r] += dp[s]
+        cur_max += r
+    total = 1 << n
+    tail_count = sum(dp[: min(w_obs, max_s) + 1])
+    return tail_count / total
+
+
+def wilcoxon_signed_rank_test(
+    scores_a: Sequence[float],
+    scores_b: Sequence[float],
+) -> dict[str, Any]:
+    """Paired Wilcoxon signed-rank test (exact DP for untied n<=25; tie-corrected normal otherwise)."""
+    if len(scores_a) != len(scores_b):
+        raise ValueError(f"Mismatched lengths: {len(scores_a)} vs {len(scores_b)}")
+    nz_diffs = [float(a) - float(b) for a, b in zip(scores_a, scores_b) if abs(float(a) - float(b)) > 1e-12]
+    n = len(nz_diffs)
+    if n == 0:
+        return {
+            "n_nonzero": 0,
+            "w_plus": 0.0,
+            "w_minus": 0.0,
+            "method": "degenerate",
+            "p_two_sided": 1.0,
+            "p_one_sided_gt": 0.5,
+        }
+
+    abs_indexed = sorted(enumerate(nz_diffs), key=lambda x: abs(x[1]))
+    ranks = [0.0] * n
+    has_ties = False
+    tie_term = 0.0
+    i = 0
+    while i < n:
+        j = i + 1
+        v = abs(abs_indexed[i][1])
+        while j < n and abs(abs(abs_indexed[j][1]) - v) <= 1e-12:
+            j += 1
+        t = j - i
+        if t > 1:
+            has_ties = True
+            tie_term += t * (t * t - 1)
+        avg_r = 0.5 * (i + 1 + j)
+        for m in range(i, j):
+            ranks[abs_indexed[m][0]] = avg_r
+        i = j
+
+    w_plus = sum(ranks[k] for k in range(n) if nz_diffs[k] > 0)
+    w_minus = sum(ranks[k] for k in range(n) if nz_diffs[k] < 0)
+    w_min = min(w_plus, w_minus)
+
+    if not has_ties and n <= 25:
+        p_one_gt = _wilcoxon_exact_dp_tail(n, int(round(w_minus)))
+        p_two = min(1.0, 2.0 * _wilcoxon_exact_dp_tail(n, int(round(w_min))))
+        return {
+            "n_nonzero": n,
+            "w_plus": round(w_plus, 4),
+            "w_minus": round(w_minus, 4),
+            "method": "exact_dp",
+            "p_two_sided": round(p_two, 8),
+            "p_one_sided_gt": round(p_one_gt, 8),
+        }
+
+    mu = n * (n + 1) / 4.0
+    var = (n * (n + 1) * (2 * n + 1) - 0.5 * tie_term) / 24.0
+    if var <= 0.0:
+        return {
+            "n_nonzero": n,
+            "w_plus": round(w_plus, 4),
+            "w_minus": round(w_minus, 4),
+            "method": "normal_approx",
+            "p_two_sided": 1.0,
+            "p_one_sided_gt": 0.5,
+        }
+    sd = math.sqrt(var)
+    # Continuity-corrected z
+    z_two = (abs(w_plus - mu) - 0.5) / sd
+    z_gt = ((w_plus - mu) - 0.5) / sd
+    p_two = min(1.0, max(0.0, math.erfc(max(0.0, z_two) / math.sqrt(2.0))))
+    p_one_gt = min(1.0, max(0.0, 0.5 * math.erfc(z_gt / math.sqrt(2.0))))
+    return {
+        "n_nonzero": n,
+        "w_plus": round(w_plus, 4),
+        "w_minus": round(w_minus, 4),
+        "z_score": round(z_gt, 5),
+        "method": "normal_approx",
+        "p_two_sided": round(p_two, 8),
+        "p_one_sided_gt": round(p_one_gt, 8),
+    }
+
+
+def compare_eval_reports(
+    cand_report: dict[str, Any],
+    base_report: dict[str, Any],
+    suite: str = "nt18",
+    mode: str = "finetune",
+    metric: str = "mcc",
+    n_boot: int = 10000,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Compare two eval_<name>.json reports with paired bootstrap CI & Wilcoxon tests."""
+    cand_tasks = cand_report.get("suites", {}).get(suite, {}).get("tasks", {})
+    base_tasks = base_report.get("suites", {}).get(suite, {}).get("tasks", {})
+    common_tasks = sorted(set(cand_tasks.keys()) & set(base_tasks.keys()))
+
+    task_names: list[str] = []
+    cand_means: list[float] = []
+    base_means: list[float] = []
+    per_task: dict[str, Any] = {}
+
+    for t in common_tasks:
+        cm = cand_tasks[t].get(mode, {}).get("summary", {}).get(metric, {})
+        bm = base_tasks[t].get(mode, {}).get("summary", {}).get(metric, {})
+        if "mean" not in cm or "mean" not in bm:
+            continue
+        c_val = float(cm["mean"])
+        b_val = float(bm["mean"])
+        task_names.append(t)
+        cand_means.append(c_val)
+        base_means.append(b_val)
+
+        # Also extract paired per-seed deltas if both runs share identical seeds
+        c_runs = {r["seed"]: r["test_metrics"].get(metric) for r in cand_tasks[t].get(mode, {}).get("runs", []) if metric in r.get("test_metrics", {})}
+        b_runs = {r["seed"]: r["test_metrics"].get(metric) for r in base_tasks[t].get(mode, {}).get("runs", []) if metric in r.get("test_metrics", {})}
+        shared_seeds = sorted(set(c_runs.keys()) & set(b_runs.keys()))
+        t_rec: dict[str, Any] = {
+            "candidate_mean": round(c_val, 6),
+            "baseline_mean": round(b_val, 6),
+            "delta": round(c_val - b_val, 6),
+            "n_shared_seeds": len(shared_seeds),
+        }
+        if len(shared_seeds) >= 2:
+            sa = [float(c_runs[s]) for s in shared_seeds]
+            sb = [float(b_runs[s]) for s in shared_seeds]
+            t_rec["seed_bootstrap"] = paired_bootstrap_test(sa, sb, n_boot=min(2000, n_boot), seed=seed)
+        per_task[t] = t_rec
+
+    return {
+        "candidate": cand_report.get("name"),
+        "baseline": base_report.get("name"),
+        "suite": suite,
+        "mode": mode,
+        "metric": metric,
+        "n_common_tasks": len(task_names),
+        "tasks": task_names,
+        "paired_bootstrap": paired_bootstrap_test(cand_means, base_means, n_boot=n_boot, seed=seed),
+        "wilcoxon_signed_rank": wilcoxon_signed_rank_test(cand_means, base_means),
+        "per_task": per_task,
+    }
+
+
 def summarize_seed_metrics(seed_results: list[dict[str, float]]) -> dict[str, dict[str, float]]:
-    """Aggregate list of per-seed metric dicts into mean/std/min/max."""
+    """Aggregate list of per-seed metric dicts into mean/std/min/max and 95% CI."""
     if not seed_results:
         return {}
+    # Exact two-sided Student-t 97.5th percentile for small df (n_seeds = 2..10), else 1.96
+    t_crit_table = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365, 8: 2.306, 9: 2.262}
     keys = sorted({k for r in seed_results for k in r.keys()})
     summary: dict[str, dict[str, float]] = {}
     for k in keys:
         vals = [float(r[k]) for r in seed_results if k in r and not math.isnan(float(r[k]))]
         if not vals:
             continue
-        mean = sum(vals) / len(vals)
-        var = sum((v - mean) ** 2 for v in vals) / max(1, len(vals) - 1) if len(vals) > 1 else 0.0
+        n = len(vals)
+        mean = sum(vals) / n
+        var = sum((v - mean) ** 2 for v in vals) / max(1, n - 1) if n > 1 else 0.0
+        std = math.sqrt(var)
+        half_ci = (t_crit_table.get(n - 1, 1.96) * std / math.sqrt(n)) if n > 1 else 0.0
         summary[k] = {
             "mean": round(mean, 6),
-            "std": round(math.sqrt(var), 6),
+            "std": round(std, 6),
+            "ci95_low": round(mean - half_ci, 6),
+            "ci95_high": round(mean + half_ci, 6),
             "min": round(min(vals), 6),
             "max": round(max(vals), 6),
-            "n_seeds": len(vals),
+            "n_seeds": n,
         }
     return summary
 
@@ -765,6 +1040,7 @@ def run_linear_probe_seed(
     lr: float = 1e-3,
     weight_decay: float = 1e-2,
     select_metric: str = "mcc",
+    x_test_rc: Any = None,
 ) -> dict[str, Any]:
     """Train a linear probe on frozen RC-invariant embeddings with val early stopping."""
     import torch
@@ -820,6 +1096,13 @@ def run_linear_probe_seed(
         test_preds = test_logits.argmax(dim=-1).cpu().tolist()
 
     test_m = compute_classification_metrics(y_test, test_preds, test_probs)
+    if x_test_rc is not None:
+        xte_rc = ((x_test_rc - mean) / std).to(device)
+        with torch.no_grad():
+            rc_logits = head(xte_rc)
+            rc_probs = F.softmax(rc_logits, dim=-1).cpu().tolist()
+            rc_preds = rc_logits.argmax(dim=-1).cpu().tolist()
+        test_m.update(compute_rc_consistency(test_preds, rc_preds, test_probs, rc_probs))
     return {
         "seed": seed,
         "best_epoch": best_epoch,
@@ -850,6 +1133,7 @@ def run_finetune_seed(
     max_len: int | None = None,
     select_metric: str = "mcc",
     prefer_fla: bool = True,
+    measure_rc_flip: bool = True,
 ) -> dict[str, Any]:
     """Full fine-tuning of DeltaKmerForSequenceClassification with val selection."""
     import torch
@@ -944,6 +1228,10 @@ def run_finetune_seed(
     model.load_state_dict({k: v.to(device) for k, v in best_state.items()})
     test_preds, test_probs = _predict(test_seqs)
     test_m = compute_classification_metrics(test_lbls, test_preds, test_probs)
+    if measure_rc_flip:
+        test_seqs_rc = [reverse_complement_str(s) for s in test_seqs]
+        rc_preds, rc_probs = _predict(test_seqs_rc)
+        test_m.update(compute_rc_consistency(test_preds, rc_preds, test_probs, rc_probs))
     return {
         "seed": seed,
         "best_epoch": best_epoch,
@@ -1016,6 +1304,12 @@ def evaluate_classification_suite(
             x_test = extract_pooled_embeddings(
                 backbone, test_s, args.embed_batch_size, device, use_amp, amp_dtype, max_len=args.max_seq_len
             )
+            x_test_rc = None
+            if not args.no_rc_check:
+                test_s_rc = [reverse_complement_str(s) for s in test_s]
+                x_test_rc = extract_pooled_embeddings(
+                    backbone, test_s_rc, args.embed_batch_size, device, use_amp, amp_dtype, max_len=args.max_seq_len
+                )
             lp_runs = []
             for seed in seeds:
                 # Split indices deterministically without leakage
@@ -1040,6 +1334,7 @@ def evaluate_classification_suite(
                     lr=args.probe_lr,
                     weight_decay=args.weight_decay,
                     select_metric=select_metric,
+                    x_test_rc=x_test_rc,
                 )
                 lp_runs.append(res)
             entry["linear_probe"] = {
@@ -1075,6 +1370,7 @@ def evaluate_classification_suite(
                     max_len=args.max_seq_len,
                     select_metric=select_metric,
                     prefer_fla=not args.no_fla,
+                    measure_rc_flip=not args.no_rc_check,
                 )
                 ft_runs.append(res)
             entry["finetune"] = {
@@ -1092,7 +1388,7 @@ def evaluate_classification_suite(
         if not any(mode_key in v for v in task_reports.values()):
             continue
         agg_mode: dict[str, float] = {}
-        for metric_name in ("mcc", "macro_f1", "accuracy", "auroc"):
+        for metric_name in ("mcc", "macro_f1", "accuracy", "auroc", "rc_flip_rate"):
             vals = [
                 v[mode_key]["summary"][metric_name]["mean"]
                 for v in task_reports.values()
@@ -1100,6 +1396,13 @@ def evaluate_classification_suite(
             ]
             if vals:
                 agg_mode[f"avg_{metric_name}"] = round(sum(vals) / len(vals), 6)
+        prob_diffs = [
+            v[mode_key]["summary"]["rc_prob_max_abs_diff"]["max"]
+            for v in task_reports.values()
+            if mode_key in v and "rc_prob_max_abs_diff" in v[mode_key]["summary"]
+        ]
+        if prob_diffs:
+            agg_mode["max_rc_prob_abs_diff"] = round(max(prob_diffs), 8)
         aggregate[mode_key] = agg_mode
 
     return {"tasks": task_reports, "aggregate": aggregate}
@@ -1235,6 +1538,38 @@ def evaluate_vep_suite(
                 }
                 continue
 
+            # Optional empirical RC-equivariance check on VEP masked LLR
+            rc_llr_stats: dict[str, Any] = {}
+            if not args.no_rc_check and prepared:
+                n_rc = min(len(prepared), args.rc_check_vep_max)
+                rc_diffs_abs: list[float] = []
+                with torch.no_grad():
+                    for start in range(0, n_rc, eff_bsz):
+                        sub = prepared[start : min(n_rc, start + eff_bsz)]
+                        rc_inps = [tok.reverse_complement_ids(b[0]) for b in sub]
+                        inp_rc = torch.tensor(rc_inps, dtype=torch.long, device=device)
+                        with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
+                            logits_rc = model(inp_rc)["logits"]
+                        canon_logp_rc = F.log_softmax(
+                            logits_rc.float().index_select(dim=-1, index=base_idx_tensor), dim=-1
+                        )
+                        for bi, (_, ref_ids, alt_ids, _, diffs) in enumerate(sub):
+                            seq_len_cur = len(ref_ids)
+                            rc_ref_ids = tok.reverse_complement_ids(ref_ids)
+                            rc_alt_ids = tok.reverse_complement_ids(alt_ids)
+                            llr_rc = 0.0
+                            for p in diffs:
+                                p_rc = seq_len_cur - 1 - p
+                                r_c = CANONICAL_BASE_IDS.index(rc_ref_ids[p_rc])
+                                a_c = CANONICAL_BASE_IDS.index(rc_alt_ids[p_rc])
+                                llr_rc += float(canon_logp_rc[bi, p_rc, a_c].item() - canon_logp_rc[bi, p_rc, r_c].item())
+                            rc_diffs_abs.append(abs(llrs[start + bi] - llr_rc))
+                rc_llr_stats = {
+                    "rc_checked_n": n_rc,
+                    "rc_llr_max_abs_diff": round(max(rc_diffs_abs), 8) if rc_diffs_abs else 0.0,
+                    "rc_llr_mean_abs_diff": round(sum(rc_diffs_abs) / max(1, len(rc_diffs_abs)), 8),
+                }
+
             neg_llr = [-x for x in llrs]
             abs_llr = [abs(x) for x in llrs]
             primary_is_abs = "eqtl" in tname.lower()
@@ -1251,6 +1586,7 @@ def evaluate_vep_suite(
                 "auroc_abs_llr": round(compute_binary_auroc(labels, abs_llr), 6),
                 "auprc_abs_llr": round(compute_binary_auprc(labels, abs_llr), 6),
                 "mean_llr": round(sum(llrs) / max(1, len(llrs)), 6),
+                **rc_llr_stats,
                 "elapsed_sec": round(time.time() - t0, 2),
             }
             print(
@@ -1318,9 +1654,33 @@ def run_dry_run_checks() -> None:
     # Any 6-mer window overlapping masked index 32 MUST map to UNK_KMER_ID=0
     assert l6[32] == 0 and r6[32] == 0 and l6[31] == 0 and r6[31] == 0
 
-    # Seed aggregation sanity
+    # Seed aggregation + 95% CI sanity
     agg = summarize_seed_metrics([{"mcc": 0.70}, {"mcc": 0.72}, {"mcc": 0.74}])
     assert abs(agg["mcc"]["mean"] - 0.72) < 1e-6 and agg["mcc"]["n_seeds"] == 3
+    assert agg["mcc"]["ci95_low"] < 0.72 < agg["mcc"]["ci95_high"]
+
+    # RC-flip consistency sanity
+    rc_ok = compute_rc_consistency([0, 1, 1, 0], [0, 1, 1, 0], [[0.8, 0.2]] * 4, [[0.8, 0.2]] * 4)
+    assert rc_ok["rc_flip_rate"] == 0.0 and rc_ok["rc_prob_max_abs_diff"] == 0.0
+    rc_flip = compute_rc_consistency([0, 1, 1, 0], [0, 0, 1, 0], [[0.8, 0.2], [0.4, 0.6], [0.2, 0.8], [0.9, 0.1]], [[0.8, 0.2], [0.6, 0.4], [0.2, 0.8], [0.9, 0.1]])
+    assert abs(rc_flip["rc_flip_rate"] - 0.25) < 1e-6 and abs(rc_flip["rc_prob_max_abs_diff"] - 0.2) < 1e-6
+
+    # Paired bootstrap & exact DP Wilcoxon sanity (n=8 untied all-positive -> exact two-sided p = 2 / 2^8 = 1/128)
+    sa = [0.81, 0.82, 0.79, 0.85, 0.90, 0.77, 0.88, 0.86]
+    sb = [0.75, 0.78, 0.76, 0.80, 0.83, 0.755, 0.80, 0.77]
+    boot = paired_bootstrap_test(sa, sb, n_boot=2000, seed=42)
+    wilc = wilcoxon_signed_rank_test(sa, sb)
+    assert boot["ci95_low"] > 0.0 and boot["n_wins"] == 8
+    assert wilc["method"] == "exact_dp" and abs(wilc["p_two_sided"] - (2.0 / 256.0)) < 1e-8
+    # Tied differences fallback to tie-corrected normal approx
+    wilc_tied = wilcoxon_signed_rank_test([0.8, 0.8, 0.8, 0.8, 0.8, 0.8], [0.7, 0.7, 0.7, 0.7, 0.7, 0.7])
+    assert wilc_tied["method"] == "normal_approx" and wilc_tied["p_two_sided"] < 0.05
+
+    # End-to-end report comparison sanity
+    fake_a = {"name": "cand", "suites": {"nt3": {"tasks": {t: {"finetune": {"summary": {"mcc": {"mean": v}}, "runs": []}} for t, v in zip(NT3_TASKS, [0.82, 0.78, 0.91])}}}}
+    fake_b = {"name": "base", "suites": {"nt3": {"tasks": {t: {"finetune": {"summary": {"mcc": {"mean": v}}, "runs": []}} for t, v in zip(NT3_TASKS, [0.76, 0.74, 0.86])}}}}
+    cmp = compare_eval_reports(fake_a, fake_b, suite="nt3", mode="finetune", metric="mcc", n_boot=1000, seed=42)
+    assert cmp["n_common_tasks"] == 3 and cmp["paired_bootstrap"]["mean_diff"] > 0.04
 
     print(
         json.dumps(
@@ -1334,6 +1694,9 @@ def run_dry_run_checks() -> None:
                 },
                 "binary_metrics_check": m,
                 "multiclass_metrics_check": m3,
+                "rc_consistency_check": rc_flip,
+                "wilcoxon_exact_check": wilc,
+                "bootstrap_check": boot,
             },
             indent=2,
         )
@@ -1409,6 +1772,27 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--vep-vcf", default=None, help="Optional local ClinVar GRCh38 VCF(.gz) path")
     parser.add_argument("--vep-fasta", default=None, help="Optional local GRCh38 FASTA path for --vep-vcf")
 
+    # RC-flip consistency & checkpoint statistical comparison options
+    parser.add_argument("--no-rc-check", action="store_true", help="Disable empirical RC-flip consistency evaluation")
+    parser.add_argument(
+        "--rc-check-vep-max",
+        type=int,
+        default=128,
+        help="Max variants per VEP length for empirical RC LLR consistency check",
+    )
+    parser.add_argument(
+        "--compare-json",
+        nargs=2,
+        metavar=("CAND_JSON", "BASE_JSON"),
+        default=None,
+        help="Compare two eval JSON logs via paired bootstrap 95%% CI & Wilcoxon signed-rank test (CPU-only)",
+    )
+    parser.add_argument("--compare-suite", default="nt18", help="Suite key for --compare-json")
+    parser.add_argument("--compare-mode", default="finetune", help="Mode key for --compare-json (finetune|linear_probe)")
+    parser.add_argument("--compare-metric", default="mcc", help="Metric key for --compare-json (mcc|accuracy|macro_f1|auroc)")
+    parser.add_argument("--compare-boot", type=int, default=10000, help="Bootstrap resamples for --compare-json")
+    parser.add_argument("--compare-out", default=None, help="Optional output JSON path for --compare-json")
+
     # Runtime options
     parser.add_argument("--dtype", choices=["bf16", "fp16", "fp32"], default="bf16", help="AMP precision on CUDA")
     parser.add_argument("--no-fla", action="store_true", help="Disable flash-linear-attention Triton kernel")
@@ -1433,6 +1817,28 @@ def main() -> None:
 
     if args.dry_run:
         run_dry_run_checks()
+        return
+
+    if args.compare_json:
+        cand = json.loads(Path(args.compare_json[0]).read_text(encoding="utf-8"))
+        base = json.loads(Path(args.compare_json[1]).read_text(encoding="utf-8"))
+        cmp_res = compare_eval_reports(
+            cand,
+            base,
+            suite=args.compare_suite,
+            mode=args.compare_mode,
+            metric=args.compare_metric,
+            n_boot=args.compare_boot,
+            seed=42,
+        )
+        text = json.dumps(_sanitize_for_json(cmp_res), indent=2, allow_nan=False)
+        if args.compare_out:
+            out_p = Path(args.compare_out)
+            out_p.parent.mkdir(parents=True, exist_ok=True)
+            out_p.write_text(text, encoding="utf-8")
+            print(f"[eval:compare] Saved statistical comparison to {out_p}")
+        else:
+            print(text)
         return
 
     import torch
