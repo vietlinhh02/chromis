@@ -70,7 +70,13 @@ NT18_CATEGORIES: dict[str, tuple[str, ...]] = {
     ),
     "promoter": ("promoter_all", "promoter_no_tata", "promoter_tata"),
     "enhancer": ("enhancers", "enhancers_types"),
-    "splice": ("splice_sites_all", "splice_sites_acceptors", "splice_sites_donors"),
+    "splice": (
+        "splice_sites_all",
+        "splice_sites_acceptor",
+        "splice_sites_donor",
+        "splice_sites_acceptors",
+        "splice_sites_donors",
+    ),
 }
 
 
@@ -874,10 +880,13 @@ def make_fig5(logs_dir: Path, figures_dir: Path, formats: list[str]) -> list[Pat
     _configure_mpl_style()
     layers = data["layers"]
     layer_ids = [int(x.get("layer", i)) for i, x in enumerate(layers)]
-    gate_abs = [
-        float((x.get("gate_stats") or {}).get("mean_abs", x.get("gate_mean_abs", 0.0)))
-        for x in layers
-    ]
+    gate_abs = []
+    for x in layers:
+        g = x.get("gate") or x.get("gate_stats") or {}
+        val = g.get("mean_abs") if isinstance(g, dict) else None
+        if val is None:
+            val = x.get("gate_mean_abs", 0.0)
+        gate_abs.append(float(val))
 
     # Extract motif family enrichment z-scores / norms per layer
     fam_names: list[str] = []
@@ -1097,7 +1106,11 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
         motif_str = ", ".join(_latex_escape(f) for f in fams[:3]) or "---"
 
         enr_all = (k6.get("motif_enrichment") or {}).get("all_biological_motifs") or {}
-        pval = enr_all.get("hypergeometric_p") or enr_all.get("permutation_p") or enr_all.get("mann_whitney_p")
+        pval = None
+        for pkey in ("hypergeom_p", "hypergeometric_p", "perm_p", "permutation_p", "mann_whitney_p"):
+            if enr_all.get(pkey) is not None:
+                pval = enr_all[pkey]
+                break
         pval_str = f"${float(pval):.2e}$" if pval is not None else r"\tbd{Phase 4}"
 
         lines.append(_macro_cmd(f"tabFiveGate{band_cap}", gate_str))
