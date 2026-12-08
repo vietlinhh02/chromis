@@ -1,0 +1,101 @@
+{
+  "candidate": "pilot_deltakmer_8m_nt3",
+  "baseline": "pilot_transformer_8m_nt3",
+  "suite": "nt3",
+  "mode": "finetune",
+  "metric": "mcc",
+  "n_common_tasks": 3,
+  "tasks": [
+    "enhancers",
+    "promoter_all",
+    "splice_sites_all"
+  ],
+  "paired_bootstrap": {
+    "n": 3,
+    "mean_a": 0.618802,
+    "mean_b": 0.42831,
+    "mean_diff": 0.190492,
+    "median_diff": 0.11131,
+    "n_wins": 3,
+    "n_ties": 0,
+    "n_losses": 0,
+    "ci95_low": 0.020466,
+    "ci95_high": 0.439701,
+    "p_two_sided": 0.035496,
+    "p_one_sided_gt": 0.0001,
+    "n_boot": 10000
+  },
+  "wilcoxon_signed_rank": {
+    "n_nonzero": 3,
+    "w_plus": 6.0,
+    "w_minus": 0,
+    "method": "exact_dp",
+    "p_two_sided": 0.25,
+    "p_one_sided_gt": 0.125
+  },
+  "per_task": {
+    "enhancers": {
+      "candidate_mean": 0.504264,
+      "baseline_mean": 0.392954,
+      "delta": 0.11131,
+      "n_shared_seeds": 3,
+      "seed_bootstrap": {
+        "n": 3,
+        "mean_a": 0.504264,
+        "mean_b": 0.392954,
+        "mean_diff": 0.11131,
+        "median_diff": 0.110482,
+        "n_wins": 3,
+        "n_ties": 0,
+        "n_losses": 0,
+        "ci95_low": 0.077928,
+        "ci95_high": 0.14552,
+        "p_two_sided": 0.0005,
+        "p_one_sided_gt": 0.0005,
+        "n_boot": 2000
+      }
+    },
+    "promoter_all": {
+      "candidate_mean": 0.70323,
+      "baseline_mean": 0.682764,
+      "delta": 0.020466,
+      "n_shared_seeds": 3,
+      "seed_bootstrap": {
+        "n": 3,
+        "mean_a": 0.70323,
+        "mean_b": 0.682764,
+        "mean_diff": 0.020466,
+        "median_diff": 0.02302,
+        "n_wins": 2,
+        "n_ties": 0,
+        "n_losses": 1,
+        "ci95_low": -0.003192,
+        "ci95_high": 0.04157,
+        "p_two_sided": 0.069965,
+        "p_one_sided_gt": 0.04048,
+        "n_boot": 2000
+      }
+    },
+    "splice_sites_all": {
+      "candidate_mean": 0.648913,
+      "baseline_mean": 0.209212,
+      "delta": 0.439701,
+      "n_shared_seeds": 3,
+      "seed_bootstrap": {
+        "n": 3,
+        "mean_a": 0.648913,
+        "mean_b": 0.209212,
+        "mean_diff": 0.439701,
+        "median_diff": 0.433579,
+        "n_wins": 3,
+        "n_ties": 0,
+        "n_losses": 0,
+        "ci95_low": 0.34559,
+        "ci95_high": 0.539933,
+        "p_two_sided": 0.0005,
+        "p_one_sided_gt": 0.0005,
+        "n_boot": 2000
+      }
+    }
+  }
+}
