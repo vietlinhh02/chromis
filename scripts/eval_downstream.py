@@ -1179,8 +1179,11 @@ def run_finetune_seed(
     select_metric: str = "mcc",
     prefer_fla: bool = True,
     measure_rc_flip: bool = True,
+    max_tokens_per_microbatch: int = 32768,
+    task_label: str = "",
 ) -> dict[str, Any]:
-    """Full fine-tuning of DeltaKmerForSequenceClassification with val selection."""
+    """Full fine-tuning of DeltaKmerForSequenceClassification with val selection and OOM-safe microbatching."""
+    import gc
     import torch
     import torch.nn.functional as F
 
@@ -1188,106 +1191,132 @@ def run_finetune_seed(
 
     _set_seed_torch(seed)
     tok = DNATokenizer()
-    model = DeltaKmerForSequenceClassification(
-        model_cfg, num_labels=num_labels, prefer_fla=prefer_fla
-    ).to(device)
-    if backbone_sd is not None:
-        missing, unexpected = model.backbone.load_state_dict(backbone_sd, strict=False)
-        if missing or unexpected:
-            print(f"[eval:ft] backbone load_state_dict: missing={len(missing)}, unexpected={len(unexpected)}")
+    model = None
+    optimizer = None
+    scaler = None
+    try:
+        model = DeltaKmerForSequenceClassification(
+            model_cfg, num_labels=num_labels, prefer_fla=prefer_fla
+        ).to(device)
+        if backbone_sd is not None:
+            missing, unexpected = model.backbone.load_state_dict(backbone_sd, strict=False)
+            if missing or unexpected:
+                print(f"[eval:ft] backbone load_state_dict: missing={len(missing)}, unexpected={len(unexpected)}", flush=True)
 
-    optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
-    use_scaler = device.type == "cuda" and use_amp and amp_dtype == torch.float16
-    scaler = torch.amp.GradScaler("cuda", enabled=use_scaler)
-    steps_per_epoch = max(1, math.ceil(len(train_seqs) / batch_size))
-    total_steps = epochs * steps_per_epoch
-    warmup_steps = max(1, int(0.1 * total_steps))
+        optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
+        use_scaler = device.type == "cuda" and use_amp and amp_dtype == torch.float16
+        scaler = torch.amp.GradScaler("cuda", enabled=use_scaler)
 
-    def _lr_scale(step: int) -> float:
-        if step < warmup_steps:
-            return (step + 1) / warmup_steps
-        prog = (step - warmup_steps) / max(1, total_steps - warmup_steps)
-        return 0.1 + 0.9 * 0.5 * (1.0 + math.cos(math.pi * min(1.0, prog)))
+        # Keep effective batch size identical while capping microbatch tokens to prevent CUDA OOM
+        max_seq_obs = max((min(len(s), max_len) if max_len else len(s) for s in train_seqs), default=1)
+        micro_bs = max(1, min(batch_size, max_tokens_per_microbatch // max(1, max_seq_obs)))
+        steps_per_epoch = max(1, math.ceil(len(train_seqs) / batch_size))
+        total_steps = epochs * steps_per_epoch
+        warmup_steps = max(1, int(0.1 * total_steps))
 
-    def _predict(seqs: Sequence[str]) -> tuple[list[int], list[list[float]]]:
-        model.eval()
-        n = len(seqs)
-        preds: list[int] = [0] * n
-        probs: list[list[float]] = [[] for _ in range(n)]
-        index_batches = iter_equal_length_index_batches(seqs, batch_size, max_len=max_len)
-        with torch.no_grad():
-            for idx_batch in index_batches:
-                b_seqs = [seqs[j] for j in idx_batch]
-                ids, mask = _encode_batch(b_seqs, tok, max_len=max_len)
-                ids = ids.to(device, non_blocking=True)
-                mask = mask.to(device, non_blocking=True)
-                with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
-                    logits = model(ids, attention_mask=mask)["logits"]
-                p_list = F.softmax(logits.float(), dim=-1).cpu().tolist()
-                pred_list = logits.argmax(dim=-1).cpu().tolist()
-                for local_i, orig_i in enumerate(idx_batch):
-                    probs[orig_i] = p_list[local_i]
-                    preds[orig_i] = int(pred_list[local_i])
-        return preds, probs
+        def _lr_scale(step: int) -> float:
+            if step < warmup_steps:
+                return (step + 1) / warmup_steps
+            prog = (step - warmup_steps) / max(1, total_steps - warmup_steps)
+            return 0.1 + 0.9 * 0.5 * (1.0 + math.cos(math.pi * min(1.0, prog)))
 
-    best_score = -1e9
-    best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
-    best_epoch = 0
-    global_step = 0
-    rng = random.Random(seed)
-    order = list(range(len(train_seqs)))
+        def _predict(seqs: Sequence[str]) -> tuple[list[int], list[list[float]]]:
+            model.eval()
+            n = len(seqs)
+            preds: list[int] = [0] * n
+            probs: list[list[float]] = [[] for _ in range(n)]
+            pred_bs = max(1, min(batch_size, (max_tokens_per_microbatch * 2) // max(1, max_seq_obs)))
+            index_batches = iter_equal_length_index_batches(seqs, pred_bs, max_len=max_len)
+            with torch.no_grad():
+                for idx_batch in index_batches:
+                    b_seqs = [seqs[j] for j in idx_batch]
+                    ids, mask = _encode_batch(b_seqs, tok, max_len=max_len)
+                    ids = ids.to(device, non_blocking=True)
+                    mask = mask.to(device, non_blocking=True)
+                    with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
+                        logits = model(ids, attention_mask=mask)["logits"]
+                    p_list = F.softmax(logits.float(), dim=-1).cpu().tolist()
+                    pred_list = logits.argmax(dim=-1).cpu().tolist()
+                    for local_i, orig_i in enumerate(idx_batch):
+                        probs[orig_i] = p_list[local_i]
+                        preds[orig_i] = int(pred_list[local_i])
+            return preds, probs
 
-    for epoch in range(1, epochs + 1):
-        model.train()
-        rng.shuffle(order)
-        for i in range(0, len(order), batch_size):
-            batch_idx = order[i : i + batch_size]
-            b_seqs = [train_seqs[j] for j in batch_idx]
-            b_lbls = torch.tensor([train_lbls[j] for j in batch_idx], dtype=torch.long, device=device)
-            ids, mask = _encode_batch(b_seqs, tok, max_len=max_len)
-            ids = ids.to(device, non_blocking=True)
-            mask = mask.to(device, non_blocking=True)
+        best_score = -1e9
+        best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+        best_epoch = 0
+        global_step = 0
+        rng = random.Random(seed)
+        order = list(range(len(train_seqs)))
 
-            cur_lr = lr * _lr_scale(global_step)
-            for pg in optimizer.param_groups:
-                pg["lr"] = cur_lr
+        for epoch in range(1, epochs + 1):
+            ep_t0 = time.time()
+            model.train()
+            rng.shuffle(order)
+            for i in range(0, len(order), batch_size):
+                batch_idx = order[i : i + batch_size]
+                cur_lr = lr * _lr_scale(global_step)
+                for pg in optimizer.param_groups:
+                    pg["lr"] = cur_lr
 
-            optimizer.zero_grad(set_to_none=True)
-            with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
-                loss = model(ids, attention_mask=mask, labels=b_lbls)["loss"]
-            if use_scaler:
-                scaler.scale(loss).backward()
-                scaler.unscale_(optimizer)
-                torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
-                scaler.step(optimizer)
-                scaler.update()
-            else:
-                loss.backward()
-                torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
-                optimizer.step()
-            global_step += 1
+                optimizer.zero_grad(set_to_none=True)
+                n_batch = len(batch_idx)
+                for m_start in range(0, n_batch, micro_bs):
+                    sub_idx = batch_idx[m_start : m_start + micro_bs]
+                    weight = len(sub_idx) / n_batch
+                    b_seqs = [train_seqs[j] for j in sub_idx]
+                    b_lbls = torch.tensor([train_lbls[j] for j in sub_idx], dtype=torch.long, device=device)
+                    ids, mask = _encode_batch(b_seqs, tok, max_len=max_len)
+                    ids = ids.to(device, non_blocking=True)
+                    mask = mask.to(device, non_blocking=True)
+                    with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
+                        loss = model(ids, attention_mask=mask, labels=b_lbls)["loss"] * weight
+                    if use_scaler:
+                        scaler.scale(loss).backward()
+                    else:
+                        loss.backward()
 
-        val_preds, val_probs = _predict(val_seqs)
-        val_m = compute_classification_metrics(val_lbls, val_preds, val_probs)
-        score = val_m.get(select_metric, val_m["mcc"])
-        if score > best_score:
-            best_score = score
-            best_epoch = epoch
-            best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+                if use_scaler:
+                    scaler.unscale_(optimizer)
+                    torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
+                    scaler.step(optimizer)
+                    scaler.update()
+                else:
+                    torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
+                    optimizer.step()
+                global_step += 1
 
-    model.load_state_dict({k: v.to(device) for k, v in best_state.items()})
-    test_preds, test_probs = _predict(test_seqs)
-    test_m = compute_classification_metrics(test_lbls, test_preds, test_probs)
-    if measure_rc_flip:
-        test_seqs_rc = truncate_and_reverse_complement(test_seqs, max_len=max_len)
-        rc_preds, rc_probs = _predict(test_seqs_rc)
-        test_m.update(compute_rc_consistency(test_preds, rc_preds, test_probs, rc_probs))
-    return {
-        "seed": seed,
-        "best_epoch": best_epoch,
-        "best_val_score": round(best_score, 6),
-        "test_metrics": test_m,
-    }
+            val_preds, val_probs = _predict(val_seqs)
+            val_m = compute_classification_metrics(val_lbls, val_preds, val_probs)
+            score = val_m.get(select_metric, val_m["mcc"])
+            if score > best_score:
+                best_score = score
+                best_epoch = epoch
+                best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+            print(
+                f"[eval:ft] {task_label} seed={seed} ep={epoch}/{epochs} "
+                f"val_{select_metric}={score:.4f} (micro_bs={micro_bs}, {time.time() - ep_t0:.1f}s)",
+                flush=True,
+            )
+
+        model.load_state_dict({k: v.to(device) for k, v in best_state.items()})
+        test_preds, test_probs = _predict(test_seqs)
+        test_m = compute_classification_metrics(test_lbls, test_preds, test_probs)
+        if measure_rc_flip:
+            test_seqs_rc = truncate_and_reverse_complement(test_seqs, max_len=max_len)
+            rc_preds, rc_probs = _predict(test_seqs_rc)
+            test_m.update(compute_rc_consistency(test_preds, rc_preds, test_probs, rc_probs))
+        return {
+            "seed": seed,
+            "best_epoch": best_epoch,
+            "best_val_score": round(best_score, 6),
+            "test_metrics": test_m,
+        }
+    finally:
+        del model, optimizer, scaler
+        gc.collect()
+        if device.type == "cuda":
+            torch.cuda.empty_cache()
 
 
 def evaluate_classification_suite(
@@ -1300,8 +1329,12 @@ def evaluate_classification_suite(
     device: Any,
     use_amp: bool,
     amp_dtype: Any,
+    on_task_complete: Any = None,
 ) -> dict[str, Any]:
     """Run linear_probe / finetune / both across all tasks in a classification suite."""
+    import gc
+    import torch
+
     from deltakmer.model import DeltaKmerBackbone
 
     seeds = [int(s.strip()) for s in args.seeds.split(",") if s.strip()]
@@ -1313,7 +1346,7 @@ def evaluate_classification_suite(
     task_reports: dict[str, Any] = {}
     for task in tasks:
         t0 = time.time()
-        print(f"[eval:{suite_name}] Loading task '{task}'...")
+        print(f"[eval:{suite_name}] Loading task '{task}'...", flush=True)
         train_all_s, train_all_y, test_s, test_y = loader_fn(
             task,
             max_train_samples=args.max_train_samples,
@@ -1338,28 +1371,37 @@ def evaluate_classification_suite(
             "num_labels": num_labels,
             "n_train_total": len(train_all_s),
             "n_test": len(test_s),
+            "max_seq_len_obs": eff_max,
         }
 
         if args.mode in ("linear_probe", "both"):
             if backbone is None or model_cfg.max_seq_len > backbone_max_seq_len:
-                backbone = DeltaKmerBackbone(model_cfg, prefer_fla=not args.no_fla).to(device)
+                backbone = DeltaKmerBackbone(model_cfg, prefer_fla=not args.no_fla)
                 if backbone_sd is not None:
                     backbone.load_state_dict(backbone_sd, strict=False)
-                backbone.eval()
                 backbone_max_seq_len = model_cfg.max_seq_len
+            backbone = backbone.to(device)
+            backbone.eval()
+            eff_emb_bs = max(1, min(args.embed_batch_size, (args.ft_max_tokens_per_batch * 2) // max(1, eff_max)))
             # Extract embeddings once for train_all and test, then slice by seed split
             x_train_all = extract_pooled_embeddings(
-                backbone, train_all_s, args.embed_batch_size, device, use_amp, amp_dtype, max_len=args.max_seq_len
+                backbone, train_all_s, eff_emb_bs, device, use_amp, amp_dtype, max_len=args.max_seq_len
             )
             x_test = extract_pooled_embeddings(
-                backbone, test_s, args.embed_batch_size, device, use_amp, amp_dtype, max_len=args.max_seq_len
+                backbone, test_s, eff_emb_bs, device, use_amp, amp_dtype, max_len=args.max_seq_len
             )
             x_test_rc = None
             if not args.no_rc_check:
                 test_s_rc = truncate_and_reverse_complement(test_s, max_len=args.max_seq_len)
                 x_test_rc = extract_pooled_embeddings(
-                    backbone, test_s_rc, args.embed_batch_size, device, use_amp, amp_dtype, max_len=args.max_seq_len
+                    backbone, test_s_rc, eff_emb_bs, device, use_amp, amp_dtype, max_len=args.max_seq_len
                 )
+            # Offload frozen backbone to CPU before fine-tuning to maximize available VRAM
+            backbone = backbone.cpu()
+            gc.collect()
+            if device.type == "cuda":
+                torch.cuda.empty_cache()
+
             lp_runs = []
             for seed in seeds:
                 # Split indices deterministically without leakage
@@ -1391,6 +1433,11 @@ def evaluate_classification_suite(
                 "runs": lp_runs,
                 "summary": summarize_seed_metrics([r["test_metrics"] for r in lp_runs]),
             }
+            print(
+                f"[eval:{suite_name}:lp] '{task}' mcc={entry['linear_probe']['summary'].get('mcc', {}).get('mean')} "
+                f"rc_flip={entry['linear_probe']['summary'].get('rc_flip_rate', {}).get('mean')}",
+                flush=True,
+            )
 
         if args.mode in ("finetune", "both"):
             ft_runs = []
@@ -1421,6 +1468,8 @@ def evaluate_classification_suite(
                     select_metric=select_metric,
                     prefer_fla=not args.no_fla,
                     measure_rc_flip=not args.no_rc_check,
+                    max_tokens_per_microbatch=args.ft_max_tokens_per_batch,
+                    task_label=f"{suite_name}:{task}",
                 )
                 ft_runs.append(res)
             entry["finetune"] = {
@@ -1430,7 +1479,9 @@ def evaluate_classification_suite(
 
         entry["elapsed_sec"] = round(time.time() - t0, 2)
         task_reports[task] = entry
-        print(f"[eval:{suite_name}] Finished '{task}' in {entry['elapsed_sec']}s")
+        print(f"[eval:{suite_name}] Finished '{task}' in {entry['elapsed_sec']}s", flush=True)
+        if on_task_complete is not None:
+            on_task_complete(suite_name, task_reports)
 
     # Aggregate across tasks
     aggregate: dict[str, Any] = {}
@@ -1812,7 +1863,13 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--probe-batch-size", type=int, default=128, help="Linear probe batch size")
     parser.add_argument("--probe-lr", type=float, default=1e-3, help="Linear probe learning rate")
     parser.add_argument("--ft-epochs", type=int, default=5, help="Full fine-tuning epochs")
-    parser.add_argument("--ft-batch-size", type=int, default=32, help="Full fine-tuning batch size")
+    parser.add_argument("--ft-batch-size", type=int, default=32, help="Full fine-tuning effective batch size")
+    parser.add_argument(
+        "--ft-max-tokens-per-batch",
+        type=int,
+        default=32768,
+        help="Max tokens per microbatch (auto gradient-accumulates to match --ft-batch-size without OOM)",
+    )
     parser.add_argument("--ft-lr", type=float, default=1e-4, help="Full fine-tuning learning rate")
     parser.add_argument("--weight-decay", type=float, default=0.01, help="AdamW weight decay")
     parser.add_argument("--grad-clip", type=float, default=1.0, help="Gradient clipping norm")
@@ -1970,31 +2027,36 @@ def main() -> None:
         "suites": {},
     }
 
+    out_path = Path(args.out_json) if args.out_json else (REPO_ROOT / "experiments" / "logs" / f"eval_{args.name}.json")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    def _save_partial(suite_key: str, partial_tasks: dict[str, Any]) -> None:
+        report["suites"][suite_key] = {"tasks": partial_tasks, "partial": True}
+        out_path.write_text(json.dumps(_sanitize_for_json(report), indent=2, allow_nan=False), encoding="utf-8")
+
     for suite in suites_to_run:
         if suite == "nt3":
             tasks = task_override or NT3_TASKS
             report["suites"]["nt3"] = evaluate_classification_suite(
-                "nt3", tasks, load_nt_task_splits, model_cfg, backbone_sd, args, device, use_amp, amp_dtype
+                "nt3", tasks, load_nt_task_splits, model_cfg, backbone_sd, args, device, use_amp, amp_dtype, on_task_complete=_save_partial
             )
         elif suite == "nt18":
             tasks = task_override or NT18_TASKS
             report["suites"]["nt18"] = evaluate_classification_suite(
-                "nt18", tasks, load_nt_task_splits, model_cfg, backbone_sd, args, device, use_amp, amp_dtype
+                "nt18", tasks, load_nt_task_splits, model_cfg, backbone_sd, args, device, use_amp, amp_dtype, on_task_complete=_save_partial
             )
         elif suite == "gb8":
             tasks = task_override or GB8_TASKS
             report["suites"]["gb8"] = evaluate_classification_suite(
-                "gb8", tasks, load_gb_task_splits, model_cfg, backbone_sd, args, device, use_amp, amp_dtype
+                "gb8", tasks, load_gb_task_splits, model_cfg, backbone_sd, args, device, use_amp, amp_dtype, on_task_complete=_save_partial
             )
         elif suite == "vep":
             report["suites"]["vep"] = evaluate_vep_suite(
                 model_cfg, full_sd, args, device, use_amp, amp_dtype
             )
 
-    out_path = Path(args.out_json) if args.out_json else (REPO_ROOT / "experiments" / "logs" / f"eval_{args.name}.json")
-    out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(_sanitize_for_json(report), indent=2, allow_nan=False), encoding="utf-8")
-    print(f"[eval] Saved evaluation report to {out_path}")
+    print(f"[eval] Saved evaluation report to {out_path}", flush=True)
 
 
 if __name__ == "__main__":
