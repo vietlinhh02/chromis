@@ -995,6 +995,42 @@ def _encode_batch(
     return ids, mask
 
 
+def truncate_and_reverse_complement(
+    seqs: Sequence[str],
+    max_len: int | None = None,
+) -> list[str]:
+    """Truncate each sequence to `max_len` BEFORE taking reverse-complement.
+
+    Guarantees RC consistency checks compare `f(x[:L])` against `f(RC(x[:L]))`
+    rather than `f(RC(x)[:L])`.
+    """
+    return [reverse_complement_str(s[:max_len] if max_len else s) for s in seqs]
+
+
+def iter_equal_length_index_batches(
+    seqs: Sequence[str],
+    batch_size: int,
+    max_len: int | None = None,
+) -> list[list[int]]:
+    """Group sequence indices into exact equal-length batches (zero PAD tokens per batch).
+
+    Eliminates asymmetric right-padding perturbations on variable-length benchmarks
+    (e.g. Genomic Benchmarks GB-8) while keeping full batching efficiency on fixed-length
+    benchmarks (e.g. NT-18).
+    """
+    by_len: dict[int, list[int]] = {}
+    for idx, s in enumerate(seqs):
+        eff_len = min(len(s), max_len) if max_len else len(s)
+        by_len.setdefault(eff_len, []).append(idx)
+
+    batches: list[list[int]] = []
+    for length in sorted(by_len.keys()):
+        idxs = by_len[length]
+        for start in range(0, len(idxs), batch_size):
+            batches.append(idxs[start : start + batch_size])
+    return batches
+
+
 def extract_pooled_embeddings(
     backbone: Any,
     sequences: Sequence[str],
@@ -1004,15 +1040,20 @@ def extract_pooled_embeddings(
     amp_dtype: Any,
     max_len: int | None = None,
 ) -> Any:
-    """Extract exact RC-invariant mean-pooled embeddings `0.5 * (h_fwd + h_rc)`."""
+    """Extract exact RC-invariant mean-pooled embeddings `0.5 * (h_fwd + h_rc)` with zero-pad length bucketing."""
     import torch
 
     tok = DNATokenizer()
     backbone.eval()
-    chunks = []
+    n = len(sequences)
+    if n == 0:
+        return torch.empty((0, backbone.cfg.d_model), dtype=torch.float32)
+
+    out_tensor: Any = None
+    index_batches = iter_equal_length_index_batches(sequences, batch_size, max_len=max_len)
     with torch.no_grad():
-        for start in range(0, len(sequences), batch_size):
-            batch_seqs = sequences[start : start + batch_size]
+        for idx_batch in index_batches:
+            batch_seqs = [sequences[i] for i in idx_batch]
             ids, mask = _encode_batch(batch_seqs, tok, max_len=max_len)
             ids = ids.to(device, non_blocking=True)
             mask = mask.to(device, non_blocking=True)
@@ -1021,8 +1062,12 @@ def extract_pooled_embeddings(
                 h = 0.5 * (h_fwd + h_rc)
                 m = mask.unsqueeze(-1).to(h.dtype)
                 pooled = (h * m).sum(dim=1) / m.sum(dim=1).clamp(min=1.0)
-            chunks.append(pooled.float().cpu())
-    return torch.cat(chunks, dim=0)
+            pooled_cpu = pooled.float().cpu()
+            if out_tensor is None:
+                out_tensor = torch.empty((n, pooled_cpu.shape[1]), dtype=torch.float32)
+            for local_i, orig_i in enumerate(idx_batch):
+                out_tensor[orig_i] = pooled_cpu[local_i]
+    return out_tensor
 
 
 def run_linear_probe_seed(
@@ -1166,18 +1211,23 @@ def run_finetune_seed(
 
     def _predict(seqs: Sequence[str]) -> tuple[list[int], list[list[float]]]:
         model.eval()
-        preds: list[int] = []
-        probs: list[list[float]] = []
+        n = len(seqs)
+        preds: list[int] = [0] * n
+        probs: list[list[float]] = [[] for _ in range(n)]
+        index_batches = iter_equal_length_index_batches(seqs, batch_size, max_len=max_len)
         with torch.no_grad():
-            for i in range(0, len(seqs), batch_size):
-                ids, mask = _encode_batch(seqs[i : i + batch_size], tok, max_len=max_len)
+            for idx_batch in index_batches:
+                b_seqs = [seqs[j] for j in idx_batch]
+                ids, mask = _encode_batch(b_seqs, tok, max_len=max_len)
                 ids = ids.to(device, non_blocking=True)
                 mask = mask.to(device, non_blocking=True)
                 with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
                     logits = model(ids, attention_mask=mask)["logits"]
-                p = F.softmax(logits.float(), dim=-1)
-                probs.extend(p.cpu().tolist())
-                preds.extend(logits.argmax(dim=-1).cpu().tolist())
+                p_list = F.softmax(logits.float(), dim=-1).cpu().tolist()
+                pred_list = logits.argmax(dim=-1).cpu().tolist()
+                for local_i, orig_i in enumerate(idx_batch):
+                    probs[orig_i] = p_list[local_i]
+                    preds[orig_i] = int(pred_list[local_i])
         return preds, probs
 
     best_score = -1e9
@@ -1229,7 +1279,7 @@ def run_finetune_seed(
     test_preds, test_probs = _predict(test_seqs)
     test_m = compute_classification_metrics(test_lbls, test_preds, test_probs)
     if measure_rc_flip:
-        test_seqs_rc = [reverse_complement_str(s) for s in test_seqs]
+        test_seqs_rc = truncate_and_reverse_complement(test_seqs, max_len=max_len)
         rc_preds, rc_probs = _predict(test_seqs_rc)
         test_m.update(compute_rc_consistency(test_preds, rc_preds, test_probs, rc_probs))
     return {
@@ -1306,7 +1356,7 @@ def evaluate_classification_suite(
             )
             x_test_rc = None
             if not args.no_rc_check:
-                test_s_rc = [reverse_complement_str(s) for s in test_s]
+                test_s_rc = truncate_and_reverse_complement(test_s, max_len=args.max_seq_len)
                 x_test_rc = extract_pooled_embeddings(
                     backbone, test_s_rc, args.embed_batch_size, device, use_amp, amp_dtype, max_len=args.max_seq_len
                 )
@@ -1658,6 +1708,17 @@ def run_dry_run_checks() -> None:
     agg = summarize_seed_metrics([{"mcc": 0.70}, {"mcc": 0.72}, {"mcc": 0.74}])
     assert abs(agg["mcc"]["mean"] - 0.72) < 1e-6 and agg["mcc"]["n_seeds"] == 3
     assert agg["mcc"]["ci95_low"] < 0.72 < agg["mcc"]["ci95_high"]
+
+    # Truncate-before-RC and zero-padding equal-length bucketing sanity
+    var_seqs = ["ACGTAA", "GGG", "TTTTCC", "AAA", "ACGTGGGG"]
+    rc_trunc = truncate_and_reverse_complement(var_seqs, max_len=4)
+    assert rc_trunc[0] == reverse_complement_str("ACGT") and rc_trunc[4] == reverse_complement_str("ACGT")
+    eq_batches = iter_equal_length_index_batches(var_seqs, batch_size=2, max_len=6)
+    flat_idxs = [i for b in eq_batches for i in b]
+    assert sorted(flat_idxs) == list(range(len(var_seqs)))
+    for b in eq_batches:
+        lens = {min(len(var_seqs[i]), 6) for i in b}
+        assert len(lens) == 1, f"Non-uniform length batch: {b}"
 
     # RC-flip consistency sanity
     rc_ok = compute_rc_consistency([0, 1, 1, 0], [0, 1, 1, 0], [[0.8, 0.2]] * 4, [[0.8, 0.2]] * 4)
