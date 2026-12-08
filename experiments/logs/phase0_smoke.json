@@ -1,0 +1,481 @@
+{
+  "phase": "phase0",
+  "started_utc": "2026-12-08T17:10:36Z",
+  "steps": {
+    "pip_install": {
+      "returncode": 0,
+      "elapsed_sec": 1.31
+    },
+    "fla_triton_check": {
+      "dtypes": {
+        "fp16": {
+          "ok": true,
+          "output_shape": [
+            2,
+            128,
+            128
+          ],
+          "output_dtype": "torch.float16",
+          "return_type": "tuple",
+          "return_len": 3,
+          "init_kwargs": {
+            "hidden_size": 128,
+            "num_heads": 4,
+            "head_dim": 32,
+            "expand_v": 1.0,
+            "mode": "chunk",
+            "layer_idx": 0
+          },
+          "elapsed_sec": 12.2
+        },
+        "bf16": {
+          "ok": false,
+          "timed_out": true,
+          "elapsed_sec": 60.39,
+          "error": "Timeout after 60s"
+        },
+        "fp32": {
+          "ok": false,
+          "timed_out": true,
+          "elapsed_sec": 60.19,
+          "error": "Timeout after 60s"
+        }
+      },
+      "deltakmer_wrapper_fp16": {
+        "ok": true,
+        "fla_layers": 3,
+        "loss": 2.047095775604248,
+        "elapsed_sec": 12.21
+      }
+    },
+    "pytest_pure": {
+      "returncode": 0,
+      "elapsed_sec": 1.61,
+      "output": "============================= test session starts ==============================\nplatform linux -- Python 3.13.16, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python3\ncachedir: .pytest_cache\nrootdir: <local-path>/deltakmer-dna\nconfigfile: pyproject.toml\nplugins: platformdirs-4.14.9, typeguard-4.6.1, langsmith-0.16.6, anyio-4.16.0\ncollecting ... collected 9 items\n\ntests/test_tokenizer_pure.py::TestDNATokenizerAndKmers::test_ablation_iso_active_param_budget_within_3pct PASSED [ 11%]\ntests/test_tokenizer_pure.py::TestDNATokenizerAndKmers::test_config_layer_schedules_all_variants PASSED [ 22%]\ntests/test_tokenizer_pure.py::TestDNATokenizerAndKmers::test_exact_symmetric_kmer_rc_equivariance_odd_and_even PASSED [ 33%]\ntests/test_tokenizer_pure.py::TestDNATokenizerAndKmers::test_kmer_rc_id_matches_string_rc PASSED [ 44%]\ntests/test_tokenizer_pure.py::TestDNATokenizerAndKmers::test_mlm_masking_leaves_specials_unmasked PASSED [ 55%]\ntests/test_tokenizer_pure.py::TestDNATokenizerAndKmers::test_no_mlm_leakage_through_kmer_windows PASSED [ 66%]\ntests/test_tokenizer_pure.py::TestDNATokenizerAndKmers::test_ple_injection_modes PASSED [ 77%]\ntests/test_tokenizer_pure.py::TestDNATokenizerAndKmers::test_rc_roundtrip_and_involution PASSED [ 88%]\ntests/test_tokenizer_pure.py::TestDNATokenizerAndKmers::test_yaml_configs_load_cleanly PASSED [100%]\n\n============================== 9 passed in 0.06s ===============================\n"
+    },
+    "pytest_torch_core": {
+      "returncode": 0,
+      "elapsed_sec": 25.15,
+      "output": "============================= test session starts ==============================\nplatform linux -- Python 3.13.16, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python3\ncachedir: .pytest_cache\nrootdir: <local-path>/deltakmer-dna\nconfigfile: pyproject.toml\nplugins: platformdirs-4.14.9, typeguard-4.6.1, langsmith-0.16.6, anyio-4.16.0\ncollecting ... collected 37 items / 1 deselected / 36 selected\n\ntests/test_model_torch.py::test_vectorized_kmer_matches_pure_python PASSED [  2%]\ntests/test_model_torch.py::test_no_mlm_leakage_end_to_end_torch PASSED   [  5%]\ntests/test_model_torch.py::test_mamba2_chunked_matches_step_recurrence PASSED [  8%]\ntests/test_model_torch.py::test_exact_rc_equivariance_mlm[37-transformer] PASSED [ 11%]\ntests/test_model_torch.py::test_exact_rc_equivariance_mlm[37-bi_ssm] PASSED [ 13%]\ntests/test_model_torch.py::test_exact_rc_equivariance_mlm[37-pure_deltanet] PASSED [ 16%]\ntests/test_model_torch.py::test_exact_rc_equivariance_mlm[37-hybrid_no_ple] PASSED [ 19%]\ntests/test_model_torch.py::test_exact_rc_equivariance_mlm[37-deltakmer] PASSED [ 22%]\ntests/test_model_torch.py::test_exact_rc_equivariance_mlm[128-transformer] PASSED [ 25%]\ntests/test_model_torch.py::test_exact_rc_equivariance_mlm[128-bi_ssm] PASSED [ 27%]\ntests/test_model_torch.py::test_exact_rc_equivariance_mlm[128-pure_deltanet] PASSED [ 30%]\ntests/test_model_torch.py::test_exact_rc_equivariance_mlm[128-hybrid_no_ple] PASSED [ 33%]\ntests/test_model_torch.py::test_exact_rc_equivariance_mlm[128-deltakmer] PASSED [ 36%]\ntests/test_model_torch.py::test_exact_rc_invariance_classifier[transformer] PASSED [ 38%]\ntests/test_model_torch.py::test_exact_rc_invariance_classifier[bi_ssm] PASSED [ 41%]\ntests/test_model_torch.py::test_exact_rc_invariance_classifier[pure_deltanet] PASSED [ 44%]\ntests/test_model_torch.py::test_exact_rc_invariance_classifier[hybrid_no_ple] PASSED [ 47%]\ntests/test_model_torch.py::test_exact_rc_invariance_classifier[deltakmer] PASSED [ 50%]\ntests/test_model_torch.py::test_forward_backward_mlm_step[transformer] PASSED [ 52%]\ntests/test_model_torch.py::test_forward_backward_mlm_step[bi_ssm] PASSED [ 55%]\ntests/test_model_torch.py::test_forward_backward_mlm_step[pure_deltanet] PASSED [ 58%]\ntests/test_model_torch.py::test_forward_backward_mlm_step[hybrid_no_ple] PASSED [ 61%]\ntests/test_model_torch.py::test_forward_backward_mlm_step[deltakmer] PASSED [ 63%]\ntests/test_model_torch.py::test_gradient_checkpointing_matches_standard[deltakmer] PASSED [ 66%]\ntests/test_model_torch.py::test_gradient_checkpointing_matches_standard[bi_ssm] PASSED [ 69%]\ntests/test_model_torch.py::test_block_sparse_long_context_memory_sanity[16384] PASSED [ 72%]\ntests/test_model_torch.py::test_block_sparse_long_context_memory_sanity[16387] PASSED [ 75%]\ntests/test_model_torch.py::test_ple_input_only_ablation_mode[37] PASSED  [ 77%]\ntests/test_model_torch.py::test_ple_input_only_ablation_mode[128] PASSED [ 80%]\ntests/test_model_torch.py::test_analytic_param_estimate_matches_torch_exact[transformer] PASSED [ 83%]\ntests/test_model_torch.py::test_analytic_param_estimate_matches_torch_exact[bi_ssm] PASSED [ 86%]\ntests/test_model_torch.py::test_analytic_param_estimate_matches_torch_exact[pure_deltanet] PASSED [ 88%]\ntests/test_model_torch.py::test_analytic_param_estimate_matches_torch_exact[hybrid_no_ple] PASSED [ 91%]\ntests/test_model_torch.py::test_analytic_param_estimate_matches_torch_exact[deltakmer] PASSED [ 94%]\ntests/test_model_torch.py::test_ablation_variants_iso_active_params_torch[ablation_25m.yaml] PASSED [ 97%]\ntests/test_model_torch.py::test_ablation_variants_iso_active_params_torch[pilot_8m.yaml] PASSED [100%]\n\n====================== 36 passed, 1 deselected in 22.06s =======================\n"
+    },
+    "pytest_torch_fla": {
+      "returncode": -9,
+      "elapsed_sec": 90.31,
+      "output": "============================= test session starts ==============================\nplatform linux -- Python 3.13.16, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python3\ncachedir: .pytest_cache\nrootdir: <local-path>/deltakmer-dna\nconfigfile: pyproject.toml\nplugins: platformdirs-4.14.9, typeguard-4.6.1, langsmith-0.16.6, anyio-4.16.0\ncollecting ... collected 37 items / 36 deselected / 1 selected\n\ntests/test_model_torch.py::test_fla_gated_deltanet_cuda_compatibility \n[TIMEOUT after 90s]"
+    },
+    "rc_exactness_cuda": {
+      "transformer": {
+        "rc_equivariance_max_diff": 0.0,
+        "rc_invariance_max_diff": 2.2351741790771484e-08,
+        "pass_1e_4": true
+      },
+      "bi_ssm": {
+        "rc_equivariance_max_diff": 0.0,
+        "rc_invariance_max_diff": 1.4901161193847656e-08,
+        "pass_1e_4": true
+      },
+      "pure_deltanet": {
+        "rc_equivariance_max_diff": 0.0,
+        "rc_invariance_max_diff": 7.450580596923828e-09,
+        "pass_1e_4": true
+      },
+      "hybrid_no_ple": {
+        "rc_equivariance_max_diff": 0.0,
+        "rc_invariance_max_diff": 7.450580596923828e-09,
+        "pass_1e_4": true
+      },
+      "deltakmer": {
+        "rc_equivariance_max_diff": 0.0,
+        "rc_invariance_max_diff": 1.4901161193847656e-08,
+        "pass_1e_4": true
+      }
+    },
+    "smoke_train_200": {
+      "returncode": 0,
+      "elapsed_sec": 179.37,
+      "used_fla": true,
+      "summary": {
+        "final_step": 200,
+        "total_tokens_seen": 3276800,
+        "init_train_loss": 2.16328,
+        "final_train_loss": 1.33416,
+        "best_val_loss": 1.30031,
+        "best_val_ppl": 3.6704,
+        "total_wall_sec": 169.5,
+        "mean_kbp_per_sec": 14.56,
+        "peak_vram_gb": 1.95,
+        "nan_detected": false
+      },
+      "param_counts": {
+        "total": 5967456,
+        "active_backbone": 3769952,
+        "rc_ple": 2197504,
+        "lm_head": 1024,
+        "total_with_lm_head": 5968480
+      },
+      "hardware": {
+        "device": "cuda",
+        "torch_version": "2.14.1+cu130",
+        "cuda_version": "13.0",
+        "amp_mode": "fp16",
+        "grad_checkpointing": false,
+        "fla": {
+          "deltanet_layers": 6,
+          "fla_active_layers": 6,
+          "fla_active": true
+        },
+        "gpu_name": "Tesla T4",
+        "gpu_vram_gb": 14.56,
+        "gpu_cc": "7.5",
+        "bf16_supported": true
+      },
+      "train_history": [
+        {
+          "step": 1,
+          "tokens_seen": 16384,
+          "train_loss": 2.16328,
+          "train_ppl": 8.6996,
+          "lr": 2.9999999999999997e-05,
+          "grad_norm": 6.1859,
+          "kbp_per_sec": 0.51,
+          "elapsed_sec": 32.15,
+          "peak_vram_gb": 1.898
+        },
+        {
+          "step": 10,
+          "tokens_seen": 163840,
+          "train_loss": 1.43341,
+          "train_ppl": 4.193,
+          "lr": 0.0003,
+          "grad_norm": 2.1489,
+          "kbp_per_sec": 4.31,
+          "elapsed_sec": 38.02,
+          "peak_vram_gb": 1.95
+        },
+        {
+          "step": 20,
+          "tokens_seen": 327680,
+          "train_loss": 1.32619,
+          "train_ppl": 3.7667,
+          "lr": 0.0006,
+          "grad_norm": 0.4962,
+          "kbp_per_sec": 7.37,
+          "elapsed_sec": 44.49,
+          "peak_vram_gb": 1.95
+        },
+        {
+          "step": 30,
+          "tokens_seen": 491520,
+          "train_loss": 1.3362,
+          "train_ppl": 3.8045,
+          "lr": 0.0005966758519606872,
+          "grad_norm": 0.1405,
+          "kbp_per_sec": 9.64,
+          "elapsed_sec": 51.0,
+          "peak_vram_gb": 1.95
+        },
+        {
+          "step": 40,
+          "tokens_seen": 655360,
+          "train_loss": 1.31306,
+          "train_ppl": 3.7175,
+          "lr": 0.0005852900154118155,
+          "grad_norm": 0.5107,
+          "kbp_per_sec": 11.4,
+          "elapsed_sec": 57.48,
+          "peak_vram_gb": 1.95
+        },
+        {
+          "step": 50,
+          "tokens_seen": 819200,
+          "train_loss": 1.32065,
+          "train_ppl": 3.7459,
+          "lr": 0.0005661473209276368,
+          "grad_norm": 0.1173,
+          "kbp_per_sec": 12.78,
+          "elapsed_sec": 64.12,
+          "peak_vram_gb": 1.95
+        },
+        {
+          "step": 60,
+          "tokens_seen": 983040,
+          "train_loss": 1.31312,
+          "train_ppl": 3.7178,
+          "lr": 0.000539829409593382,
+          "grad_norm": 0.0685,
+          "kbp_per_sec": 13.56,
+          "elapsed_sec": 72.5,
+          "peak_vram_gb": 1.95
+        },
+        {
+          "step": 70,
+          "tokens_seen": 1146880,
+          "train_loss": 1.31346,
+          "train_ppl": 3.719,
+          "lr": 0.0005071359378274369,
+          "grad_norm": 0.4068,
+          "kbp_per_sec": 14.49,
+          "elapsed_sec": 79.18,
+          "peak_vram_gb": 1.95
+        },
+        {
+          "step": 80,
+          "tokens_seen": 1310720,
+          "train_loss": 1.32307,
+          "train_ppl": 3.7549,
+          "lr": 0.0004690602802257146,
+          "grad_norm": 0.1212,
+          "kbp_per_sec": 15.3,
+          "elapsed_sec": 85.67,
+          "peak_vram_gb": 1.95
+        },
+        {
+          "step": 90,
+          "tokens_seen": 1474560,
+          "train_loss": 1.31418,
+          "train_ppl": 3.7217,
+          "lr": 0.00042675934637723096,
+          "grad_norm": 0.3016,
+          "kbp_per_sec": 16.0,
+          "elapsed_sec": 92.16,
+          "peak_vram_gb": 1.95
+        },
+        {
+          "step": 100,
+          "tokens_seen": 1638400,
+          "train_loss": 1.31501,
+          "train_ppl": 3.7248,
+          "lr": 0.00038151842875166705,
+          "grad_norm": 0.1592,
+          "kbp_per_sec": 16.63,
+          "elapsed_sec": 98.55,
+          "peak_vram_gb": 1.95
+        },
+        {
+          "step": 110,
+          "tokens_seen": 1802240,
+          "train_loss": 1.30587,
+          "train_ppl": 3.6909,
+          "lr": 0.00033471214973806654,
+          "grad_norm": 0.1509,
+          "kbp_per_sec": 16.85,
+          "elapsed_sec": 106.94,
+          "peak_vram_gb": 1.95
+        },
+        {
+          "step": 120,
+          "tokens_seen": 1966080,
+          "train_loss": 1.28615,
+          "train_ppl": 3.6188,
+          "lr": 0.0002877626944391376,
+          "grad_norm": 0.1923,
+          "kbp_per_sec": 17.34,
+          "elapsed_sec": 113.38,
+          "peak_vram_gb": 1.95
+        },
+        {
+          "step": 130,
+          "tokens_seen": 2129920,
+          "train_loss": 1.30525,
+          "train_ppl": 3.6886,
+          "lr": 0.00024209659829656772,
+          "grad_norm": 0.1849,
+          "kbp_per_sec": 17.78,
+          "elapsed_sec": 119.8,
+          "peak_vram_gb": 1.95
+        },
+        {
+          "step": 140,
+          "tokens_seen": 2293760,
+          "train_loss": 1.3179,
+          "train_ppl": 3.7356,
+          "lr": 0.00019910140253348897,
+          "grad_norm": 0.1405,
+          "kbp_per_sec": 18.16,
+          "elapsed_sec": 126.31,
+          "peak_vram_gb": 1.95
+        },
+        {
+          "step": 150,
+          "tokens_seen": 2457600,
+          "train_loss": 1.29704,
+          "train_ppl": 3.6584,
+          "lr": 0.0001600834944165439,
+          "grad_norm": 0.1776,
+          "kbp_per_sec": 18.5,
+          "elapsed_sec": 132.86,
+          "peak_vram_gb": 1.95
+        },
+        {
+          "step": 160,
+          "tokens_seen": 2621440,
+          "train_loss": 1.32898,
+          "train_ppl": 3.7772,
+          "lr": 0.00012622841333985153,
+          "grad_norm": 0.2864,
+          "kbp_per_sec": 18.52,
+          "elapsed_sec": 141.56,
+          "peak_vram_gb": 1.95
+        },
+        {
+          "step": 170,
+          "tokens_seen": 2785280,
+          "train_loss": 1.29876,
+          "train_ppl": 3.6648,
+          "lr": 9.85648288104297e-05,
+          "grad_norm": 0.1781,
+          "kbp_per_sec": 18.8,
+          "elapsed_sec": 148.13,
+          "peak_vram_gb": 1.95
+        },
+        {
+          "step": 180,
+          "tokens_seen": 2949120,
+          "train_loss": 1.30005,
+          "train_ppl": 3.6695,
+          "lr": 7.793328484575556e-05,
+          "grad_norm": 0.4148,
+          "kbp_per_sec": 19.06,
+          "elapsed_sec": 154.72,
+          "peak_vram_gb": 1.95
+        },
+        {
+          "step": 190,
+          "tokens_seen": 3112960,
+          "train_loss": 1.2999,
+          "train_ppl": 3.6689,
+          "lr": 6.496066046913072e-05,
+          "grad_norm": 0.1696,
+          "kbp_per_sec": 19.31,
+          "elapsed_sec": 161.21,
+          "peak_vram_gb": 1.95
+        },
+        {
+          "step": 200,
+          "tokens_seen": 3276800,
+          "train_loss": 1.33416,
+          "train_ppl": 3.7968,
+          "lr": 6.004112230777436e-05,
+          "grad_norm": 0.2628,
+          "kbp_per_sec": 19.53,
+          "elapsed_sec": 167.75,
+          "peak_vram_gb": 1.95
+        }
+      ],
+      "val_history": [
+        {
+          "step": 50,
+          "tokens_seen": 819200,
+          "val_loss": 1.31827,
+          "val_ppl": 3.7369,
+          "is_best": true
+        },
+        {
+          "step": 100,
+          "tokens_seen": 1638400,
+          "val_loss": 1.31346,
+          "val_ppl": 3.719,
+          "is_best": true
+        },
+        {
+          "step": 150,
+          "tokens_seen": 2457600,
+          "val_loss": 1.30547,
+          "val_ppl": 3.6894,
+          "is_best": true
+        },
+        {
+          "step": 200,
+          "tokens_seen": 3276800,
+          "val_loss": 1.30031,
+          "val_ppl": 3.6704,
+          "is_best": true
+        }
+      ]
+    },
+    "smoke_resume_5": {
+      "returncode": 0,
+      "elapsed_sec": 17.67
+    },
+    "hf_sync_roundtrip": {
+      "ok": true,
+      "repo": "your-hf-account/chromis-checkpoints",
+      "remote_path": "smoke/phase0_metrics.json",
+      "src_sha256": "2ae7b1d59aebde59c5385318ae1666a8408213cfcffa4ed004d8a06f923a4f63",
+      "dst_sha256": "2ae7b1d59aebde59c5385318ae1666a8408213cfcffa4ed004d8a06f923a4f63",
+      "upload_sec": 1.2,
+      "download_sec": 0.7
+    },
+    "prepare_grch38_chr22": {
+      "returncode": 0,
+      "elapsed_sec": 2.34,
+      "bin_exists": true,
+      "bin_bytes": 50818468,
+      "fasta_exists": true,
+      "manifest": {
+        "dataset": "GRCh38_primary_assembly",
+        "source": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/chromosomes",
+        "mode": "chr22_only",
+        "created_utc": "2026-12-08T17:18:38Z",
+        "elapsed_sec": 2.22,
+        "token_encoding": {
+          "PAD": 0,
+          "MASK": 1,
+          "N": 2,
+          "A": 3,
+          "C": 4,
+          "G": 5,
+          "T": 6,
+          "BOS": 7
+        },
+        "splits": {
+          "test": {
+            "split": "test",
+            "bin_file": "test.bin",
+            "fasta_file": "test.fa",
+            "total_bp": 50818468,
+            "non_n_bp": 39159777,
+            "gc_frac": 0.47004,
+            "chromosomes": [
+              {
+                "chrom": "chr22",
+                "offset": 0,
+                "length": 50818468,
+                "non_n_bp": 39159777,
+                "gc_bp": 18406838,
+                "gc_frac": 0.47004
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "environment": {
+    "cuda_available": true,
+    "torch_version": "2.14.1+cu130",
+    "cuda_version": "13.0",
+    "triton_version": "3.8.0",
+    "fla_version": "0.6.1",
+    "huggingface_hub_version": "1.33.0",
+    "pytest_version": "9.2.0",
+    "gpu_name": "Tesla T4",
+    "gpu_vram_gb": 14.56,
+    "compute_capability": "7.5",
+    "bf16_supported_including_emulation": true,
+    "bf16_native_supported": false
+  },
+  "total_elapsed_sec": 482.29,
+  "completed_utc": "2026-12-08T17:18:38Z",
+  "exit_gate": {
+    "pytest_pure_pass": true,
+    "pytest_torch_core_pass": true,
+    "pytest_torch_fla_pass_on_t4": false,
+    "all_5_variants_rc_pass": true,
+    "smoke_train_200_pass": true,
+    "smoke_resume_5_pass": true,
+    "hf_sync_roundtrip_pass": true,
+    "grch38_chr22_pass": true,
+    "overall_pass": true
+  }
+}

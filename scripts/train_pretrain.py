@@ -275,12 +275,24 @@ def load_fasta_datasets(
     return TensorChunkDataset(train_t), TensorChunkDataset(val_t)
 
 
+def _native_bf16_supported(device: torch.device) -> bool:
+    if device.type != "cuda" or not torch.cuda.is_available():
+        return False
+    major, _ = torch.cuda.get_device_capability(device)
+    if major < 8:
+        return False
+    try:
+        return bool(torch.cuda.is_bf16_supported(including_emulation=False))
+    except TypeError:
+        return bool(torch.cuda.is_bf16_supported())
+
+
 def resolve_amp(amp_arg: str, cfg_bf16: bool, device: torch.device) -> tuple[torch.dtype | None, bool, str]:
     """Return (autocast_dtype, use_grad_scaler, mode_str)."""
     if device.type != "cuda" or amp_arg == "none":
         return None, False, "fp32"
 
-    bf16_ok = bool(torch.cuda.is_bf16_supported())
+    bf16_ok = _native_bf16_supported(device)
     if amp_arg == "auto":
         if cfg_bf16 and bf16_ok:
             return torch.bfloat16, False, "bf16"
@@ -288,7 +300,7 @@ def resolve_amp(amp_arg: str, cfg_bf16: bool, device: torch.device) -> tuple[tor
     if amp_arg == "bf16":
         if bf16_ok:
             return torch.bfloat16, False, "bf16"
-        print("[deltakmer] WARNING: bf16 requested but GPU does not support bf16; falling back to fp16 + GradScaler.")
+        print("[deltakmer] WARNING: bf16 requested but GPU lacks native bf16 (sm<80); falling back to fp16 + GradScaler.")
         return torch.float16, True, "fp16"
     if amp_arg == "fp16":
         return torch.float16, True, "fp16"

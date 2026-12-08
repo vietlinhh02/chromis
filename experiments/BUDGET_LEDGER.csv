@@ -1,1 +1,2 @@
 timestamp_utc,phase,run_id,gpu,minutes,rate_units_per_hr,estimated_units,status,notes
+2026-12-08T17:19:12Z,phase0,phase0_t4_smoke,T4,18.8,2.00,0.63,completed,"Phase 0 T4 verification: FLA Triton probe (fp16 OK, bf16/fp32 timeout on sm_75), pytest 9+36 PASS, 5-variant RC exactness 0.0, 200+5 step 5M smoke w/ FLA fp16, HF roundtrip OK, GRCh38 chr22 OK"
