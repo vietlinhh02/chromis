@@ -1,0 +1,1503 @@
+#!/usr/bin/env python3
+"""Downstream evaluation harness for DeltaKmer DNA Foundation Models.
+
+Supports:
+  - Nucleotide Transformer downstream benchmark (`--suite nt18` or fast pilot `--suite nt3`)
+    from `InstaDeepAI/nucleotide_transformer_downstream_tasks_revised`.
+  - Genomic Benchmarks (`--suite gb8`, all 8 tasks) via HuggingFace
+    `katarinagresova/Genomic_Benchmarks_<task>` with fallback to `genomic_benchmarks`.
+  - Long-Range Variant Effect Prediction (`--suite vep`): zero-shot masked log-likelihood
+    ratio `log P(alt|ctx) - log P(ref|ctx)` across context lengths [1024, 4096, 16384, 32768]
+    using `InstaDeepAI/genomics-long-range-benchmark` (ClinVar pathogenic & causal eQTL)
+    or local ClinVar GRCh38 VCF + FASTA.
+  - Checkpoint loading from local path or private HF Hub repo (`your-hf-account/chromis-checkpoints`)
+    via `scripts/hf_sync.py`.
+  - Multi-seed linear probe and/or full fine-tuning with strict train/val/test separation
+    (zero test leakage), computing exact MCC, macro-F1, accuracy, AUROC, and AUPRC.
+  - Pure-Python `--dry-run` mode for local CPU verification without PyTorch/GPU.
+"""
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import gzip
+import json
+import math
+import os
+import random
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Sequence
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT / "src"))
+
+from deltakmer.tokenizer import (  # noqa: E402
+    A_ID,
+    BASE_TO_ID,
+    C_ID,
+    G_ID,
+    MASK_ID,
+    N_ID,
+    PAD_ID,
+    T_ID,
+    DNATokenizer,
+)
+
+# ---------------------------------------------------------------------------
+# Benchmark Task Definitions
+# ---------------------------------------------------------------------------
+
+NT18_TASKS: list[str] = [
+    "H2AFZ",
+    "H3K27ac",
+    "H3K27me3",
+    "H3K36me3",
+    "H3K4me1",
+    "H3K4me2",
+    "H3K4me3",
+    "H3K9ac",
+    "H3K9me3",
+    "H4K20me1",
+    "enhancers",
+    "enhancers_types",
+    "promoter_all",
+    "promoter_no_tata",
+    "promoter_tata",
+    "splice_sites_acceptor",
+    "splice_sites_all",
+    "splice_sites_donor",
+]
+
+NT3_TASKS: list[str] = [
+    "promoter_all",
+    "enhancers",
+    "splice_sites_all",
+]
+
+# Handle singular/plural naming drift across dataset snapshots cleanly.
+NT_TASK_ALIASES: dict[str, list[str]] = {
+    "splice_sites_acceptor": ["splice_sites_acceptor", "splice_sites_acceptors"],
+    "splice_sites_donor": ["splice_sites_donor", "splice_sites_donors"],
+}
+
+GB8_TASKS: list[str] = [
+    "demo_coding_vs_intergenomic_seqs",
+    "demo_human_or_worm",
+    "drosophila_enhancers_stark",
+    "human_enhancers_cohn",
+    "human_enhancers_ensembl",
+    "human_ensembl_regulatory",
+    "human_nontata_promoters",
+    "human_ocr_ensembl",
+]
+
+VEP_DEFAULT_TASKS: list[str] = [
+    "variant_effect_pathogenic_clinvar",
+    "variant_effect_causal_eqtl",
+]
+
+VEP_DEFAULT_LENGTHS: list[int] = [1024, 4096, 16384, 32768]
+
+CANONICAL_BASE_IDS: tuple[int, int, int, int] = (A_ID, C_ID, G_ID, T_ID)
+
+
+# ---------------------------------------------------------------------------
+# Pure-Python Exact Metrics (verified against scikit-learn formulas)
+# ---------------------------------------------------------------------------
+
+def compute_accuracy(y_true: Sequence[int], y_pred: Sequence[int]) -> float:
+    n = len(y_true)
+    if n == 0:
+        return 0.0
+    correct = sum(1 for t, p in zip(y_true, y_pred) if int(t) == int(p))
+    return correct / n
+
+
+def compute_mcc(y_true: Sequence[int], y_pred: Sequence[int]) -> float:
+    """Exact Gorodkin multiclass/binary Matthews Correlation Coefficient (R_K).
+
+    Matches `sklearn.metrics.matthews_corrcoef` identically for both binary and
+    multiclass predictions. Returns 0.0 when denominator is zero.
+    """
+    n = len(y_true)
+    if n == 0:
+        return 0.0
+    classes = sorted({int(v) for v in y_true} | {int(v) for v in y_pred})
+    idx = {c: i for i, c in enumerate(classes)}
+    k = len(classes)
+    conf = [[0] * k for _ in range(k)]
+    for t, p in zip(y_true, y_pred):
+        conf[idx[int(t)]][idx[int(p)]] += 1
+
+    c_diag = sum(conf[i][i] for i in range(k))
+    s = float(n)
+    t_sum = [sum(conf[i][j] for j in range(k)) for i in range(k)]
+    p_sum = [sum(conf[i][j] for i in range(k)) for j in range(k)]
+
+    num = c_diag * s - sum(p_sum[i] * t_sum[i] for i in range(k))
+    denom_p = s * s - sum(v * v for v in p_sum)
+    denom_t = s * s - sum(v * v for v in t_sum)
+    denom = math.sqrt(max(0.0, denom_p) * max(0.0, denom_t))
+    if denom <= 0.0:
+        return 0.0
+    return num / denom
+
+
+def compute_macro_f1(y_true: Sequence[int], y_pred: Sequence[int]) -> float:
+    """Exact macro-averaged F1 across classes present in y_true (zero_division=0)."""
+    if not y_true:
+        return 0.0
+    classes = sorted({int(v) for v in y_true})
+    f1s: list[float] = []
+    for c in classes:
+        tp = sum(1 for t, p in zip(y_true, y_pred) if int(t) == c and int(p) == c)
+        fp = sum(1 for t, p in zip(y_true, y_pred) if int(t) != c and int(p) == c)
+        fn = sum(1 for t, p in zip(y_true, y_pred) if int(t) == c and int(p) != c)
+        denom = 2 * tp + fp + fn
+        f1s.append((2.0 * tp / denom) if denom > 0 else 0.0)
+    return sum(f1s) / len(f1s)
+
+
+def compute_binary_auroc(y_true: Sequence[int], y_score: Sequence[float]) -> float:
+    """Exact binary ROC-AUC via Mann-Whitney U rank-sum with tie averaging."""
+    n = len(y_true)
+    if n == 0:
+        return float("nan")
+    n_pos = sum(1 for y in y_true if int(y) == 1)
+    n_neg = n - n_pos
+    if n_pos == 0 or n_neg == 0:
+        return float("nan")
+
+    order = sorted(range(n), key=lambda i: float(y_score[i]))
+    ranks = [0.0] * n
+    i = 0
+    while i < n:
+        j = i + 1
+        val = float(y_score[order[i]])
+        while j < n and float(y_score[order[j]]) == val:
+            j += 1
+        avg_rank = 0.5 * (i + 1 + j)  # 1-based average rank for ties
+        for m in range(i, j):
+            ranks[order[m]] = avg_rank
+        i = j
+
+    sum_pos_ranks = sum(ranks[k] for k in range(n) if int(y_true[k]) == 1)
+    u_stat = sum_pos_ranks - n_pos * (n_pos + 1) / 2.0
+    return u_stat / (n_pos * n_neg)
+
+
+def compute_binary_auprc(y_true: Sequence[int], y_score: Sequence[float]) -> float:
+    """Exact Average Precision (matches `sklearn.metrics.average_precision_score`)."""
+    n = len(y_true)
+    n_pos = sum(1 for y in y_true if int(y) == 1)
+    if n == 0 or n_pos == 0:
+        return float("nan")
+
+    # Sort descending by score; group identical scores cleanly.
+    pairs = sorted(zip(y_score, y_true), key=lambda x: float(x[0]), reverse=True)
+    tp = 0
+    fp = 0
+    prev_recall = 0.0
+    ap = 0.0
+    i = 0
+    while i < n:
+        score = float(pairs[i][0])
+        j = i
+        while j < n and float(pairs[j][0]) == score:
+            if int(pairs[j][1]) == 1:
+                tp += 1
+            else:
+                fp += 1
+            j += 1
+        recall = tp / n_pos
+        precision = tp / (tp + fp)
+        ap += (recall - prev_recall) * precision
+        prev_recall = recall
+        i = j
+    return ap
+
+
+def compute_multiclass_auroc(
+    y_true: Sequence[int],
+    y_probs: Sequence[Sequence[float]],
+) -> float:
+    """Binary AUROC (if 2 classes) or macro One-vs-Rest AUROC (if >=3 classes)."""
+    if not y_true or not y_probs:
+        return float("nan")
+    n_classes = len(y_probs[0])
+    if n_classes == 2:
+        return compute_binary_auroc(y_true, [row[1] for row in y_probs])
+    aucs: list[float] = []
+    for c in range(n_classes):
+        y_bin = [1 if int(y) == c else 0 for y in y_true]
+        auc = compute_binary_auroc(y_bin, [row[c] for row in y_probs])
+        if not math.isnan(auc):
+            aucs.append(auc)
+    return (sum(aucs) / len(aucs)) if aucs else float("nan")
+
+
+def compute_classification_metrics(
+    y_true: Sequence[int],
+    y_pred: Sequence[int],
+    y_probs: Sequence[Sequence[float]] | None = None,
+) -> dict[str, float]:
+    metrics: dict[str, float] = {
+        "mcc": round(compute_mcc(y_true, y_pred), 6),
+        "macro_f1": round(compute_macro_f1(y_true, y_pred), 6),
+        "accuracy": round(compute_accuracy(y_true, y_pred), 6),
+    }
+    if y_probs is not None:
+        auroc = compute_multiclass_auroc(y_true, y_probs)
+        metrics["auroc"] = round(auroc, 6) if not math.isnan(auroc) else float("nan")
+        if len(y_probs[0]) == 2:
+            auprc = compute_binary_auprc(y_true, [row[1] for row in y_probs])
+            metrics["auprc"] = round(auprc, 6) if not math.isnan(auprc) else float("nan")
+    return metrics
+
+
+def summarize_seed_metrics(seed_results: list[dict[str, float]]) -> dict[str, dict[str, float]]:
+    """Aggregate list of per-seed metric dicts into mean/std/min/max."""
+    if not seed_results:
+        return {}
+    keys = sorted({k for r in seed_results for k in r.keys()})
+    summary: dict[str, dict[str, float]] = {}
+    for k in keys:
+        vals = [float(r[k]) for r in seed_results if k in r and not math.isnan(float(r[k]))]
+        if not vals:
+            continue
+        mean = sum(vals) / len(vals)
+        var = sum((v - mean) ** 2 for v in vals) / max(1, len(vals) - 1) if len(vals) > 1 else 0.0
+        summary[k] = {
+            "mean": round(mean, 6),
+            "std": round(math.sqrt(var), 6),
+            "min": round(min(vals), 6),
+            "max": round(max(vals), 6),
+            "n_seeds": len(vals),
+        }
+    return summary
+
+
+# ---------------------------------------------------------------------------
+# Pure-Python Stratified Split & Sequence Helpers (Zero Test Leakage)
+# ---------------------------------------------------------------------------
+
+def stratified_train_val_split(
+    sequences: Sequence[str],
+    labels: Sequence[int],
+    val_ratio: float = 0.1,
+    seed: int = 42,
+) -> tuple[list[str], list[int], list[str], list[int]]:
+    """Deterministic stratified train/val split with zero index overlap."""
+    rng = random.Random(seed)
+    by_class: dict[int, list[int]] = {}
+    for idx, lbl in enumerate(labels):
+        by_class.setdefault(int(lbl), []).append(idx)
+
+    train_idx: list[int] = []
+    val_idx: list[int] = []
+    for cls in sorted(by_class.keys()):
+        idxs = list(by_class[cls])
+        rng.shuffle(idxs)
+        n_val = max(1, int(round(len(idxs) * val_ratio))) if len(idxs) > 1 else 0
+        val_idx.extend(idxs[:n_val])
+        train_idx.extend(idxs[n_val:])
+
+    rng.shuffle(train_idx)
+    rng.shuffle(val_idx)
+    return (
+        [sequences[i] for i in train_idx],
+        [int(labels[i]) for i in train_idx],
+        [sequences[i] for i in val_idx],
+        [int(labels[i]) for i in val_idx],
+    )
+
+
+def center_crop_variant_pair(
+    ref_seq: str,
+    alt_seq: str,
+    context_len: int,
+) -> tuple[str, str, list[int]]:
+    """Center-crop (or N-pad) a (ref, alt) sequence pair around variant site(s).
+
+    Returns `(ref_win, alt_win, diff_positions)` where `diff_positions` are the
+    indices within the returned window where `ref_win[i] != alt_win[i]`.
+    """
+    ref_u = ref_seq.upper()
+    alt_u = alt_seq.upper()
+    n = min(len(ref_u), len(alt_u))
+    ref_u = ref_u[:n]
+    alt_u = alt_u[:n]
+
+    diffs = [i for i in range(n) if ref_u[i] != alt_u[i]]
+    center = diffs[len(diffs) // 2] if diffs else (n // 2)
+
+    half = context_len // 2
+    start = center - half
+    end = start + context_len
+
+    pad_left = max(0, -start)
+    pad_right = max(0, end - n)
+    slice_start = max(0, start)
+    slice_end = min(n, end)
+
+    ref_win = ("N" * pad_left) + ref_u[slice_start:slice_end] + ("N" * pad_right)
+    alt_win = ("N" * pad_left) + alt_u[slice_start:slice_end] + ("N" * pad_right)
+
+    new_diffs = [i for i in range(len(ref_win)) if ref_win[i] != alt_win[i]]
+    return ref_win, alt_win, new_diffs
+
+
+# ---------------------------------------------------------------------------
+# Checkpoint Resolution (Local or Private HF Hub via scripts/hf_sync.py)
+# ---------------------------------------------------------------------------
+
+def resolve_checkpoint_path(
+    ckpt: str | None,
+    hf_remote_file: str | None,
+    hf_repo: str,
+    cache_dir: str,
+) -> Path | None:
+    """Return local path to checkpoint, downloading from private HF Hub if requested."""
+    if ckpt:
+        p = Path(ckpt)
+        if not p.exists():
+            raise FileNotFoundError(f"Checkpoint not found: {p}")
+        return p
+
+    if hf_remote_file:
+        dst_dir = Path(cache_dir)
+        dst_dir.mkdir(parents=True, exist_ok=True)
+        local_target = dst_dir / hf_remote_file
+        if local_target.exists():
+            print(f"[eval] Using cached HF checkpoint: {local_target}")
+            return local_target
+        hf_sync = REPO_ROOT / "scripts" / "hf_sync.py"
+        cmd = [
+            sys.executable,
+            str(hf_sync),
+            "--repo",
+            hf_repo,
+            "download",
+            "--remote-file",
+            hf_remote_file,
+            "--local-dir",
+            str(dst_dir),
+        ]
+        print(f"[eval] Downloading {hf_repo}/{hf_remote_file} via hf_sync.py...")
+        subprocess.run(cmd, check=True)
+        if not local_target.exists():
+            candidates = list(dst_dir.rglob(Path(hf_remote_file).name))
+            if candidates:
+                return candidates[0]
+            raise FileNotFoundError(f"Downloaded checkpoint not found under {dst_dir}")
+        return local_target
+
+    return None
+
+
+def load_deltakmer_config_from_ckpt(
+    ckpt_obj: dict[str, Any],
+    fallback_yaml: str | None = None,
+    variant_override: str | None = None,
+    min_max_seq_len: int | None = None,
+) -> Any:
+    """Reconstruct DeltaKmerConfig safely from checkpoint metadata or YAML fallback."""
+    from deltakmer.config import DeltaKmerConfig, load_yaml_config
+
+    valid_fields = {f.name for f in dataclasses.fields(DeltaKmerConfig)}
+    if "model_cfg" in ckpt_obj and isinstance(ckpt_obj["model_cfg"], dict):
+        filtered = {k: v for k, v in ckpt_obj["model_cfg"].items() if k in valid_fields}
+        cfg = DeltaKmerConfig(**filtered)
+    elif fallback_yaml:
+        _, _, cfg, _ = load_yaml_config(fallback_yaml)
+    else:
+        raise ValueError("Checkpoint lacks `model_cfg` and no `--config` fallback was provided.")
+
+    if variant_override:
+        cfg.variant = variant_override
+        cfg.__post_init__()
+    if min_max_seq_len is not None and cfg.max_seq_len < min_max_seq_len:
+        cfg.max_seq_len = min_max_seq_len
+    return cfg
+
+
+def extract_backbone_state_dict(raw_sd: dict[str, Any]) -> dict[str, Any]:
+    """Strip `backbone.` prefix from DeltaKmerForMaskedLM state_dict if present."""
+    if any(k.startswith("backbone.") for k in raw_sd.keys()):
+        return {
+            k[len("backbone."):]: v
+            for k, v in raw_sd.items()
+            if k.startswith("backbone.")
+        }
+    return dict(raw_sd)
+
+
+# ---------------------------------------------------------------------------
+# Dataset Loaders (NT-18 / NT-3, GB-8, Long-Range VEP / ClinVar)
+# ---------------------------------------------------------------------------
+
+_NT_DATASET_CACHE: Any = None
+
+
+def load_nt_task_splits(
+    task_name: str,
+    max_train_samples: int | None = None,
+    max_test_samples: int | None = None,
+    seed: int = 42,
+) -> tuple[list[str], list[int], list[str], list[int]]:
+    """Load official train & test splits for one NT revised task from HuggingFace."""
+    global _NT_DATASET_CACHE
+    from datasets import load_dataset
+
+    if _NT_DATASET_CACHE is None:
+        _NT_DATASET_CACHE = load_dataset("InstaDeepAI/nucleotide_transformer_downstream_tasks_revised")
+    ds = _NT_DATASET_CACHE
+    accepted = set(NT_TASK_ALIASES.get(task_name, [task_name]))
+
+    def _extract(split_name: str, limit: int | None) -> tuple[list[str], list[int]]:
+        sub = ds[split_name].filter(lambda ex: ex["task"] in accepted)
+        seqs = list(sub["sequence"])
+        lbls = [int(x) for x in sub["label"]]
+        if limit is not None and len(seqs) > limit:
+            rng = random.Random(seed)
+            idxs = list(range(len(seqs)))
+            rng.shuffle(idxs)
+            idxs = idxs[:limit]
+            seqs = [seqs[i] for i in idxs]
+            lbls = [lbls[i] for i in idxs]
+        return seqs, lbls
+
+    train_seqs, train_lbls = _extract("train", max_train_samples)
+    test_seqs, test_lbls = _extract("test", max_test_samples)
+    if not train_seqs or not test_seqs:
+        raise ValueError(f"NT task '{task_name}' returned empty split (train={len(train_seqs)}, test={len(test_seqs)}).")
+    return train_seqs, train_lbls, test_seqs, test_lbls
+
+
+def load_gb_task_splits(
+    task_name: str,
+    max_train_samples: int | None = None,
+    max_test_samples: int | None = None,
+    seed: int = 42,
+) -> tuple[list[str], list[int], list[str], list[int]]:
+    """Load official train & test splits for one Genomic Benchmarks task.
+
+    Tries HuggingFace (`katarinagresova/Genomic_Benchmarks_<task>`) first, with
+    automatic fallback to the `genomic_benchmarks` Python package.
+    """
+    train_seqs: list[str] = []
+    train_lbls: list[int] = []
+    test_seqs: list[str] = []
+    test_lbls: list[int] = []
+
+    hf_err: Exception | None = None
+    try:
+        from datasets import load_dataset
+
+        repo_id = f"katarinagresova/Genomic_Benchmarks_{task_name}"
+        ds = load_dataset(repo_id)
+
+        def _read_split(split_ds: Any) -> tuple[list[str], list[int]]:
+            cols = set(split_ds.column_names)
+            seq_col = "seq" if "seq" in cols else ("sequence" if "sequence" in cols else next(iter(cols)))
+            lbl_col = "label" if "label" in cols else "target"
+            return list(split_ds[seq_col]), [int(x) for x in split_ds[lbl_col]]
+
+        train_seqs, train_lbls = _read_split(ds["train"])
+        test_key = "test" if "test" in ds else ("validation" if "validation" in ds else "train")
+        if test_key == "train":
+            raise ValueError(f"HF repo {repo_id} has no separate test/validation split.")
+        test_seqs, test_lbls = _read_split(ds[test_key])
+    except Exception as exc:
+        hf_err = exc
+
+    if not train_seqs:
+        try:
+            from genomic_benchmarks.loc2seq import download_dataset
+
+            ds_dir = Path(download_dataset(task_name, version=0))
+            class_dirs = sorted(p.name for p in (ds_dir / "train").iterdir() if p.is_dir())
+            class_to_id = {name: i for i, name in enumerate(class_dirs)}
+
+            def _read_dir(split: str) -> tuple[list[str], list[int]]:
+                seqs_out: list[str] = []
+                lbls_out: list[int] = []
+                for cname, cid in class_to_id.items():
+                    cpath = ds_dir / split / cname
+                    if not cpath.exists():
+                        continue
+                    for fp in sorted(cpath.glob("*.txt")):
+                        seqs_out.append(fp.read_text(encoding="utf-8").strip())
+                        lbls_out.append(cid)
+                return seqs_out, lbls_out
+
+            train_seqs, train_lbls = _read_dir("train")
+            test_seqs, test_lbls = _read_dir("test")
+        except Exception as pkg_err:
+            raise RuntimeError(
+                f"Failed to load Genomic Benchmarks task '{task_name}' via both HF ({hf_err}) "
+                f"and genomic_benchmarks package ({pkg_err})."
+            ) from pkg_err
+
+    def _cap(seqs: list[str], lbls: list[int], limit: int | None) -> tuple[list[str], list[int]]:
+        if limit is None or len(seqs) <= limit:
+            return seqs, lbls
+        rng = random.Random(seed)
+        idxs = list(range(len(seqs)))
+        rng.shuffle(idxs)
+        idxs = idxs[:limit]
+        return [seqs[i] for i in idxs], [lbls[i] for i in idxs]
+
+    train_seqs, train_lbls = _cap(train_seqs, train_lbls, max_train_samples)
+    test_seqs, test_lbls = _cap(test_seqs, test_lbls, max_test_samples)
+    return train_seqs, train_lbls, test_seqs, test_lbls
+
+
+def load_vep_hf_variants(
+    task_name: str,
+    sequence_length: int,
+    max_samples: int | None = None,
+    seed: int = 42,
+) -> list[dict[str, Any]]:
+    """Load real SNP variants from `InstaDeepAI/genomics-long-range-benchmark`."""
+    from datasets import load_dataset
+
+    # Request at least the desired context length from the benchmark.
+    ds = load_dataset(
+        "InstaDeepAI/genomics-long-range-benchmark",
+        task_name=task_name,
+        sequence_length=sequence_length,
+    )
+    split = ds["test"] if "test" in ds else (ds["validation"] if "validation" in ds else ds["train"])
+    cols = set(split.column_names)
+    ref_col = next((c for c in ("ref sequence", "ref_sequence", "ref_seq", "ref") if c in cols), None)
+    alt_col = next((c for c in ("alt sequence", "alt_sequence", "alt_seq", "alt") if c in cols), None)
+    lbl_col = "label" if "label" in cols else "target"
+    if ref_col is None or alt_col is None:
+        raise KeyError(f"Could not locate ref/alt sequence columns in {sorted(cols)}")
+
+    n = len(split)
+    idxs = list(range(n))
+    if max_samples is not None and n > max_samples:
+        rng = random.Random(seed)
+        rng.shuffle(idxs)
+        idxs = sorted(idxs[:max_samples])
+
+    variants: list[dict[str, Any]] = []
+    for i in idxs:
+        row = split[i]
+        variants.append(
+            {
+                "ref_seq": str(row[ref_col]),
+                "alt_seq": str(row[alt_col]),
+                "label": int(row[lbl_col]),
+                "chrom": str(row.get("chromosome", "")),
+                "pos": int(row.get("position", -1)) if row.get("position") is not None else -1,
+            }
+        )
+    return variants
+
+
+def load_clinvar_vcf_variants(
+    vcf_path: str | Path,
+    fasta_path: str | Path,
+    max_context_len: int = 32768,
+    max_samples: int = 1000,
+    seed: int = 42,
+) -> list[dict[str, Any]]:
+    """Extract balanced high-confidence Pathogenic vs. Benign SNVs from ClinVar GRCh38 VCF + FASTA."""
+    from deltakmer.data import iter_fasta_sequences
+
+    opener = gzip.open if str(vcf_path).endswith(".gz") else open
+    pathogenic: list[tuple[str, int, str, str]] = []
+    benign: list[tuple[str, int, str, str]] = []
+
+    with opener(vcf_path, "rt", encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            if not line or line.startswith("#"):
+                continue
+            parts = line.rstrip("\n").split("\t")
+            if len(parts) < 8:
+                continue
+            chrom, pos_s, _, ref, alt, _, _, info = parts[:8]
+            # Keep clean biallelic SNVs only
+            if len(ref) != 1 or len(alt) != 1 or ref not in "ACGT" or alt not in "ACGT":
+                continue
+            info_map: dict[str, str] = {}
+            for item in info.split(";"):
+                if "=" in item:
+                    k, v = item.split("=", 1)
+                    info_map[k] = v
+            clnsig = info_map.get("CLNSIG", "")
+            revstat = info_map.get("CLNREVSTAT", "")
+            # Require at least 1-star review status
+            if "no_assertion" in revstat or not revstat:
+                continue
+            chrom_norm = chrom if chrom.startswith("chr") else f"chr{chrom}"
+            pos0 = int(pos_s) - 1  # 0-based coordinate
+            if clnsig in ("Pathogenic", "Pathogenic/Likely_pathogenic"):
+                pathogenic.append((chrom_norm, pos0, ref, alt))
+            elif clnsig in ("Benign", "Benign/Likely_benign"):
+                benign.append((chrom_norm, pos0, ref, alt))
+
+    rng = random.Random(seed)
+    rng.shuffle(pathogenic)
+    rng.shuffle(benign)
+    per_class = min(len(pathogenic), len(benign), max_samples // 2)
+    selected = [(c, p, r, a, 1) for c, p, r, a in pathogenic[:per_class]] + [
+        (c, p, r, a, 0) for c, p, r, a in benign[:per_class]
+    ]
+
+    by_chrom: dict[str, list[tuple[int, str, str, int]]] = {}
+    for c, p, r, a, lbl in selected:
+        by_chrom.setdefault(c, []).append((p, r, a, lbl))
+
+    half = max_context_len // 2
+    variants: list[dict[str, Any]] = []
+    for chrom, seq in iter_fasta_sequences(fasta_path):
+        chrom_norm = chrom if chrom.startswith("chr") else f"chr{chrom}"
+        items = by_chrom.get(chrom_norm)
+        if not items:
+            continue
+        seq_len = len(seq)
+        for pos0, ref, alt, lbl in items:
+            if pos0 < half or pos0 + half >= seq_len:
+                continue
+            win = seq[pos0 - half : pos0 - half + max_context_len].upper()
+            if win[half] != ref:
+                continue
+            alt_win = win[:half] + alt + win[half + 1 :]
+            variants.append(
+                {
+                    "ref_seq": win,
+                    "alt_seq": alt_win,
+                    "label": lbl,
+                    "chrom": chrom_norm,
+                    "pos": pos0 + 1,
+                }
+            )
+    return variants
+
+
+# ---------------------------------------------------------------------------
+# PyTorch Runtime Helpers (Imported Lazily so --help / --dry-run need no torch)
+# ---------------------------------------------------------------------------
+
+def _set_seed_torch(seed: int) -> None:
+    import torch
+
+    random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+
+
+def _encode_batch(
+    seqs: Sequence[str],
+    tok: DNATokenizer,
+    max_len: int | None = None,
+) -> tuple[Any, Any]:
+    import torch
+
+    encoded = [tok.encode(s[:max_len] if max_len else s) for s in seqs]
+    batch_max = max((len(x) for x in encoded), default=1)
+    # Round up to multiple of 8 for clean tensor-core alignment if > 0
+    ids = torch.full((len(encoded), batch_max), PAD_ID, dtype=torch.long)
+    mask = torch.zeros((len(encoded), batch_max), dtype=torch.long)
+    for i, row in enumerate(encoded):
+        if row:
+            ids[i, : len(row)] = torch.tensor(row, dtype=torch.long)
+            mask[i, : len(row)] = 1
+    return ids, mask
+
+
+def extract_pooled_embeddings(
+    backbone: Any,
+    sequences: Sequence[str],
+    batch_size: int,
+    device: Any,
+    use_amp: bool,
+    amp_dtype: Any,
+    max_len: int | None = None,
+) -> Any:
+    """Extract exact RC-invariant mean-pooled embeddings `0.5 * (h_fwd + h_rc)`."""
+    import torch
+
+    tok = DNATokenizer()
+    backbone.eval()
+    chunks = []
+    with torch.no_grad():
+        for start in range(0, len(sequences), batch_size):
+            batch_seqs = sequences[start : start + batch_size]
+            ids, mask = _encode_batch(batch_seqs, tok, max_len=max_len)
+            ids = ids.to(device, non_blocking=True)
+            mask = mask.to(device, non_blocking=True)
+            with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
+                h_fwd, h_rc = backbone(ids)
+                h = 0.5 * (h_fwd + h_rc)
+                m = mask.unsqueeze(-1).to(h.dtype)
+                pooled = (h * m).sum(dim=1) / m.sum(dim=1).clamp(min=1.0)
+            chunks.append(pooled.float().cpu())
+    return torch.cat(chunks, dim=0)
+
+
+def run_linear_probe_seed(
+    x_train: Any,
+    y_train: Sequence[int],
+    x_val: Any,
+    y_val: Sequence[int],
+    x_test: Any,
+    y_test: Sequence[int],
+    num_labels: int,
+    seed: int,
+    device: Any,
+    epochs: int = 30,
+    batch_size: int = 128,
+    lr: float = 1e-3,
+    weight_decay: float = 1e-2,
+    select_metric: str = "mcc",
+) -> dict[str, Any]:
+    """Train a linear probe on frozen RC-invariant embeddings with val early stopping."""
+    import torch
+    import torch.nn as nn
+    import torch.nn.functional as F
+
+    _set_seed_torch(seed)
+    d_in = x_train.shape[1]
+
+    # Standardize features strictly using training split statistics (zero val/test leakage!)
+    mean = x_train.mean(dim=0, keepdim=True)
+    std = x_train.std(dim=0, keepdim=True).clamp(min=1e-6)
+    xtr = ((x_train - mean) / std).to(device)
+    xva = ((x_val - mean) / std).to(device)
+    xte = ((x_test - mean) / std).to(device)
+    ytr = torch.tensor(y_train, dtype=torch.long, device=device)
+
+    head = nn.Linear(d_in, num_labels).to(device)
+    opt = torch.optim.AdamW(head.parameters(), lr=lr, weight_decay=weight_decay)
+
+    best_score = -1e9
+    best_state = {k: v.detach().cpu().clone() for k, v in head.state_dict().items()}
+    best_epoch = 0
+
+    n_train = xtr.shape[0]
+    for epoch in range(1, epochs + 1):
+        head.train()
+        perm = torch.randperm(n_train, device=device)
+        for i in range(0, n_train, batch_size):
+            idx = perm[i : i + batch_size]
+            opt.zero_grad(set_to_none=True)
+            loss = F.cross_entropy(head(xtr[idx]), ytr[idx])
+            loss.backward()
+            opt.step()
+
+        head.eval()
+        with torch.no_grad():
+            val_logits = head(xva)
+            val_probs = F.softmax(val_logits, dim=-1).cpu().tolist()
+            val_preds = val_logits.argmax(dim=-1).cpu().tolist()
+        val_m = compute_classification_metrics(y_val, val_preds, val_probs)
+        score = val_m.get(select_metric, val_m["mcc"])
+        if score > best_score:
+            best_score = score
+            best_epoch = epoch
+            best_state = {k: v.detach().cpu().clone() for k, v in head.state_dict().items()}
+
+    head.load_state_dict({k: v.to(device) for k, v in best_state.items()})
+    head.eval()
+    with torch.no_grad():
+        test_logits = head(xte)
+        test_probs = F.softmax(test_logits, dim=-1).cpu().tolist()
+        test_preds = test_logits.argmax(dim=-1).cpu().tolist()
+
+    test_m = compute_classification_metrics(y_test, test_preds, test_probs)
+    return {
+        "seed": seed,
+        "best_epoch": best_epoch,
+        "best_val_score": round(best_score, 6),
+        "test_metrics": test_m,
+    }
+
+
+def run_finetune_seed(
+    model_cfg: Any,
+    backbone_sd: dict[str, Any] | None,
+    train_seqs: Sequence[str],
+    train_lbls: Sequence[int],
+    val_seqs: Sequence[str],
+    val_lbls: Sequence[int],
+    test_seqs: Sequence[str],
+    test_lbls: Sequence[int],
+    num_labels: int,
+    seed: int,
+    device: Any,
+    use_amp: bool,
+    amp_dtype: Any,
+    epochs: int = 5,
+    batch_size: int = 32,
+    lr: float = 1e-4,
+    weight_decay: float = 0.01,
+    grad_clip: float = 1.0,
+    max_len: int | None = None,
+    select_metric: str = "mcc",
+    prefer_fla: bool = True,
+) -> dict[str, Any]:
+    """Full fine-tuning of DeltaKmerForSequenceClassification with val selection."""
+    import torch
+    import torch.nn.functional as F
+
+    from deltakmer.model import DeltaKmerForSequenceClassification
+
+    _set_seed_torch(seed)
+    tok = DNATokenizer()
+    model = DeltaKmerForSequenceClassification(
+        model_cfg, num_labels=num_labels, prefer_fla=prefer_fla
+    ).to(device)
+    if backbone_sd is not None:
+        missing, unexpected = model.backbone.load_state_dict(backbone_sd, strict=False)
+        if missing or unexpected:
+            print(f"[eval:ft] backbone load_state_dict: missing={len(missing)}, unexpected={len(unexpected)}")
+
+    optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
+    steps_per_epoch = max(1, math.ceil(len(train_seqs) / batch_size))
+    total_steps = epochs * steps_per_epoch
+    warmup_steps = max(1, int(0.1 * total_steps))
+
+    def _lr_scale(step: int) -> float:
+        if step < warmup_steps:
+            return (step + 1) / warmup_steps
+        prog = (step - warmup_steps) / max(1, total_steps - warmup_steps)
+        return 0.1 + 0.9 * 0.5 * (1.0 + math.cos(math.pi * min(1.0, prog)))
+
+    def _predict(seqs: Sequence[str]) -> tuple[list[int], list[list[float]]]:
+        model.eval()
+        preds: list[int] = []
+        probs: list[list[float]] = []
+        with torch.no_grad():
+            for i in range(0, len(seqs), batch_size):
+                ids, mask = _encode_batch(seqs[i : i + batch_size], tok, max_len=max_len)
+                ids = ids.to(device, non_blocking=True)
+                mask = mask.to(device, non_blocking=True)
+                with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
+                    logits = model(ids, attention_mask=mask)["logits"]
+                p = F.softmax(logits.float(), dim=-1)
+                probs.extend(p.cpu().tolist())
+                preds.extend(logits.argmax(dim=-1).cpu().tolist())
+        return preds, probs
+
+    best_score = -1e9
+    best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+    best_epoch = 0
+    global_step = 0
+    rng = random.Random(seed)
+    order = list(range(len(train_seqs)))
+
+    for epoch in range(1, epochs + 1):
+        model.train()
+        rng.shuffle(order)
+        for i in range(0, len(order), batch_size):
+            batch_idx = order[i : i + batch_size]
+            b_seqs = [train_seqs[j] for j in batch_idx]
+            b_lbls = torch.tensor([train_lbls[j] for j in batch_idx], dtype=torch.long, device=device)
+            ids, mask = _encode_batch(b_seqs, tok, max_len=max_len)
+            ids = ids.to(device, non_blocking=True)
+            mask = mask.to(device, non_blocking=True)
+
+            cur_lr = lr * _lr_scale(global_step)
+            for pg in optimizer.param_groups:
+                pg["lr"] = cur_lr
+
+            optimizer.zero_grad(set_to_none=True)
+            with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
+                loss = model(ids, attention_mask=mask, labels=b_lbls)["loss"]
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
+            optimizer.step()
+            global_step += 1
+
+        val_preds, val_probs = _predict(val_seqs)
+        val_m = compute_classification_metrics(val_lbls, val_preds, val_probs)
+        score = val_m.get(select_metric, val_m["mcc"])
+        if score > best_score:
+            best_score = score
+            best_epoch = epoch
+            best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+
+    model.load_state_dict({k: v.to(device) for k, v in best_state.items()})
+    test_preds, test_probs = _predict(test_seqs)
+    test_m = compute_classification_metrics(test_lbls, test_preds, test_probs)
+    return {
+        "seed": seed,
+        "best_epoch": best_epoch,
+        "best_val_score": round(best_score, 6),
+        "test_metrics": test_m,
+    }
+
+
+def evaluate_classification_suite(
+    suite_name: str,
+    tasks: list[str],
+    loader_fn: Any,
+    model_cfg: Any,
+    backbone_sd: dict[str, Any] | None,
+    args: argparse.Namespace,
+    device: Any,
+    use_amp: bool,
+    amp_dtype: Any,
+) -> dict[str, Any]:
+    """Run linear_probe / finetune / both across all tasks in a classification suite."""
+    from deltakmer.model import DeltaKmerBackbone
+
+    seeds = [int(s.strip()) for s in args.seeds.split(",") if s.strip()]
+    select_metric = "mcc" if suite_name in ("nt18", "nt3") else "accuracy"
+
+    backbone = None
+    if args.mode in ("linear_probe", "both"):
+        backbone = DeltaKmerBackbone(model_cfg, prefer_fla=not args.no_fla).to(device)
+        if backbone_sd is not None:
+            backbone.load_state_dict(backbone_sd, strict=False)
+        backbone.eval()
+
+    task_reports: dict[str, Any] = {}
+    for task in tasks:
+        t0 = time.time()
+        print(f"[eval:{suite_name}] Loading task '{task}'...")
+        train_all_s, train_all_y, test_s, test_y = loader_fn(
+            task,
+            max_train_samples=args.max_train_samples,
+            max_test_samples=args.max_test_samples,
+            seed=seeds[0],
+        )
+        # Normalize labels to contiguous 0..C-1 cleanly
+        uniq = sorted(set(train_all_y) | set(test_y))
+        remap = {v: i for i, v in enumerate(uniq)}
+        train_all_y = [remap[v] for v in train_all_y]
+        test_y = [remap[v] for v in test_y]
+        num_labels = len(uniq)
+
+        # Ensure model_cfg.max_seq_len covers longest task sequence (within optional cap)
+        max_obs = max((len(s) for s in train_all_s), default=0)
+        max_obs = max(max_obs, max((len(s) for s in test_s), default=0))
+        eff_max = min(max_obs, args.max_seq_len) if args.max_seq_len else max_obs
+        if eff_max > model_cfg.max_seq_len:
+            model_cfg.max_seq_len = eff_max
+
+        entry: dict[str, Any] = {
+            "num_labels": num_labels,
+            "n_train_total": len(train_all_s),
+            "n_test": len(test_s),
+        }
+
+        if args.mode in ("linear_probe", "both"):
+            assert backbone is not None
+            # Extract embeddings once for train_all and test, then slice by seed split
+            x_train_all = extract_pooled_embeddings(
+                backbone, train_all_s, args.embed_batch_size, device, use_amp, amp_dtype, max_len=args.max_seq_len
+            )
+            x_test = extract_pooled_embeddings(
+                backbone, test_s, args.embed_batch_size, device, use_amp, amp_dtype, max_len=args.max_seq_len
+            )
+            lp_runs = []
+            for seed in seeds:
+                # Split indices deterministically without leakage
+                idxs = list(range(len(train_all_s)))
+                tr_idx_str, tr_y, va_idx_str, va_y = stratified_train_val_split(
+                    [str(i) for i in idxs], train_all_y, val_ratio=args.val_ratio, seed=seed
+                )
+                tr_idx = [int(i) for i in tr_idx_str]
+                va_idx = [int(i) for i in va_idx_str]
+                res = run_linear_probe_seed(
+                    x_train_all[tr_idx],
+                    tr_y,
+                    x_train_all[va_idx],
+                    va_y,
+                    x_test,
+                    test_y,
+                    num_labels=num_labels,
+                    seed=seed,
+                    device=device,
+                    epochs=args.probe_epochs,
+                    batch_size=args.probe_batch_size,
+                    lr=args.probe_lr,
+                    weight_decay=args.weight_decay,
+                    select_metric=select_metric,
+                )
+                lp_runs.append(res)
+            entry["linear_probe"] = {
+                "runs": lp_runs,
+                "summary": summarize_seed_metrics([r["test_metrics"] for r in lp_runs]),
+            }
+
+        if args.mode in ("finetune", "both"):
+            ft_runs = []
+            for seed in seeds:
+                tr_s, tr_y, va_s, va_y = stratified_train_val_split(
+                    train_all_s, train_all_y, val_ratio=args.val_ratio, seed=seed
+                )
+                res = run_finetune_seed(
+                    model_cfg=model_cfg,
+                    backbone_sd=backbone_sd,
+                    train_seqs=tr_s,
+                    train_lbls=tr_y,
+                    val_seqs=va_s,
+                    val_lbls=va_y,
+                    test_seqs=test_s,
+                    test_lbls=test_y,
+                    num_labels=num_labels,
+                    seed=seed,
+                    device=device,
+                    use_amp=use_amp,
+                    amp_dtype=amp_dtype,
+                    epochs=args.ft_epochs,
+                    batch_size=args.ft_batch_size,
+                    lr=args.ft_lr,
+                    weight_decay=args.weight_decay,
+                    grad_clip=args.grad_clip,
+                    max_len=args.max_seq_len,
+                    select_metric=select_metric,
+                    prefer_fla=not args.no_fla,
+                )
+                ft_runs.append(res)
+            entry["finetune"] = {
+                "runs": ft_runs,
+                "summary": summarize_seed_metrics([r["test_metrics"] for r in ft_runs]),
+            }
+
+        entry["elapsed_sec"] = round(time.time() - t0, 2)
+        task_reports[task] = entry
+        print(f"[eval:{suite_name}] Finished '{task}' in {entry['elapsed_sec']}s")
+
+    # Aggregate across tasks
+    aggregate: dict[str, Any] = {}
+    for mode_key in ("linear_probe", "finetune"):
+        if not any(mode_key in v for v in task_reports.values()):
+            continue
+        agg_mode: dict[str, float] = {}
+        for metric_name in ("mcc", "macro_f1", "accuracy", "auroc"):
+            vals = [
+                v[mode_key]["summary"][metric_name]["mean"]
+                for v in task_reports.values()
+                if mode_key in v and metric_name in v[mode_key]["summary"]
+            ]
+            if vals:
+                agg_mode[f"avg_{metric_name}"] = round(sum(vals) / len(vals), 6)
+        aggregate[mode_key] = agg_mode
+
+    return {"tasks": task_reports, "aggregate": aggregate}
+
+
+# ---------------------------------------------------------------------------
+# Zero-Shot Long-Range Variant Effect Prediction (Masked LLR)
+# ---------------------------------------------------------------------------
+
+def evaluate_vep_suite(
+    model_cfg: Any,
+    full_sd: dict[str, Any] | None,
+    args: argparse.Namespace,
+    device: Any,
+    use_amp: bool,
+    amp_dtype: Any,
+) -> dict[str, Any]:
+    """Zero-shot masked log-likelihood ratio across context lengths [1k, 4k, 16k, 32k].
+
+    For each variant `(ref, alt)` differing at position(s) `P`:
+      1. Center-crop sequence pair to `context_len`.
+      2. Replace `P` with `MASK_ID` (which automatically zeroes all overlapping
+         3-mer/6-mer RC-PLE windows, guaranteeing zero target leakage).
+      3. Compute `LLR = sum_{p in P} [log P(alt_p | ctx) - log P(ref_p | ctx)]`
+         from normalized log-probabilities over canonical bases `{A, C, G, T}`.
+      4. Report AUROC & AUPRC for both `-LLR` (deleteriousness) and `|LLR|` (disruption).
+    """
+    import gc
+    import torch
+    import torch.nn.functional as F
+
+    from deltakmer.model import DeltaKmerForMaskedLM
+
+    lengths = [int(x.strip()) for x in args.vep_lengths.split(",") if x.strip()]
+    max_len = max(lengths)
+    if model_cfg.max_seq_len < max_len:
+        model_cfg.max_seq_len = max_len
+
+    model = DeltaKmerForMaskedLM(model_cfg, prefer_fla=not args.no_fla).to(device)
+    if full_sd is not None:
+        missing, unexpected = model.load_state_dict(full_sd, strict=False)
+        if missing or unexpected:
+            print(f"[eval:vep] load_state_dict: missing={len(missing)}, unexpected={len(unexpected)}")
+    model.eval()
+
+    tok = DNATokenizer()
+    base_idx_tensor = torch.tensor(CANONICAL_BASE_IDS, dtype=torch.long, device=device)
+
+    vep_tasks: list[tuple[str, list[dict[str, Any]]]] = []
+    if args.vep_vcf and args.vep_fasta:
+        print(f"[eval:vep] Loading ClinVar VCF ({args.vep_vcf}) + FASTA ({args.vep_fasta})...")
+        variants = load_clinvar_vcf_variants(
+            args.vep_vcf,
+            args.vep_fasta,
+            max_context_len=max_len,
+            max_samples=args.vep_max_samples or 1000,
+            seed=42,
+        )
+        vep_tasks.append(("clinvar_vcf", variants))
+    else:
+        task_names = [t.strip() for t in args.vep_tasks.split(",") if t.strip()]
+        for tname in task_names:
+            print(f"[eval:vep] Loading HF benchmark '{tname}' at max length {max_len}...")
+            variants = load_vep_hf_variants(
+                tname,
+                sequence_length=max_len,
+                max_samples=args.vep_max_samples,
+                seed=42,
+            )
+            vep_tasks.append((tname, variants))
+
+    results: dict[str, Any] = {"lengths": lengths, "tasks": {}}
+    for tname, variants in vep_tasks:
+        task_out: dict[str, Any] = {"n_variants_loaded": len(variants), "by_context_len": {}}
+        for ctx_len in lengths:
+            t0 = time.time()
+            labels: list[int] = []
+            llrs: list[float] = []
+            oom_hit = False
+            oom_msg = ""
+
+            # Adapt batch size downward at long contexts to stay memory-safe
+            eff_bsz = max(1, args.vep_batch_size // max(1, ctx_len // 4096))
+
+            prepared: list[tuple[list[int], list[int], list[int], int, list[int]]] = []
+            for v in variants:
+                ref_w, alt_w, diffs = center_crop_variant_pair(v["ref_seq"], v["alt_seq"], ctx_len)
+                if not diffs:
+                    continue
+                ref_ids = tok.encode(ref_w)
+                alt_ids = tok.encode(alt_w)
+                # Ensure all variant alleles are canonical A/C/G/T
+                if any(ref_ids[p] not in CANONICAL_BASE_IDS or alt_ids[p] not in CANONICAL_BASE_IDS for p in diffs):
+                    continue
+                masked_ids = list(ref_ids)
+                for p in diffs:
+                    masked_ids[p] = MASK_ID
+                prepared.append((masked_ids, ref_ids, alt_ids, int(v["label"]), diffs))
+
+            try:
+                with torch.no_grad():
+                    for start in range(0, len(prepared), eff_bsz):
+                        batch = prepared[start : start + eff_bsz]
+                        inp = torch.tensor([b[0] for b in batch], dtype=torch.long, device=device)
+                        with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
+                            logits = model(inp)["logits"]  # [B, L, V]
+                        # Restrict log_softmax to canonical bases {A, C, G, T}
+                        canon_logits = logits.float().index_select(dim=-1, index=base_idx_tensor)
+                        canon_logp = F.log_softmax(canon_logits, dim=-1)  # [B, L, 4]
+
+                        for bi, (_, ref_ids, alt_ids, lbl, diffs) in enumerate(batch):
+                            llr_val = 0.0
+                            for p in diffs:
+                                r_c = CANONICAL_BASE_IDS.index(ref_ids[p])
+                                a_c = CANONICAL_BASE_IDS.index(alt_ids[p])
+                                llr_val += float(canon_logp[bi, p, a_c].item() - canon_logp[bi, p, r_c].item())
+                            llrs.append(llr_val)
+                            labels.append(lbl)
+            except RuntimeError as exc:
+                if "out of memory" in str(exc).lower():
+                    oom_hit = True
+                    oom_msg = str(exc).splitlines()[0]
+                    if torch.cuda.is_available():
+                        torch.cuda.empty_cache()
+                    gc.collect()
+                else:
+                    raise
+
+            if oom_hit:
+                task_out["by_context_len"][str(ctx_len)] = {
+                    "oom": True,
+                    "error": oom_msg,
+                }
+                continue
+
+            neg_llr = [-x for x in llrs]
+            abs_llr = [abs(x) for x in llrs]
+            primary_is_abs = "eqtl" in tname.lower()
+            primary_scores = abs_llr if primary_is_abs else neg_llr
+
+            task_out["by_context_len"][str(ctx_len)] = {
+                "oom": False,
+                "n_evaluated": len(labels),
+                "primary_score": "abs_llr" if primary_is_abs else "neg_llr",
+                "auroc": round(compute_binary_auroc(labels, primary_scores), 6),
+                "auprc": round(compute_binary_auprc(labels, primary_scores), 6),
+                "auroc_neg_llr": round(compute_binary_auroc(labels, neg_llr), 6),
+                "auprc_neg_llr": round(compute_binary_auprc(labels, neg_llr), 6),
+                "auroc_abs_llr": round(compute_binary_auroc(labels, abs_llr), 6),
+                "auprc_abs_llr": round(compute_binary_auprc(labels, abs_llr), 6),
+                "mean_llr": round(sum(llrs) / max(1, len(llrs)), 6),
+                "elapsed_sec": round(time.time() - t0, 2),
+            }
+            print(
+                f"[eval:vep] {tname} ctx={ctx_len} n={len(labels)} "
+                f"auroc={task_out['by_context_len'][str(ctx_len)]['auroc']:.4f}"
+            )
+        results["tasks"][tname] = task_out
+    return results
+
+
+# ---------------------------------------------------------------------------
+# Pure-Python Dry-Run Verification (0 GPU, 0 Torch, 0 Fake Logs)
+# ---------------------------------------------------------------------------
+
+def run_dry_run_checks() -> None:
+    """Verify suite definitions, exact metrics, stratified split, and VEP windowing in pure Python."""
+    assert len(NT18_TASKS) == 18, f"Expected 18 NT tasks, got {len(NT18_TASKS)}"
+    assert len(NT3_TASKS) == 3, f"Expected 3 NT pilot tasks, got {len(NT3_TASKS)}"
+    assert set(NT3_TASKS).issubset(set(NT18_TASKS))
+    assert len(GB8_TASKS) == 8, f"Expected 8 GB tasks, got {len(GB8_TASKS)}"
+
+    # Binary metrics sanity
+    y_true = [0, 0, 1, 1, 1, 0]
+    y_pred = [0, 0, 1, 1, 0, 0]
+    y_prob = [[0.9, 0.1], [0.8, 0.2], [0.1, 0.9], [0.2, 0.8], [0.6, 0.4], [0.7, 0.3]]
+    m = compute_classification_metrics(y_true, y_pred, y_prob)
+    assert abs(m["accuracy"] - (5 / 6)) < 1e-6
+    assert abs(m["mcc"] - (1.0 / math.sqrt(2.0))) < 1e-5
+    assert abs(m["auroc"] - 1.0) < 1e-6
+    assert abs(m["auprc"] - 1.0) < 1e-6
+
+    # Multiclass metrics sanity (3-class like splice_sites_all / enhancers_types)
+    yt3 = [0, 0, 1, 1, 2, 2]
+    yp3 = [0, 0, 1, 2, 2, 2]
+    pr3 = [
+        [0.9, 0.05, 0.05],
+        [0.8, 0.1, 0.1],
+        [0.1, 0.8, 0.1],
+        [0.1, 0.3, 0.6],
+        [0.05, 0.05, 0.9],
+        [0.05, 0.15, 0.8],
+    ]
+    m3 = compute_classification_metrics(yt3, yp3, pr3)
+    assert 0.7 < m3["mcc"] < 0.85
+    assert 0.9 < m3["auroc"] <= 1.0
+
+    # Zero-leakage stratified split sanity
+    seqs = [f"ACGT_{i}" for i in range(100)]
+    lbls = [0] * 60 + [1] * 40
+    tr_s, tr_y, va_s, va_y = stratified_train_val_split(seqs, lbls, val_ratio=0.1, seed=42)
+    assert len(set(tr_s) & set(va_s)) == 0, "Data leakage between train and val splits!"
+    assert len(tr_s) == 90 and len(va_s) == 10
+    assert va_y.count(0) == 6 and va_y.count(1) == 4
+
+    # VEP center crop + leak-free masking sanity
+    ref = "A" * 50 + "C" + "T" * 50
+    alt = "A" * 50 + "G" + "T" * 50
+    rw, aw, diffs = center_crop_variant_pair(ref, alt, context_len=64)
+    assert len(rw) == 64 and len(aw) == 64 and diffs == [32]
+    assert rw[32] == "C" and aw[32] == "G"
+    tok = DNATokenizer()
+    masked = tok.encode(rw)
+    masked[32] = MASK_ID
+    l6, r6 = tok.extract_symmetric_kmer_ids(masked, 6)
+    # Any 6-mer window overlapping masked index 32 MUST map to UNK_KMER_ID=0
+    assert l6[32] == 0 and r6[32] == 0 and l6[31] == 0 and r6[31] == 0
+
+    # Seed aggregation sanity
+    agg = summarize_seed_metrics([{"mcc": 0.70}, {"mcc": 0.72}, {"mcc": 0.74}])
+    assert abs(agg["mcc"]["mean"] - 0.72) < 1e-6 and agg["mcc"]["n_seeds"] == 3
+
+    print(
+        json.dumps(
+            {
+                "dry_run": "PASS",
+                "suites": {
+                    "nt3": len(NT3_TASKS),
+                    "nt18": len(NT18_TASKS),
+                    "gb8": len(GB8_TASKS),
+                    "vep_lengths": VEP_DEFAULT_LENGTHS,
+                },
+                "binary_metrics_check": m,
+                "multiclass_metrics_check": m3,
+            },
+            indent=2,
+        )
+    )
+
+
+# ---------------------------------------------------------------------------
+# CLI Entry Point
+# ---------------------------------------------------------------------------
+
+def build_arg_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Evaluate DeltaKmer checkpoints on NT-18, NT-3, GB-8, and Long-Range VEP."
+    )
+    parser.add_argument(
+        "--suite",
+        choices=["nt3", "nt18", "gb8", "vep", "all"],
+        default="nt3",
+        help="Evaluation benchmark suite (nt3, nt18, gb8, vep, or all).",
+    )
+    parser.add_argument("--name", default="run", help="Run identifier for output experiments/logs/eval_<name>.json")
+    parser.add_argument("--ckpt", default=None, help="Local path to DeltaKmer .pt checkpoint")
+    parser.add_argument(
+        "--hf-remote-file",
+        default=None,
+        help="Remote file path inside HF checkpoint repo (downloaded via scripts/hf_sync.py)",
+    )
+    parser.add_argument(
+        "--hf-repo",
+        default="your-hf-account/chromis-checkpoints",
+        help="Private Hugging Face checkpoint repo ID",
+    )
+    parser.add_argument("--cache-dir", default="/tmp/deltakmer_ckpts", help="Local cache dir for HF downloads")
+    parser.add_argument("--config", default=None, help="Fallback YAML config if checkpoint omits model_cfg")
+    parser.add_argument("--variant", default=None, help="Optional model variant override")
+    parser.add_argument(
+        "--mode",
+        choices=["linear_probe", "finetune", "both"],
+        default="both",
+        help="Evaluation mode for classification suites (linear_probe, finetune, or both).",
+    )
+    parser.add_argument("--seeds", default="42,43,44", help="Comma-separated random seeds")
+    parser.add_argument("--val-ratio", type=float, default=0.1, help="Validation fraction carved from train split")
+    parser.add_argument("--tasks", default=None, help="Optional comma-separated subset of tasks within suite")
+    parser.add_argument("--max-seq-len", type=int, default=None, help="Optional sequence truncation cap")
+    parser.add_argument("--max-train-samples", type=int, default=None, help="Optional cap on train samples per task")
+    parser.add_argument("--max-test-samples", type=int, default=None, help="Optional cap on test samples per task")
+
+    # Linear probe & fine-tuning hyperparameters
+    parser.add_argument("--embed-batch-size", type=int, default=64, help="Batch size for frozen embedding extraction")
+    parser.add_argument("--probe-epochs", type=int, default=30, help="Linear probe epochs")
+    parser.add_argument("--probe-batch-size", type=int, default=128, help="Linear probe batch size")
+    parser.add_argument("--probe-lr", type=float, default=1e-3, help="Linear probe learning rate")
+    parser.add_argument("--ft-epochs", type=int, default=5, help="Full fine-tuning epochs")
+    parser.add_argument("--ft-batch-size", type=int, default=32, help="Full fine-tuning batch size")
+    parser.add_argument("--ft-lr", type=float, default=1e-4, help="Full fine-tuning learning rate")
+    parser.add_argument("--weight-decay", type=float, default=0.01, help="AdamW weight decay")
+    parser.add_argument("--grad-clip", type=float, default=1.0, help="Gradient clipping norm")
+
+    # VEP options
+    parser.add_argument(
+        "--vep-tasks",
+        default=",".join(VEP_DEFAULT_TASKS),
+        help="Comma-separated InstaDeepAI/genomics-long-range-benchmark VEP task names",
+    )
+    parser.add_argument(
+        "--vep-lengths",
+        default=",".join(str(x) for x in VEP_DEFAULT_LENGTHS),
+        help="Comma-separated context lengths (bp) for VEP zero-shot LLR",
+    )
+    parser.add_argument("--vep-batch-size", type=int, default=8, help="Base batch size at 4k bp for VEP")
+    parser.add_argument("--vep-max-samples", type=int, default=1000, help="Max variants per VEP task")
+    parser.add_argument("--vep-vcf", default=None, help="Optional local ClinVar GRCh38 VCF(.gz) path")
+    parser.add_argument("--vep-fasta", default=None, help="Optional local GRCh38 FASTA path for --vep-vcf")
+
+    # Runtime options
+    parser.add_argument("--dtype", choices=["bf16", "fp16", "fp32"], default="bf16", help="AMP precision on CUDA")
+    parser.add_argument("--no-fla", action="store_true", help="Disable flash-linear-attention Triton kernel")
+    parser.add_argument("--out-json", default=None, help="Output JSON path (default: experiments/logs/eval_<name>.json)")
+    parser.add_argument("--dry-run", action="store_true", help="Run pure-Python verification checks and exit")
+    return parser
+
+
+def _sanitize_for_json(obj: Any) -> Any:
+    if isinstance(obj, float):
+        return None if (math.isnan(obj) or math.isinf(obj)) else obj
+    if isinstance(obj, dict):
+        return {k: _sanitize_for_json(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_sanitize_for_json(v) for v in obj]
+    return obj
+
+
+def main() -> None:
+    parser = build_arg_parser()
+    args = parser.parse_args()
+
+    if args.dry_run:
+        run_dry_run_checks()
+        return
+
+    import torch
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if device.type == "cuda":
+        if args.dtype == "bf16" and torch.cuda.is_bf16_supported():
+            use_amp, amp_dtype = True, torch.bfloat16
+        elif args.dtype in ("bf16", "fp16"):
+            use_amp, amp_dtype = True, torch.float16
+        else:
+            use_amp, amp_dtype = False, torch.float32
+    else:
+        use_amp, amp_dtype = False, torch.float32
+
+    ckpt_path = resolve_checkpoint_path(args.ckpt, args.hf_remote_file, args.hf_repo, args.cache_dir)
+    ckpt_obj: dict[str, Any] = {}
+    full_sd: dict[str, Any] | None = None
+    backbone_sd: dict[str, Any] | None = None
+    ckpt_step: int | None = None
+
+    if ckpt_path is not None:
+        print(f"[eval] Loading checkpoint: {ckpt_path}")
+        ckpt_obj = torch.load(ckpt_path, map_location="cpu")
+        full_sd = ckpt_obj.get("model", ckpt_obj)
+        backbone_sd = extract_backbone_state_dict(full_sd)
+        ckpt_step = ckpt_obj.get("step")
+
+    model_cfg = load_deltakmer_config_from_ckpt(
+        ckpt_obj,
+        fallback_yaml=args.config,
+        variant_override=args.variant,
+        min_max_seq_len=args.max_seq_len,
+    )
+
+    suites_to_run = ["nt18", "gb8", "vep"] if args.suite == "all" else [args.suite]
+    task_override = [t.strip() for t in args.tasks.split(",") if t.strip()] if args.tasks else None
+
+    report: dict[str, Any] = {
+        "name": args.name,
+        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+        "checkpoint": str(ckpt_path) if ckpt_path else None,
+        "hf_remote_file": args.hf_remote_file,
+        "checkpoint_step": ckpt_step,
+        "model_cfg": dataclasses.asdict(model_cfg),
+        "device": str(device),
+        "gpu_name": torch.cuda.get_device_name(0) if device.type == "cuda" else "cpu",
+        "dtype": str(amp_dtype).replace("torch.", ""),
+        "mode": args.mode,
+        "seeds": [int(s.strip()) for s in args.seeds.split(",") if s.strip()],
+        "suites": {},
+    }
+
+    for suite in suites_to_run:
+        if suite == "nt3":
+            tasks = task_override or NT3_TASKS
+            report["suites"]["nt3"] = evaluate_classification_suite(
+                "nt3", tasks, load_nt_task_splits, model_cfg, backbone_sd, args, device, use_amp, amp_dtype
+            )
+        elif suite == "nt18":
+            tasks = task_override or NT18_TASKS
+            report["suites"]["nt18"] = evaluate_classification_suite(
+                "nt18", tasks, load_nt_task_splits, model_cfg, backbone_sd, args, device, use_amp, amp_dtype
+            )
+        elif suite == "gb8":
+            tasks = task_override or GB8_TASKS
+            report["suites"]["gb8"] = evaluate_classification_suite(
+                "gb8", tasks, load_gb_task_splits, model_cfg, backbone_sd, args, device, use_amp, amp_dtype
+            )
+        elif suite == "vep":
+            report["suites"]["vep"] = evaluate_vep_suite(
+                model_cfg, full_sd, args, device, use_amp, amp_dtype
+            )
+
+    out_path = Path(args.out_json) if args.out_json else (REPO_ROOT / "experiments" / "logs" / f"eval_{args.name}.json")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(_sanitize_for_json(report), indent=2, allow_nan=False), encoding="utf-8")
+    print(f"[eval] Saved evaluation report to {out_path}")
+
+
+if __name__ == "__main__":
+    main()
