@@ -1,0 +1,38 @@
+# Phase 1 Pilot Comparison (~8.4M active backbone params, 4096 bp, L4 GPU)
+# Override model.variant via CLI: transformer | bi_ssm | pure_deltanet | hybrid_no_ple | deltakmer
+experiment_name: "pilot_8m_deltakmer"
+seed: 42
+
+model:
+  variant: "deltakmer"
+  vocab_size: 8
+  d_model: 192                  # per-strand dim (paired RC hidden = 384; head_dim = 32)
+  n_layers: 8                   # 2 macro-blocks of (3x Bi-DeltaNet + 1x SparseAttn)
+  n_heads: 6
+  sparse_interval: 4
+  sparse_block_size: 64
+  sparse_top_k_blocks: 6
+  use_rc_equivariance: true
+  use_rc_ple: true
+  ple_k_values: [3, 6]
+  ple_dim: 64
+  mlp_ratio: 2.667
+  dropout: 0.0
+  max_seq_len: 4096
+  gradient_checkpointing: false
+
+training:
+  seq_len: 4096
+  batch_size: 8
+  grad_accum_steps: 4           # 32 seqs * 4096 = 131,072 bp / step
+  max_steps: 4000               # ~524M bp pilot run (~5-6h on L4)
+  lr: 6.0e-4
+  min_lr: 6.0e-5
+  warmup_steps: 200
+  weight_decay: 0.1
+  grad_clip: 1.0
+  mask_prob: 0.15
+  bf16: true
+  log_every: 50
+  eval_every: 250
+  save_every: 500

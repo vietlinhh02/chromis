@@ -1,15 +1,17 @@
-"""Zero-dependency pure-Python unit tests for tokenizer, RC symmetry, and zero MLM leakage."""
+"""Zero-dependency pure-Python unit tests for tokenizer, RC symmetry, config variants, and zero MLM leakage."""
 
 from __future__ import annotations
 
+import importlib.util
 import random
 import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from deltakmer.config import DeltaKmerConfig
+from deltakmer.config import VALID_VARIANTS, DeltaKmerConfig, load_yaml_config
 from deltakmer.data import apply_mlm_mask_ids
 from deltakmer.tokenizer import (
     MASK_ID,
@@ -59,7 +61,6 @@ class TestDNATokenizerAndKmers(unittest.TestCase):
     def test_no_mlm_leakage_through_kmer_windows(self) -> None:
         """CRITICAL: changing any masked base in the original sequence MUST NOT change
         any k-mer ID once MASK_ID is placed at masked positions."""
-        rng = random.Random(7)
         seq1 = list("ACGTACGTACGTACGTACGTACGTACGTACGT")
         seq2 = list(seq1)
         mask_positions = [5, 14, 23]
@@ -90,13 +91,42 @@ class TestDNATokenizerAndKmers(unittest.TestCase):
                 self.assertEqual(labels[i], -100)
                 self.assertEqual(masked[i], 2)
 
-    def test_config_layer_schedule(self) -> None:
-        cfg = DeltaKmerConfig(variant="deltakmer", n_layers=8, sparse_interval=4)
-        types = [cfg.layer_type(i) for i in range(8)]
+    def test_config_layer_schedules_all_variants(self) -> None:
         self.assertEqual(
-            types,
-            ["deltanet", "deltanet", "deltanet", "sparse_attn"] * 2,
+            VALID_VARIANTS,
+            ("transformer", "bi_ssm", "pure_deltanet", "hybrid_no_ple", "deltakmer"),
         )
+        expected = {
+            "transformer": ["dense_attn"] * 8,
+            "bi_ssm": ["bi_ssm"] * 8,
+            "pure_deltanet": ["deltanet"] * 8,
+            "hybrid_no_ple": ["deltanet", "deltanet", "deltanet", "sparse_attn"] * 2,
+            "deltakmer": ["deltanet", "deltanet", "deltanet", "sparse_attn"] * 2,
+        }
+        for variant, sched in expected.items():
+            cfg = DeltaKmerConfig(variant=variant, n_layers=8, sparse_interval=4, use_rc_ple=True)
+            self.assertEqual([cfg.layer_type(i) for i in range(8)], sched)
+            self.assertEqual(cfg.use_rc_ple, variant == "deltakmer")
+
+        with self.assertRaises(ValueError):
+            DeltaKmerConfig(variant="nonexistent_variant")
+
+    def test_yaml_configs_load_cleanly(self) -> None:
+        if importlib.util.find_spec("yaml") is None:
+            self.skipTest("PyYAML not installed in local CPU environment")
+        for name in ("tiny_smoke.yaml", "pilot_8m.yaml", "ablation_25m.yaml", "main_60m_long.yaml"):
+            path = REPO_ROOT / "configs" / name
+            self.assertTrue(path.exists(), f"Missing config: {path}")
+            exp_name, seed, model_cfg, train_cfg = load_yaml_config(path)
+            self.assertTrue(exp_name)
+            self.assertIsInstance(seed, int)
+            self.assertEqual(model_cfg.d_model % model_cfg.n_heads, 0)
+            self.assertGreater(train_cfg.seq_len, 0)
+            if name == "pilot_8m.yaml":
+                self.assertEqual(train_cfg.seq_len, 4096)
+                self.assertEqual(model_cfg.d_model, 192)
+            if name == "main_60m_long.yaml":
+                self.assertTrue(model_cfg.gradient_checkpointing)
 
 
 if __name__ == "__main__":

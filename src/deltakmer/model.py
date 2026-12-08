@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from typing import Callable
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from torch.utils.checkpoint import checkpoint as grad_checkpoint
 
 from .blocks import DeltaKmerBlock, RCRMSNorm
 from .config import DeltaKmerConfig
@@ -23,9 +26,17 @@ def build_complement_token_map(vocab_size: int) -> torch.Tensor:
 class DeltaKmerBackbone(nn.Module):
     """Exact RC-equivariant DeltaKmer backbone producing paired (h_fwd, h_rc) representations."""
 
-    def __init__(self, cfg: DeltaKmerConfig, prefer_fla: bool = True) -> None:
+    def __init__(
+        self,
+        cfg: DeltaKmerConfig,
+        prefer_fla: bool = True,
+        prefer_mamba_ssm: bool | None = None,
+    ) -> None:
         super().__init__()
         self.cfg = cfg
+        self.gradient_checkpointing = bool(cfg.gradient_checkpointing)
+        use_mamba_ssm = prefer_fla if prefer_mamba_ssm is None else prefer_mamba_ssm
+
         self.token_emb = nn.Embedding(cfg.vocab_size, cfg.d_model, padding_idx=PAD_ID)
         nn.init.normal_(self.token_emb.weight, mean=0.0, std=0.02)
         with torch.no_grad():
@@ -35,9 +46,31 @@ class DeltaKmerBackbone(nn.Module):
             "comp_map", build_complement_token_map(cfg.vocab_size), persistent=False
         )
         self.layers = nn.ModuleList(
-            [DeltaKmerBlock(cfg, layer_idx=i, prefer_fla=prefer_fla) for i in range(cfg.n_layers)]
+            [
+                DeltaKmerBlock(
+                    cfg,
+                    layer_idx=i,
+                    prefer_fla=prefer_fla,
+                    prefer_mamba_ssm=use_mamba_ssm,
+                )
+                for i in range(cfg.n_layers)
+            ]
         )
         self.final_norm = RCRMSNorm(cfg.d_model, eps=cfg.rms_norm_eps)
+
+    def set_gradient_checkpointing(self, enabled: bool = True) -> None:
+        """Enable or disable per-layer activation checkpointing for long-context training."""
+        self.gradient_checkpointing = bool(enabled)
+
+    @staticmethod
+    def _make_layer_fn(
+        layer: DeltaKmerBlock,
+        kmer_cache: dict[int, tuple[torch.Tensor, torch.Tensor]] | None,
+    ) -> Callable[[torch.Tensor, torch.Tensor], tuple[torch.Tensor, torch.Tensor]]:
+        def _fn(hf: torch.Tensor, hr: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+            return layer(hf, hr, kmer_cache=kmer_cache)
+
+        return _fn
 
     def forward(self, input_ids: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Args:
@@ -55,8 +88,17 @@ class DeltaKmerBackbone(nn.Module):
                 k: extract_kmer_ids_batch(input_ids, k) for k in self.cfg.ple_k_values
             }
 
+        use_ckpt = self.gradient_checkpointing and self.training and torch.is_grad_enabled()
         for layer in self.layers:
-            h_fwd, h_rc = layer(h_fwd, h_rc, kmer_cache=kmer_cache)
+            if use_ckpt:
+                h_fwd, h_rc = grad_checkpoint(
+                    self._make_layer_fn(layer, kmer_cache),
+                    h_fwd,
+                    h_rc,
+                    use_reentrant=False,
+                )
+            else:
+                h_fwd, h_rc = layer(h_fwd, h_rc, kmer_cache=kmer_cache)
 
         return self.final_norm(h_fwd, h_rc)
 
@@ -73,14 +115,24 @@ class DeltaKmerBackbone(nn.Module):
 class DeltaKmerForMaskedLM(nn.Module):
     """Exact RC-equivariant Masked Language Model head for DNA pretraining."""
 
-    def __init__(self, cfg: DeltaKmerConfig, prefer_fla: bool = True) -> None:
+    def __init__(
+        self,
+        cfg: DeltaKmerConfig,
+        prefer_fla: bool = True,
+        prefer_mamba_ssm: bool | None = None,
+    ) -> None:
         super().__init__()
         self.cfg = cfg
-        self.backbone = DeltaKmerBackbone(cfg, prefer_fla=prefer_fla)
+        self.backbone = DeltaKmerBackbone(
+            cfg, prefer_fla=prefer_fla, prefer_mamba_ssm=prefer_mamba_ssm
+        )
         self.lm_head = nn.Linear(cfg.d_model, cfg.vocab_size, bias=False)
         self.register_buffer(
             "comp_map", build_complement_token_map(cfg.vocab_size), persistent=False
         )
+
+    def set_gradient_checkpointing(self, enabled: bool = True) -> None:
+        self.backbone.set_gradient_checkpointing(enabled)
 
     def forward(
         self,
@@ -97,7 +149,7 @@ class DeltaKmerForMaskedLM(nn.Module):
         out: dict[str, torch.Tensor] = {"logits": logits}
         if labels is not None:
             loss = F.cross_entropy(
-                logits.reshape(-1, logits.size(-1)),
+                logits.float().reshape(-1, logits.size(-1)),
                 labels.reshape(-1),
                 ignore_index=-100,
             )
@@ -108,15 +160,26 @@ class DeltaKmerForMaskedLM(nn.Module):
 class DeltaKmerForSequenceClassification(nn.Module):
     """Exact RC-invariant sequence classifier for NT-18 and Genomic Benchmarks."""
 
-    def __init__(self, cfg: DeltaKmerConfig, num_labels: int, prefer_fla: bool = True) -> None:
+    def __init__(
+        self,
+        cfg: DeltaKmerConfig,
+        num_labels: int,
+        prefer_fla: bool = True,
+        prefer_mamba_ssm: bool | None = None,
+    ) -> None:
         super().__init__()
         self.cfg = cfg
-        self.backbone = DeltaKmerBackbone(cfg, prefer_fla=prefer_fla)
+        self.backbone = DeltaKmerBackbone(
+            cfg, prefer_fla=prefer_fla, prefer_mamba_ssm=prefer_mamba_ssm
+        )
         self.classifier = nn.Sequential(
             nn.Linear(cfg.d_model, cfg.d_model),
             nn.GELU(),
             nn.Linear(cfg.d_model, num_labels),
         )
+
+    def set_gradient_checkpointing(self, enabled: bool = True) -> None:
+        self.backbone.set_gradient_checkpointing(enabled)
 
     def forward(
         self,
@@ -136,5 +199,5 @@ class DeltaKmerForSequenceClassification(nn.Module):
         logits = self.classifier(pooled)
         out: dict[str, torch.Tensor] = {"logits": logits}
         if labels is not None:
-            out["loss"] = F.cross_entropy(logits, labels)
+            out["loss"] = F.cross_entropy(logits.float(), labels)
         return out

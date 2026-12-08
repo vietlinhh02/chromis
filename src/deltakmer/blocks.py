@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import math
 
 import torch
@@ -17,6 +18,13 @@ try:
 except Exception:
     FLAGatedDeltaNet = None
     HAS_FLA = False
+
+try:
+    from mamba_ssm import Mamba2 as Mamba2SSM
+    HAS_MAMBA_SSM = True
+except Exception:
+    Mamba2SSM = None
+    HAS_MAMBA_SSM = False
 
 
 class RMSNorm(nn.Module):
@@ -79,7 +87,7 @@ class RCSwiGLU(nn.Module):
 class ReferenceGatedDeltaNet(nn.Module):
     """Pure-PyTorch fallback implementation of causal Gated DeltaNet for CPU testing.
 
-    Implements the delta-rule recurrent update:
+    Implements the exact Gated DeltaNet recurrent update (Yang et al., 2025):
         S_t = alpha_t * S_{t-1} @ (I - beta_t * k_t k_t^T) + beta_t * v_t k_t^T
         o_t = (S_t @ q_t) * silu(g_t)
     On CUDA with `flash-linear-attention` installed, `BiGatedDeltaNetMixer` uses
@@ -104,7 +112,7 @@ class ReferenceGatedDeltaNet(nn.Module):
         bsz, seq_len, dim = x.shape
         # Causal depthwise conv1d
         x_conv = self.short_conv(x.transpose(1, 2))[..., :seq_len].transpose(1, 2)
-        qkv = self.qkv(x_conv).view(bsz, seq_len, 3, self.num_heads, self.head_dim)
+        qkv = self.qkv(x_conv).reshape(bsz, seq_len, 3, self.num_heads, self.head_dim)
         q, k, v = qkv.unbind(dim=2)  # [B, L, H, D]
         q = F.normalize(q, p=2, dim=-1)
         k = F.normalize(k, p=2, dim=-1)
@@ -126,10 +134,11 @@ class ReferenceGatedDeltaNet(nn.Module):
             at = alpha[:, t].float().unsqueeze(-1).unsqueeze(-1)
             bt = beta[:, t].float().unsqueeze(-1)
 
-            # Delta rule: retrieve old value at kt, update with residual
+            # Exact gated delta rule: S_t = a_t S_{t-1} (I - b_t k_t k_t^T) + b_t v_t k_t^T
+            state = at * state
             v_old = torch.einsum("bhde,bhe->bhd", state, kt)
             delta = (vt - v_old) * bt
-            state = at * state + torch.einsum("bhd,bhe->bhde", delta, kt)
+            state = state + torch.einsum("bhd,bhe->bhde", delta, kt)
             ot = torch.einsum("bhde,bhe->bhd", state, qt)
             outs.append(ot.to(x.dtype))
 
@@ -137,20 +146,47 @@ class ReferenceGatedDeltaNet(nn.Module):
         return self.out_proj(out * gate)
 
 
-def _make_causal_deltanet(hidden_size: int, num_heads: int, prefer_fla: bool = True) -> nn.Module:
-    if prefer_fla and HAS_FLA and torch.cuda.is_available():
-        return FLAGatedDeltaNet(
-            hidden_size=hidden_size,
-            num_heads=num_heads,
-            mode="chunk",
-            use_gate=True,
-            use_short_conv=True,
+def _make_causal_deltanet(
+    hidden_size: int,
+    num_heads: int,
+    layer_idx: int | None = None,
+    prefer_fla: bool = True,
+) -> nn.Module:
+    head_dim = hidden_size // num_heads
+    if (
+        prefer_fla
+        and HAS_FLA
+        and FLAGatedDeltaNet is not None
+        and torch.cuda.is_available()
+        and head_dim >= 16
+        and (head_dim % 8 == 0)
+    ):
+        # Explicitly pass head_dim and expand_v=1.0 so key_dim == value_dim == hidden_size
+        # (fla.layers.GatedDeltaNet defaults to head_dim=256, expand_v=2!).
+        candidate_kwargs = {
+            "hidden_size": hidden_size,
+            "expand_v": 1.0,
+            "head_dim": head_dim,
+            "num_heads": num_heads,
+            "mode": "chunk",
+            "use_gate": True,
+            "use_short_conv": True,
+            "layer_idx": layer_idx,
+        }
+        sig = inspect.signature(FLAGatedDeltaNet.__init__)
+        has_var_kw = any(
+            p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
         )
+        if has_var_kw:
+            kwargs = candidate_kwargs
+        else:
+            kwargs = {k: v for k, v in candidate_kwargs.items() if k in sig.parameters}
+        return FLAGatedDeltaNet(**kwargs)
     return ReferenceGatedDeltaNet(hidden_size=hidden_size, num_heads=num_heads)
 
 
 def _call_deltanet(module: nn.Module, x: torch.Tensor) -> torch.Tensor:
-    out = module(x)
+    out = module(x.contiguous())
     if isinstance(out, tuple):
         return out[0]
     return out
@@ -168,10 +204,20 @@ class BiGatedDeltaNetMixer(nn.Module):
         out_rc(RC(h))  == flip(out_fwd(h))
     """
 
-    def __init__(self, d_model: int, n_heads: int, prefer_fla: bool = True) -> None:
+    def __init__(
+        self,
+        d_model: int,
+        n_heads: int,
+        layer_idx: int | None = None,
+        prefer_fla: bool = True,
+    ) -> None:
         super().__init__()
-        self.gdn_5to3 = _make_causal_deltanet(d_model, n_heads, prefer_fla=prefer_fla)
-        self.gdn_3to5 = _make_causal_deltanet(d_model, n_heads, prefer_fla=prefer_fla)
+        self.gdn_5to3 = _make_causal_deltanet(
+            d_model, n_heads, layer_idx=layer_idx, prefer_fla=prefer_fla
+        )
+        self.gdn_3to5 = _make_causal_deltanet(
+            d_model, n_heads, layer_idx=layer_idx, prefer_fla=prefer_fla
+        )
         self.out_mix = RCLinear(d_model, d_model, bias=False)
 
     def forward(self, h_fwd: torch.Tensor, h_rc: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
@@ -183,6 +229,226 @@ class BiGatedDeltaNetMixer(nn.Module):
         # Reverse-complement strand: 5'->3' is flipped order, 3'->5' is normal order
         r_5to3 = _call_deltanet(self.gdn_5to3, torch.flip(h_rc, dims=[1]))
         r_3to5 = _call_deltanet(self.gdn_3to5, h_rc)
+        out_rc = torch.flip(r_5to3, dims=[1]) + r_3to5
+
+        return self.out_mix(out_fwd, out_rc)
+
+
+class ReferenceMamba2(nn.Module):
+    """Pure-PyTorch Chunked State-Space Duality (Mamba-2 / SSD) causal SSM layer.
+
+    Implements the exact scalar-times-identity Mamba-2 recurrence (Gu & Dao, 2024):
+        h_t = exp(dt_t * A) * h_{t-1} + B_t * (dt_t * x_t)
+        y_t = C_t^T h_t + D * x_t
+    using exact chunkwise parallel matmuls (intra-chunk 1-SS + inter-chunk state scan),
+    running in O(L * (C + N)) time and O(L * (C + N)) memory without requiring CUDA compilation.
+    """
+
+    def __init__(
+        self,
+        hidden_size: int,
+        num_heads: int,
+        d_state: int = 64,
+        expand: int = 2,
+        d_conv: int = 4,
+        chunk_size: int = 64,
+        eps: float = 1e-6,
+    ) -> None:
+        super().__init__()
+        self.hidden_size = hidden_size
+        self.num_heads = num_heads
+        self.d_state = d_state
+        self.expand = expand
+        self.d_inner = hidden_size * expand
+        if self.d_inner % num_heads != 0:
+            raise ValueError(
+                f"d_inner ({self.d_inner}) must be divisible by num_heads ({num_heads})"
+            )
+        self.headdim = self.d_inner // num_heads
+        self.chunk_size = chunk_size
+
+        conv_dim = self.d_inner + 2 * d_state
+        self.in_proj = nn.Linear(hidden_size, self.d_inner + conv_dim + num_heads, bias=False)
+        self.short_conv = nn.Conv1d(
+            conv_dim, conv_dim, kernel_size=d_conv, padding=d_conv - 1, groups=conv_dim
+        )
+
+        # Standard Mamba-2 log-uniform dt and A initialization
+        dt_init = torch.exp(torch.linspace(math.log(0.001), math.log(0.1), num_heads))
+        inv_dt = dt_init + torch.log(-torch.expm1(-dt_init))
+        self.dt_bias = nn.Parameter(inv_dt)
+        self.A_log = nn.Parameter(torch.log(torch.linspace(1.0, 16.0, num_heads)))
+        self.D = nn.Parameter(torch.ones(num_heads))
+
+        self.norm = RMSNorm(self.d_inner, eps=eps)
+        self.out_proj = nn.Linear(self.d_inner, hidden_size, bias=False)
+
+    def forward(self, u: torch.Tensor) -> torch.Tensor:
+        bsz, seq_len, _ = u.shape
+        if seq_len == 0:
+            return u
+
+        proj = self.in_proj(u)
+        z, xBC, dt_raw = torch.split(
+            proj, [self.d_inner, self.d_inner + 2 * self.d_state, self.num_heads], dim=-1
+        )
+        xBC = F.silu(self.short_conv(xBC.transpose(1, 2))[..., :seq_len].transpose(1, 2))
+        x, B_param, C_param = torch.split(xBC, [self.d_inner, self.d_state, self.d_state], dim=-1)
+        x = x.reshape(bsz, seq_len, self.num_heads, self.headdim)
+
+        dt = F.softplus(dt_raw.float() + self.dt_bias.float())  # [B, L, H]
+        A = -torch.exp(self.A_log.float())                      # [H], strictly negative
+        dA = dt * A.view(1, 1, self.num_heads)                  # [B, L, H], <= 0
+        x_scaled = x.float() * dt.unsqueeze(-1)                 # [B, L, H, P]
+        B_f = B_param.float()                                   # [B, L, N]
+        C_f = C_param.float()                                   # [B, L, N]
+
+        c_len = min(self.chunk_size, seq_len)
+        pad_len = (c_len - (seq_len % c_len)) % c_len
+        if pad_len > 0:
+            x_p = F.pad(x_scaled, (0, 0, 0, 0, 0, pad_len))
+            B_p = F.pad(B_f, (0, 0, 0, pad_len))
+            C_p = F.pad(C_f, (0, 0, 0, pad_len))
+            dA_p = F.pad(dA, (0, 0, 0, pad_len))
+        else:
+            x_p, B_p, C_p, dA_p = x_scaled, B_f, C_f, dA
+
+        padded_len = seq_len + pad_len
+        n_chunks = padded_len // c_len
+
+        x_c = x_p.reshape(bsz, n_chunks, c_len, self.num_heads, self.headdim)
+        B_c = B_p.reshape(bsz, n_chunks, c_len, self.d_state)
+        C_c = C_p.reshape(bsz, n_chunks, c_len, self.d_state)
+        dA_c = dA_p.reshape(bsz, n_chunks, c_len, self.num_heads).permute(0, 1, 3, 2)  # [B, M, H, C]
+        dA_cumsum = torch.cumsum(dA_c, dim=-1)
+
+        # 1. Intra-chunk diagonal contribution (exact lower-triangular 1-semiseparable block)
+        diff = dA_cumsum.unsqueeze(-1) - dA_cumsum.unsqueeze(-2)  # [B, M, H, C, C]
+        triu_mask = torch.triu(
+            torch.ones((c_len, c_len), device=u.device, dtype=torch.bool), diagonal=1
+        )
+        diff_safe = diff.masked_fill(triu_mask, 0.0).clamp(max=0.0)
+        L_mat = torch.exp(diff_safe).masked_fill(triu_mask, 0.0)
+        CB = torch.einsum("bmcn,bmsn->bmcs", C_c, B_c)  # [B, M, C, C]
+        W_intra = L_mat * CB.unsqueeze(2)               # [B, M, H, C, C]
+        Y_diag = torch.einsum("bmhcs,bmshp->bmchp", W_intra, x_c)
+
+        # 2. Per-chunk final state summaries
+        decay_to_end = torch.exp((dA_cumsum[..., -1:] - dA_cumsum).clamp(max=0.0))  # [B, M, H, C]
+        x_decayed = x_c * decay_to_end.permute(0, 1, 3, 2).unsqueeze(-1)
+        chunk_states = torch.einsum("bmchp,bmcn->bmhpn", x_decayed, B_c)  # [B, M, H, P, N]
+
+        # 3. Inter-chunk recurrent state scan (only M = L / C steps)
+        chunk_decay = torch.exp(dA_cumsum[..., -1].clamp(max=0.0))  # [B, M, H]
+        prev_states_list = []
+        h_state = torch.zeros(
+            (bsz, self.num_heads, self.headdim, self.d_state),
+            device=u.device,
+            dtype=torch.float32,
+        )
+        for m in range(n_chunks):
+            prev_states_list.append(h_state)
+            h_state = chunk_decay[:, m].unsqueeze(-1).unsqueeze(-1) * h_state + chunk_states[:, m]
+        prev_states = torch.stack(prev_states_list, dim=1)  # [B, M, H, P, N]
+
+        # 4. Off-diagonal state-to-output projection
+        decay_from_start = torch.exp(dA_cumsum.clamp(max=0.0))  # [B, M, H, C]
+        Y_off = (
+            torch.einsum("bmcn,bmhpn->bmchp", C_c, prev_states)
+            * decay_from_start.permute(0, 1, 3, 2).unsqueeze(-1)
+        )
+
+        # 5. Combine + skip connection D + gated RMSNorm + out_proj
+        Y = (Y_diag + Y_off).reshape(bsz, padded_len, self.num_heads, self.headdim)[:, :seq_len]
+        Y = Y + x.float() * self.D.float().view(1, 1, self.num_heads, 1)
+        Y = Y.reshape(bsz, seq_len, self.d_inner)
+        Y = self.norm(Y.to(u.dtype) * F.silu(z))
+        return self.out_proj(Y)
+
+
+def _make_causal_ssm(
+    hidden_size: int,
+    num_heads: int,
+    d_state: int = 64,
+    expand: int = 2,
+    chunk_size: int = 64,
+    rms_norm_eps: float = 1e-6,
+    prefer_mamba_ssm: bool = True,
+) -> nn.Module:
+    d_inner = hidden_size * expand
+    headdim = d_inner // num_heads
+    if (
+        prefer_mamba_ssm
+        and HAS_MAMBA_SSM
+        and Mamba2SSM is not None
+        and torch.cuda.is_available()
+        and (d_inner % num_heads == 0)
+        and headdim >= 16
+        and (headdim % 8 == 0)
+        and (d_state % 8 == 0)
+    ):
+        return Mamba2SSM(
+            d_model=hidden_size,
+            d_state=d_state,
+            d_conv=4,
+            expand=expand,
+            headdim=headdim,
+        )
+    return ReferenceMamba2(
+        hidden_size=hidden_size,
+        num_heads=num_heads,
+        d_state=d_state,
+        expand=expand,
+        chunk_size=chunk_size,
+        eps=rms_norm_eps,
+    )
+
+
+class BiSSMMixer(nn.Module):
+    """Exact RC-equivariant Bidirectional SSM / Mamba-2 mixer (Caduceus-PS baseline B2).
+
+    Scans paired strands with biological 5'->3' (`ssm_5to3`) and 3'->5' (`ssm_3to5`)
+    causal Mamba-2 blocks, guaranteeing exact RC equivariance for any sequence length L.
+    """
+
+    def __init__(
+        self,
+        d_model: int,
+        n_heads: int,
+        d_state: int = 64,
+        expand: int = 2,
+        chunk_size: int = 64,
+        rms_norm_eps: float = 1e-6,
+        prefer_mamba_ssm: bool = True,
+    ) -> None:
+        super().__init__()
+        self.ssm_5to3 = _make_causal_ssm(
+            d_model,
+            n_heads,
+            d_state=d_state,
+            expand=expand,
+            chunk_size=chunk_size,
+            rms_norm_eps=rms_norm_eps,
+            prefer_mamba_ssm=prefer_mamba_ssm,
+        )
+        self.ssm_3to5 = _make_causal_ssm(
+            d_model,
+            n_heads,
+            d_state=d_state,
+            expand=expand,
+            chunk_size=chunk_size,
+            rms_norm_eps=rms_norm_eps,
+            prefer_mamba_ssm=prefer_mamba_ssm,
+        )
+        self.out_mix = RCLinear(d_model, d_model, bias=False)
+
+    def forward(self, h_fwd: torch.Tensor, h_rc: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        f_5to3 = self.ssm_5to3(h_fwd.contiguous())
+        f_3to5 = self.ssm_3to5(torch.flip(h_fwd, dims=[1]).contiguous())
+        out_fwd = f_5to3 + torch.flip(f_3to5, dims=[1])
+
+        r_5to3 = self.ssm_5to3(torch.flip(h_rc, dims=[1]).contiguous())
+        r_3to5 = self.ssm_3to5(h_rc.contiguous())
         out_rc = torch.flip(r_5to3, dims=[1]) + r_3to5
 
         return self.out_mix(out_fwd, out_rc)
@@ -202,7 +468,7 @@ def _apply_rope(x: torch.Tensor, base: float = 10000.0) -> torch.Tensor:
 
 
 class _SingleStrandAttention(nn.Module):
-    """Bidirectional attention supporting both Dense SDPA (B1 baseline) and Block-Sparse Global Attention (QSA-style)."""
+    """Bidirectional attention supporting both Dense SDPA (B1 baseline) and O(N_b * K) Block-Sparse Attention."""
 
     def __init__(
         self,
@@ -227,11 +493,14 @@ class _SingleStrandAttention(nn.Module):
         return F.scaled_dot_product_attention(q, k, v, is_causal=False)
 
     def _block_sparse_attn(self, q: torch.Tensor, k: torch.Tensor, v: torch.Tensor) -> torch.Tensor:
-        """Qwen-4 QSA-inspired Block-Sparse Bidirectional Attention.
+        """Qwen-4 QSA-inspired Block-Sparse Bidirectional Attention in O(N_b * K) memory.
 
         Divides length L into blocks of size B. Each query block attends to:
           - Its own block + immediate left/right neighbors (local continuity), AND
           - Top-K highest-scoring global key blocks chosen via block-mean Q/K indexer.
+
+        Uses 1D index_select + fused SDPA so an O(N_b^2) [B, H, N_b, N_b, blk, D] tensor
+        is NEVER materialized in forward or backward passes.
         Falls back to dense SDPA automatically when num_blocks <= top_k_blocks + 3.
         """
         bsz, n_heads, seq_len, head_dim = q.shape
@@ -245,54 +514,83 @@ class _SingleStrandAttention(nn.Module):
             q_p, k_p, v_p = q, k, v
 
         num_blocks = q_p.shape[2] // blk
-        if num_blocks <= self.top_k_blocks + 3:
+        k_select = min(num_blocks, self.top_k_blocks + 3)
+        if num_blocks <= k_select:
             return self._dense_attn(q, k, v)
 
-        # Reshape into blocks: [B, H, N_b, blk, D]
-        qb = q_p.view(bsz, n_heads, num_blocks, blk, head_dim)
-        kb = k_p.view(bsz, n_heads, num_blocks, blk, head_dim)
-        vb = v_p.view(bsz, n_heads, num_blocks, blk, head_dim)
+        # Reshape into blocks: [B, H, N_b, blk, D] (reshape handles non-contiguous v cleanly)
+        qb = q_p.reshape(bsz, n_heads, num_blocks, blk, head_dim)
+        kb = k_p.reshape(bsz, n_heads, num_blocks, blk, head_dim)
+        vb = v_p.reshape(bsz, n_heads, num_blocks, blk, head_dim)
 
-        # Block-level coarse indexer via mean-pooled Q/K summaries
-        q_sum = qb.mean(dim=3)  # [B, H, N_b, D]
-        k_sum = kb.mean(dim=3)  # [B, H, N_b, D]
-        block_scores = torch.matmul(q_sum, k_sum.transpose(-1, -2)) / math.sqrt(head_dim)
+        # Block-level coarse indexer in no_grad with query-block chunking
+        with torch.no_grad():
+            q_sum = qb.mean(dim=3)             # [B, H, N_b, D]
+            k_sum = kb.mean(dim=3)             # [B, H, N_b, D]
+            k_sum_t = k_sum.transpose(-1, -2)  # [B, H, D, N_b]
+            scale = 1.0 / math.sqrt(head_dim)
+            k_idx = torch.arange(num_blocks, device=q.device)
+            q_chunk = 512
+            top_idx_chunks = []
+            for start in range(0, num_blocks, q_chunk):
+                end = min(start + q_chunk, num_blocks)
+                scores = torch.matmul(q_sum[:, :, start:end, :], k_sum_t) * scale
+                q_idx = k_idx[start:end]
+                local_mask = (q_idx[:, None] - k_idx[None, :]).abs() <= 1
+                scores = scores.masked_fill(local_mask[None, None, :, :], float("inf"))
+                top_idx_chunks.append(scores.topk(k=k_select, dim=-1).indices)
+            top_idx = (
+                torch.cat(top_idx_chunks, dim=2)
+                if len(top_idx_chunks) > 1
+                else top_idx_chunks[0]
+            )  # [B, H, N_b, k_select]
 
-        # Guarantee local window (self + left/right neighbor) is always selected
-        idx = torch.arange(num_blocks, device=q.device)
-        local_mask = (idx[:, None] - idx[None, :]).abs() <= 1  # [N_b, N_b]
-        block_scores = block_scores.masked_fill(local_mask[None, None, :, :], float("inf"))
+        # Gather ONLY top-K blocks in O(N_b * K) memory via 1D index_select
+        bh = bsz * n_heads
+        kb_2d = kb.reshape(bh * num_blocks, blk * head_dim)
+        vb_2d = vb.reshape(bh * num_blocks, blk * head_dim)
+        offsets = torch.arange(bh, device=q.device, dtype=torch.long) * num_blocks
+        linear_idx = (offsets[:, None] + top_idx.reshape(bh, num_blocks * k_select)).reshape(-1)
 
-        k_select = min(num_blocks, self.top_k_blocks + 3)
-        top_idx = block_scores.topk(k=k_select, dim=-1).indices  # [B, H, N_b, k_select]
-
-        # Gather selected key & value blocks: [B, H, N_b, k_select, blk, D]
-        gather_idx = top_idx.unsqueeze(-1).unsqueeze(-1).expand(-1, -1, -1, -1, blk, head_dim)
-        kb_exp = kb.unsqueeze(2).expand(-1, -1, num_blocks, -1, -1, -1)
-        vb_exp = vb.unsqueeze(2).expand(-1, -1, num_blocks, -1, -1, -1)
-        k_sel = torch.gather(kb_exp, dim=3, index=gather_idx).reshape(
+        k_sel = kb_2d.index_select(0, linear_idx).reshape(
             bsz, n_heads, num_blocks, k_select * blk, head_dim
         )
-        v_sel = torch.gather(vb_exp, dim=3, index=gather_idx).reshape(
+        v_sel = vb_2d.index_select(0, linear_idx).reshape(
             bsz, n_heads, num_blocks, k_select * blk, head_dim
         )
 
-        # Exact attention within selected blocks
-        attn_logits = torch.matmul(qb, k_sel.transpose(-1, -2)) / math.sqrt(head_dim)
+        # Fused SDPA per query block (no [B, H, N_b, blk, k_select * blk] logit matrix materialized)
+        q_sdpa = qb.permute(0, 2, 1, 3, 4).reshape(bsz * num_blocks, n_heads, blk, head_dim)
+        k_sdpa = k_sel.permute(0, 2, 1, 3, 4).reshape(
+            bsz * num_blocks, n_heads, k_select * blk, head_dim
+        )
+        v_sdpa = v_sel.permute(0, 2, 1, 3, 4).reshape(
+            bsz * num_blocks, n_heads, k_select * blk, head_dim
+        )
+
+        attn_mask: torch.Tensor | None = None
         if pad_len > 0:
-            # Mask out padded tail positions in the final block
             valid_pos = torch.arange(num_blocks * blk, device=q.device) < seq_len
             valid_blocks = valid_pos.view(num_blocks, blk)  # [N_b, blk]
-            sel_valid = valid_blocks[top_idx].reshape(bsz, n_heads, num_blocks, 1, k_select * blk)
-            attn_logits = attn_logits.masked_fill(~sel_valid, float("-inf"))
+            attn_mask = (
+                valid_blocks[top_idx]
+                .permute(0, 2, 1, 3, 4)
+                .reshape(bsz * num_blocks, n_heads, 1, k_select * blk)
+            )
 
-        attn_weights = F.softmax(attn_logits.float(), dim=-1).to(q.dtype)
-        out = torch.matmul(attn_weights, v_sel).reshape(bsz, n_heads, num_blocks * blk, head_dim)
+        out_sdpa = F.scaled_dot_product_attention(
+            q_sdpa, k_sdpa, v_sdpa, attn_mask=attn_mask, is_causal=False
+        )
+        out = (
+            out_sdpa.reshape(bsz, num_blocks, n_heads, blk, head_dim)
+            .permute(0, 2, 1, 3, 4)
+            .reshape(bsz, n_heads, num_blocks * blk, head_dim)
+        )
         return out[:, :, :seq_len, :]
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         bsz, seq_len, dim = x.shape
-        qkv = self.qkv(x).view(bsz, seq_len, 3, self.n_heads, self.head_dim)
+        qkv = self.qkv(x).reshape(bsz, seq_len, 3, self.n_heads, self.head_dim)
         q, k, v = qkv.permute(2, 0, 3, 1, 4).unbind(dim=0)  # each [B, H, L, D]
         q = _apply_rope(q)
         k = _apply_rope(k)
@@ -336,7 +634,13 @@ class BiAttentionMixer(nn.Module):
 class DeltaKmerBlock(nn.Module):
     """Single DeltaKmer layer: optional RC-PLE injection -> Sequence Mixer -> RC-SwiGLU."""
 
-    def __init__(self, cfg: DeltaKmerConfig, layer_idx: int, prefer_fla: bool = True) -> None:
+    def __init__(
+        self,
+        cfg: DeltaKmerConfig,
+        layer_idx: int,
+        prefer_fla: bool = True,
+        prefer_mamba_ssm: bool = True,
+    ) -> None:
         super().__init__()
         self.layer_idx = layer_idx
         self.mixer_type = cfg.layer_type(layer_idx)
@@ -348,7 +652,19 @@ class DeltaKmerBlock(nn.Module):
         )
         self.norm1 = RCRMSNorm(cfg.d_model, eps=cfg.rms_norm_eps)
         if self.mixer_type == "deltanet":
-            self.mixer: nn.Module = BiGatedDeltaNetMixer(cfg.d_model, cfg.n_heads, prefer_fla=prefer_fla)
+            self.mixer: nn.Module = BiGatedDeltaNetMixer(
+                cfg.d_model, cfg.n_heads, layer_idx=layer_idx, prefer_fla=prefer_fla
+            )
+        elif self.mixer_type == "bi_ssm":
+            self.mixer = BiSSMMixer(
+                cfg.d_model,
+                cfg.n_heads,
+                d_state=cfg.ssm_d_state,
+                expand=cfg.ssm_expand,
+                chunk_size=cfg.ssm_chunk_size,
+                rms_norm_eps=cfg.rms_norm_eps,
+                prefer_mamba_ssm=prefer_mamba_ssm,
+            )
         elif self.mixer_type == "sparse_attn":
             self.mixer = BiAttentionMixer(
                 cfg.d_model,
