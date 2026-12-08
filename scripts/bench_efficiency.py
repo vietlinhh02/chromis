@@ -101,9 +101,14 @@ def _make_synthetic_batch(batch_size: int, seq_len: int, device: Any) -> tuple[A
 
 def _enable_grad_checkpointing(model: Any, cfg: DeltaKmerConfig) -> bool:
     """Enable gradient checkpointing if supported by the current backbone implementation."""
+    if hasattr(cfg, "gradient_checkpointing"):
+        setattr(cfg, "gradient_checkpointing", True)
     if hasattr(cfg, "grad_checkpoint"):
         setattr(cfg, "grad_checkpoint", True)
     bb = getattr(model, "backbone", model)
+    if hasattr(bb, "set_gradient_checkpointing"):
+        bb.set_gradient_checkpointing(True)
+        return True
     if hasattr(bb, "set_grad_checkpointing"):
         bb.set_grad_checkpointing(True)
         return True
@@ -137,6 +142,8 @@ def benchmark_single_point(
     cfg = copy.deepcopy(base_cfg)
     cfg.variant = variant
     cfg.max_seq_len = max(cfg.max_seq_len, seq_len)
+    if hasattr(cfg, "gradient_checkpointing"):
+        setattr(cfg, "gradient_checkpointing", grad_checkpoint)
     if hasattr(cfg, "grad_checkpoint"):
         setattr(cfg, "grad_checkpoint", grad_checkpoint)
     cfg.__post_init__()

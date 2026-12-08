@@ -638,7 +638,10 @@ def extract_layer_records_from_torch_ckpt(ckpt_path: Path) -> tuple[dict[str, An
     """Load PyTorch checkpoint and extract per-layer gate & raw/effective k-mer L2 norms."""
     import torch
 
-    ckpt = torch.load(ckpt_path, map_location="cpu")
+    try:
+        ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+    except TypeError:
+        ckpt = torch.load(ckpt_path, map_location="cpu")
     sd = ckpt["model"] if isinstance(ckpt, dict) and "model" in ckpt else ckpt
     meta = {
         "checkpoint": str(ckpt_path),

@@ -645,20 +645,15 @@ def load_clinvar_vcf_variants(
             elif clnsig in ("Benign", "Benign/Likely_benign"):
                 benign.append((chrom_norm, pos0, ref, alt))
 
-    rng = random.Random(seed)
-    rng.shuffle(pathogenic)
-    rng.shuffle(benign)
-    per_class = min(len(pathogenic), len(benign), max_samples // 2)
-    selected = [(c, p, r, a, 1) for c, p, r, a in pathogenic[:per_class]] + [
-        (c, p, r, a, 0) for c, p, r, a in benign[:per_class]
-    ]
-
     by_chrom: dict[str, list[tuple[int, str, str, int]]] = {}
-    for c, p, r, a, lbl in selected:
-        by_chrom.setdefault(c, []).append((p, r, a, lbl))
+    for c, p, r, a in pathogenic:
+        by_chrom.setdefault(c, []).append((p, r, a, 1))
+    for c, p, r, a in benign:
+        by_chrom.setdefault(c, []).append((p, r, a, 0))
 
     half = max_context_len // 2
-    variants: list[dict[str, Any]] = []
+    matched_path: list[dict[str, Any]] = []
+    matched_benign: list[dict[str, Any]] = []
     for chrom, seq in iter_fasta_sequences(fasta_path):
         chrom_norm = chrom if chrom.startswith("chr") else f"chr{chrom}"
         items = by_chrom.get(chrom_norm)
@@ -672,15 +667,24 @@ def load_clinvar_vcf_variants(
             if win[half] != ref:
                 continue
             alt_win = win[:half] + alt + win[half + 1 :]
-            variants.append(
-                {
-                    "ref_seq": win,
-                    "alt_seq": alt_win,
-                    "label": lbl,
-                    "chrom": chrom_norm,
-                    "pos": pos0 + 1,
-                }
-            )
+            rec = {
+                "ref_seq": win,
+                "alt_seq": alt_win,
+                "label": lbl,
+                "chrom": chrom_norm,
+                "pos": pos0 + 1,
+            }
+            if lbl == 1:
+                matched_path.append(rec)
+            else:
+                matched_benign.append(rec)
+
+    rng = random.Random(seed)
+    rng.shuffle(matched_path)
+    rng.shuffle(matched_benign)
+    per_class = min(len(matched_path), len(matched_benign), max_samples // 2)
+    variants = matched_path[:per_class] + matched_benign[:per_class]
+    rng.shuffle(variants)
     return variants
 
 
@@ -864,6 +868,8 @@ def run_finetune_seed(
             print(f"[eval:ft] backbone load_state_dict: missing={len(missing)}, unexpected={len(unexpected)}")
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
+    use_scaler = device.type == "cuda" and use_amp and amp_dtype == torch.float16
+    scaler = torch.amp.GradScaler("cuda", enabled=use_scaler)
     steps_per_epoch = max(1, math.ceil(len(train_seqs) / batch_size))
     total_steps = epochs * steps_per_epoch
     warmup_steps = max(1, int(0.1 * total_steps))
@@ -915,9 +921,16 @@ def run_finetune_seed(
             optimizer.zero_grad(set_to_none=True)
             with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
                 loss = model(ids, attention_mask=mask, labels=b_lbls)["loss"]
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
-            optimizer.step()
+            if use_scaler:
+                scaler.scale(loss).backward()
+                scaler.unscale_(optimizer)
+                torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
+                scaler.step(optimizer)
+                scaler.update()
+            else:
+                loss.backward()
+                torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
+                optimizer.step()
             global_step += 1
 
         val_preds, val_probs = _predict(val_seqs)
@@ -957,11 +970,7 @@ def evaluate_classification_suite(
     select_metric = "mcc" if suite_name in ("nt18", "nt3") else "accuracy"
 
     backbone = None
-    if args.mode in ("linear_probe", "both"):
-        backbone = DeltaKmerBackbone(model_cfg, prefer_fla=not args.no_fla).to(device)
-        if backbone_sd is not None:
-            backbone.load_state_dict(backbone_sd, strict=False)
-        backbone.eval()
+    backbone_max_seq_len = 0
 
     task_reports: dict[str, Any] = {}
     for task in tasks:
@@ -994,7 +1003,12 @@ def evaluate_classification_suite(
         }
 
         if args.mode in ("linear_probe", "both"):
-            assert backbone is not None
+            if backbone is None or model_cfg.max_seq_len > backbone_max_seq_len:
+                backbone = DeltaKmerBackbone(model_cfg, prefer_fla=not args.no_fla).to(device)
+                if backbone_sd is not None:
+                    backbone.load_state_dict(backbone_sd, strict=False)
+                backbone.eval()
+                backbone_max_seq_len = model_cfg.max_seq_len
             # Extract embeddings once for train_all and test, then slice by seed split
             x_train_all = extract_pooled_embeddings(
                 backbone, train_all_s, args.embed_batch_size, device, use_amp, amp_dtype, max_len=args.max_seq_len
@@ -1442,7 +1456,10 @@ def main() -> None:
 
     if ckpt_path is not None:
         print(f"[eval] Loading checkpoint: {ckpt_path}")
-        ckpt_obj = torch.load(ckpt_path, map_location="cpu")
+        try:
+            ckpt_obj = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+        except TypeError:
+            ckpt_obj = torch.load(ckpt_path, map_location="cpu")
         full_sd = ckpt_obj.get("model", ckpt_obj)
         backbone_sd = extract_backbone_state_dict(full_sd)
         ckpt_step = ckpt_obj.get("step")
