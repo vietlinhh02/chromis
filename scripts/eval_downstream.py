@@ -1872,6 +1872,20 @@ def _sanitize_for_json(obj: Any) -> Any:
     return obj
 
 
+def _native_bf16_supported() -> bool:
+    import torch
+
+    if not torch.cuda.is_available():
+        return False
+    major, _ = torch.cuda.get_device_capability()
+    if major < 8:
+        return False
+    try:
+        return bool(torch.cuda.is_bf16_supported(including_emulation=False))
+    except TypeError:
+        return bool(torch.cuda.is_bf16_supported())
+
+
 def main() -> None:
     parser = build_arg_parser()
     args = parser.parse_args()
@@ -1906,7 +1920,7 @@ def main() -> None:
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     if device.type == "cuda":
-        if args.dtype == "bf16" and torch.cuda.is_bf16_supported():
+        if args.dtype == "bf16" and _native_bf16_supported():
             use_amp, amp_dtype = True, torch.bfloat16
         elif args.dtype in ("bf16", "fp16"):
             use_amp, amp_dtype = True, torch.float16
