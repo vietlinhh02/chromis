@@ -30,8 +30,9 @@ Expected logs: `experiments/logs/train_pilot_*.json`, `experiments/logs/eval_nt3
 
 ---
 
-## Phase 2: Controlled 28M Architecture Ablation (A100, Compute-Matched, Cap: 750 units)
+## Phase 2: Controlled Iso-Active Architecture Ablation (A100, <=0.65% Active Param Spread, Cap: 750 units)
 Expected logs: `experiments/logs/train_ablation_<variant>.json`
+*(Iso-active FFN matching verified in `2147981`: 21.24M–21.38M active params across B1–B4 & DeltaKmer; 0.65% spread, 0.84% with FLA.)*
 
 | ID | Model Variant | Active Params | RC-PLE Params | Tokens (bp) | Val PPL (4k) | NT-18 Avg MCC | GB-8 Avg Acc | Throughput (kbp/s) |
 |----|---------------|---------------|---------------|-------------|--------------|---------------|--------------|--------------------|
@@ -39,7 +40,8 @@ Expected logs: `experiments/logs/train_ablation_<variant>.json`
 | B2 | `Bi-SSM (Caduceus-like)` | TBD (pending Phase 2) | 0 | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2/4) | TBD (pending Phase 4) | TBD (pending Phase 2/4) |
 | B3 | `Pure-BiDeltaNet` | TBD (pending Phase 2) | 0 | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2/4) | TBD (pending Phase 4) | TBD (pending Phase 2/4) |
 | B4 | `Hybrid-BiDeltaNet-SA (3:1)` | TBD (pending Phase 2) | 0 | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2/4) | TBD (pending Phase 4) | TBD (pending Phase 2/4) |
-| **Ours** | **`DeltaKmer` (3:1 + RC-PLE)** | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2/4) | TBD (pending Phase 4) | TBD (pending Phase 2/4) |
+| B4+ | `DeltaKmer (input_only PLE)` | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2/4) | TBD (pending Phase 4) | TBD (pending Phase 2/4) |
+| **Ours** | **`DeltaKmer` (3:1 + per-layer RC-PLE)** | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2/4) | TBD (pending Phase 4) | TBD (pending Phase 2/4) |
 
 ---
 
@@ -56,23 +58,27 @@ Expected logs: `experiments/logs/train_deltakmer_60m*.json`
 
 ## Phase 4: Full Downstream Benchmarks, Efficiency & Interpretability (Cap: 450 units)
 
-### 4.1 Nucleotide Transformer (18 Tasks, MCC) & Genomic Benchmarks (8 Tasks)
-Expected logs: `experiments/logs/eval_nt18_*.json`, `experiments/logs/eval_gb8_*.json`
+### 4.1 Nucleotide Transformer (18 Tasks, MCC), Genomic Benchmarks (8 Tasks), RC-Flip & Significance
+Expected logs: `experiments/logs/eval_nt18_*.json`, `experiments/logs/eval_gb8_*.json`, `experiments/logs/compare_*.json`
 
-| Model | NT Histone (10) | NT Promoter (3) | NT Enhancer (2) | NT Splice (3) | NT-18 Avg MCC | GB-8 Avg Acc | GB-8 Macro-F1 |
-|-------|-----------------|-----------------|-----------------|---------------|---------------|--------------|---------------|
-| `DeltaKmer-60M` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
+| Model | NT Histone (10) | NT Promoter (3) | NT Enhancer (2) | NT Splice (3) | NT-18 Avg MCC | NT RC-Flip (%) | GB-8 Avg Acc | GB-8 Macro-F1 | GB RC-Flip (%) |
+|-------|-----------------|-----------------|-----------------|---------------|---------------|----------------|--------------|---------------|----------------|
+| `DeltaKmer-60M` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
+
+- **Paired Statistical Significance vs. Strongest Baseline** (`eval_downstream.py --compare-json`):
+  - NT-18 Paired Bootstrap 95% CI: `TBD (pending Phase 4)` | Exact Wilcoxon $p$: `TBD (pending Phase 4)`
+  - GB-8 Paired Bootstrap 95% CI: `TBD (pending Phase 4)` | Exact Wilcoxon $p$: `TBD (pending Phase 4)`
 
 ### 4.2 Long-Range Variant Effect Prediction (Zero-Shot Masked LLR AUROC)
 Expected logs: `experiments/logs/eval_vep_*.json`
 
-| Model Variant | 1,024 bp | 4,096 bp | 16,384 bp | 32,768 bp |
-|---------------|----------|----------|-----------|-----------|
-| B1: `Dense-BiTransformer` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
-| B2: `Bi-SSM` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
-| B3: `Pure-BiDeltaNet` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
-| B4: `Hybrid-BiDeltaNet-SA` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
-| **`DeltaKmer`** | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
+| Model Variant | 1,024 bp | 4,096 bp | 16,384 bp | 32,768 bp | Max `|Delta LLR_RC|` |
+|---------------|----------|----------|-----------|-----------|----------------------|
+| B1: `Dense-BiTransformer` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
+| B2: `Bi-SSM` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
+| B3: `Pure-BiDeltaNet` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
+| B4: `Hybrid-BiDeltaNet-SA` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
+| **`DeltaKmer`** | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
 
 ### 4.3 Systems Efficiency Scaling (`1k -> 131k` bp, NVIDIA A100)
 Expected log: `experiments/logs/bench_efficiency.json` — format: `Throughput (kbp/s) / Peak VRAM (GB)`
@@ -85,11 +91,22 @@ Expected log: `experiments/logs/bench_efficiency.json` — format: `Throughput (
 | B4: `Hybrid-BiDeltaNet-SA` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
 | **`DeltaKmer`** | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
 
-### 4.4 RC-PLE Biological Motif Interpretability
-Expected log: `experiments/logs/motif_ple.json`
+### 4.4 RC-PLE Biological Motif Enrichment & Causal Layer-Knockout Attribution
+Expected log: `experiments/logs/motif_ple.json` (`analyze_kmer_ple.py --knockout-eval`)
 
 | Layer Band | Mean `|gamma_l|` | Top-Weighted 6-mers | Matched Canonical Motifs | Enrichment p-value |
 |------------|------------------|---------------------|--------------------------|--------------------|
 | Early | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
 | Middle | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
 | Late | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
+
+**Causal RC-PLE Knockout & Motif-Site Attribution** (Intact Loss: `TBD (pending Phase 4)` | Intact PPL: `TBD (pending Phase 4)`):
+
+| Intervention | Delta MLM Loss | Rel. PPL Delta (%) | Motif-Site Delta Loss | BG-Site Delta Loss | Motif-vs-BG Excess Delta |
+|--------------|----------------|--------------------|-----------------------|--------------------|--------------------------|
+| All RC-PLE Gates | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
+| 3-mer Tables Only | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
+| 6-mer Tables Only | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
+| Early-Layer Band | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
+| Middle-Layer Band | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
+| Late-Layer Band | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |

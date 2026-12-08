@@ -80,7 +80,7 @@
 <rect x="566" y="186" width="262" height="66" rx="6" fill="#EDE9FE" stroke="#6D28D9" stroke-width="1.5"/>
 <text x="697.0" y="215.0" text-anchor="middle" class="box-t">1× Bi-Block-Sparse Attn (Bi-BSA)</text>
 <text x="697.0" y="230.0" text-anchor="middle" class="box-s">Local ±1 + Top-K global blocks (B=64, RoPE)</text>
-<text x="697" y="172" text-anchor="middle" class="mono">O(L·K·B) global enhancer–promoter retrieval</text>
+<text x="697" y="172" text-anchor="middle" class="mono">O(L·K·d) memory | O(L·K·B·d) compute</text>
 <rect x="856" y="204" width="212" height="142" rx="6" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.5"/>
 <text x="962" y="226" text-anchor="middle" class="box-t" fill="#115E59">Per-Layer RC-PLE (Layer ℓ)</text>
 <text x="962" y="246" text-anchor="middle" class="mono">k=3: centered [i-1, i+1]</text>

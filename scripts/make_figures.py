@@ -9,9 +9,10 @@ Strictly enforces scientific integrity:
 
 Aligned directly with the exact JSON schemas produced by:
   - scripts/train_pretrain.py   (train_history, val_history, summary, param_counts)
-  - scripts/eval_downstream.py  (suites.nt18 / suites.gb8 / suites.vep)
+  - scripts/eval_downstream.py  (suites.nt18 / suites.gb8 / suites.vep, avg_rc_flip_rate,
+                                 rc_llr_max_abs_diff, --compare-json paired_bootstrap / wilcoxon_signed_rank)
   - scripts/bench_efficiency.py (results[variant][len] / records with throughput_kbp_per_sec)
-  - scripts/analyze_kmer_ple.py (layers, stage_summary[early|middle|late], kmers['6mer'])
+  - scripts/analyze_kmer_ple.py (layers, stage_summary[early|middle|late], kmers['6mer'], causal_knockout)
 
 Figure 1 (architecture schematic) contains no experimental metrics and can be
 rendered immediately via matplotlib (PDF/PNG/SVG) or pure-Python SVG fallback.
@@ -56,10 +57,12 @@ VARIANT_STYLES: dict[str, dict[str, Any]] = {
     "bi_ssm": {"label": "B2: Bi-SSM (Caduceus-like)", "color": "#E69F00", "marker": "^", "ls": "-."},
     "pure_deltanet": {"label": "B3: Pure-BiDeltaNet", "color": "#56B4E9", "marker": "D", "ls": ":"},
     "hybrid_no_ple": {"label": "B4: Hybrid-BiDeltaNet-SA", "color": "#009E73", "marker": "v", "ls": "-"},
-    "deltakmer": {"label": "DeltaKmer (Ours)", "color": "#0072B2", "marker": "o", "ls": "-"},
+    "deltakmer_input_only": {"label": "B4+: DeltaKmer (Input-Only PLE)", "color": "#D55E00", "marker": "P", "ls": "--"},
+    "deltakmer": {"label": "DeltaKmer (Ours, Per-Layer RC-PLE)", "color": "#0072B2", "marker": "o", "ls": "-"},
 }
 
 VARIANT_ORDER = ["transformer", "bi_ssm", "pure_deltanet", "hybrid_no_ple", "deltakmer"]
+ABLATION_ORDER = ["transformer", "bi_ssm", "pure_deltanet", "hybrid_no_ple", "deltakmer_input_only", "deltakmer"]
 EFFICIENCY_LENGTHS = [1024, 4096, 16384, 32768, 65536, 131072]
 VEP_LENGTHS = [1024, 4096, 16384, 32768]
 
@@ -148,6 +151,44 @@ def _fmt_float(val: Any, digits: int = 3, default: str = r"\tbd{Phase 4}") -> st
         return default
 
 
+def _fmt_signed(val: Any, digits: int = 4, default: str = r"\tbd{Phase 4}") -> str:
+    if val is None:
+        return default
+    try:
+        f = float(val)
+        if math.isnan(f) or math.isinf(f):
+            return default
+        return f"{f:+.{digits}f}"
+    except (TypeError, ValueError):
+        return default
+
+
+def _fmt_pct(val: Any, digits: int = 2, scale_100: bool = True, default: str = r"\tbd{Phase 4}") -> str:
+    if val is None:
+        return default
+    try:
+        f = float(val)
+        if math.isnan(f) or math.isinf(f):
+            return default
+        if scale_100:
+            f *= 100.0
+        return f"{f:.{digits}f}\\%"
+    except (TypeError, ValueError):
+        return default
+
+
+def _fmt_sci(val: Any, default: str = r"\tbd{Phase 4}") -> str:
+    if val is None:
+        return default
+    try:
+        f = float(val)
+        if math.isnan(f) or math.isinf(f):
+            return default
+        return f"${f:.2e}$"
+    except (TypeError, ValueError):
+        return default
+
+
 def _fmt_params_m(val: Any, default: str = r"\tbd{Phase 2}") -> str:
     if val is None:
         return default
@@ -232,7 +273,6 @@ def _extract_throughput_kbp(train_log: dict[str, Any] | None) -> float | None:
 
 
 def _extract_suite_metrics(eval_log: dict[str, Any] | None, suite_name: str) -> dict[str, Any]:
-    """Extract suite block from eval_downstream.py (`suites.<suite_name>`) or flat dict."""
     if not eval_log:
         return {}
     suites = eval_log.get("suites")
@@ -245,13 +285,11 @@ def _extract_classification_avg(eval_log: dict[str, Any] | None, suite_name: str
     suite = _extract_suite_metrics(eval_log, suite_name)
     if not suite:
         return None
-    # Prefer finetune over linear_probe if both exist
     agg = suite.get("aggregate") or {}
     for mode in ("finetune", "linear_probe"):
         mblock = agg.get(mode)
         if isinstance(mblock, dict) and mblock.get(f"avg_{metric}") is not None:
             return float(mblock[f"avg_{metric}"])
-    # Flat fallback
     for k in (f"macro_avg_{metric}", f"avg_{metric}"):
         if suite.get(k) is not None:
             return float(suite[k])
@@ -270,7 +308,10 @@ def _extract_nt18_category_means(eval_log: dict[str, Any] | None) -> dict[str, f
     out: dict[str, float] = {}
     for cat, task_names in NT18_CATEGORIES.items():
         vals: list[float] = []
+        seen_tasks: set[str] = set()
         for t in task_names:
+            if t in seen_tasks or t not in tasks:
+                continue
             tentry = tasks.get(t)
             if not isinstance(tentry, dict):
                 continue
@@ -278,6 +319,7 @@ def _extract_nt18_category_means(eval_log: dict[str, Any] | None) -> dict[str, f
                 m = ((tentry.get(mode) or {}).get("summary") or {}).get("mcc")
                 if isinstance(m, dict) and m.get("mean") is not None:
                     vals.append(float(m["mean"]))
+                    seen_tasks.add(t)
                     break
         if vals:
             out[cat] = sum(vals) / len(vals)
@@ -285,22 +327,20 @@ def _extract_nt18_category_means(eval_log: dict[str, Any] | None) -> dict[str, f
 
 
 def _extract_vep_by_length(eval_log: dict[str, Any] | None) -> dict[int, dict[str, Any]]:
-    """Aggregate zero-shot VEP AUROC per context length across tasks."""
     suite = _extract_suite_metrics(eval_log, "vep")
     if not suite:
         return {}
-    # Direct flat schema
     for key in ("by_context_len", "by_context_length", "results_by_length"):
         if isinstance(suite.get(key), dict):
             return {
                 int(k): (v if isinstance(v, dict) else {"auroc": v})
                 for k, v in suite[key].items()
             }
-    # Nested tasks schema emitted by eval_downstream.py
     tasks = suite.get("tasks") or {}
     if not isinstance(tasks, dict):
         return {}
     acc: dict[int, list[float]] = {}
+    rc_diffs: dict[int, list[float]] = {}
     oom_lens: set[int] = set()
     for tentry in tasks.values():
         if not isinstance(tentry, dict):
@@ -312,17 +352,31 @@ def _extract_vep_by_length(eval_log: dict[str, Any] | None) -> dict[int, dict[st
                 oom_lens.add(slen)
             elif isinstance(rec, dict) and rec.get("auroc") is not None:
                 acc.setdefault(slen, []).append(float(rec["auroc"]))
+                if rec.get("rc_llr_max_abs_diff") is not None:
+                    rc_diffs.setdefault(slen, []).append(float(rec["rc_llr_max_abs_diff"]))
     out: dict[int, dict[str, Any]] = {}
     for slen in set(acc.keys()) | oom_lens:
         if slen in acc:
-            out[slen] = {"auroc": sum(acc[slen]) / len(acc[slen]), "oom": False}
+            entry: dict[str, Any] = {"auroc": sum(acc[slen]) / len(acc[slen]), "oom": False}
+            if slen in rc_diffs:
+                entry["rc_llr_max_abs_diff"] = max(rc_diffs[slen])
+            out[slen] = entry
         else:
             out[slen] = {"oom": True}
     return out
 
 
+def _extract_vep_max_rc_diff(eval_log: dict[str, Any] | None) -> float | None:
+    by_len = _extract_vep_by_length(eval_log)
+    diffs = [
+        float(rec["rc_llr_max_abs_diff"])
+        for rec in by_len.values()
+        if isinstance(rec, dict) and rec.get("rc_llr_max_abs_diff") is not None
+    ]
+    return max(diffs) if diffs else None
+
+
 def _parse_efficiency_log(data: dict[str, Any]) -> dict[str, dict[int, dict[str, Any]]]:
-    """Normalize bench_efficiency.json into {variant: {seq_len: record}}."""
     out: dict[str, dict[int, dict[str, Any]]] = {}
     records = data.get("results") or data.get("records") or data.get("benchmarks")
     if isinstance(records, dict):
@@ -358,7 +412,6 @@ def _get_eff_kbp(rec: dict[str, Any]) -> float | None:
 
 
 def _generate_fig1_svg(out_path: Path) -> None:
-    """Zero-dependency pure-Python vector SVG for Figure 1 (DeltaKmer architecture)."""
     W, H = 1120, 480
 
     def esc(s: str) -> str:
@@ -426,7 +479,6 @@ def _generate_fig1_svg(out_path: Path) -> None:
             f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{color}" stroke-width="1.5" marker-end="url(#{marker})"/>'
         )
 
-    # Panel (a): Quadratic Dense Transformer
     panel(16, 16, 240, 448, "(a) Dense Transformer", "O(L²) memory & compute", "#CBD5E1", "#F8FAFC")
     box(38, 386, 196, 42, "DNA Input (k-mer / BPE)", "Broken SNV & RC alignment", "#F1F5F9", "#94A3B8")
     arrow(136, 386, 136, 354)
@@ -439,7 +491,6 @@ def _generate_fig1_svg(out_path: Path) -> None:
     parts.append('<text x="136" y="83" text-anchor="middle" class="box-t" fill="#991B1B">Bottleneck:</text>')
     parts.append('<text x="136" y="99" text-anchor="middle" class="box-s" fill="#991B1B">OOMs at long genomic contexts</text>')
 
-    # Panel (b): Pure Bidirectional SSM (Caduceus)
     panel(272, 16, 240, 448, "(b) Pure Bi-SSM (Caduceus)", "O(L) decaying recurrent state", "#CBD5E1", "#F8FAFC")
     box(294, 386, 196, 42, "Single-Base RC Streams", "H(+) and H(-) paired", "#FEF9C3", "#CA8A04")
     arrow(392, 386, 392, 354)
@@ -452,7 +503,6 @@ def _generate_fig1_svg(out_path: Path) -> None:
     parts.append('<text x="392" y="83" text-anchor="middle" class="box-t" fill="#92400E">Limitation:</text>')
     parts.append('<text x="392" y="99" text-anchor="middle" class="box-s" fill="#92400E">State compression blurs motifs</text>')
 
-    # Panel (c): DeltaKmer (Ours)
     panel(
         528,
         16,
@@ -506,7 +556,7 @@ def _generate_fig1_svg(out_path: Path) -> None:
         "#6D28D9",
         1.5,
     )
-    parts.append('<text x="697" y="172" text-anchor="middle" class="mono">O(L·K·B) global enhancer–promoter retrieval</text>')
+    parts.append('<text x="697" y="172" text-anchor="middle" class="mono">O(L·K·d) memory | O(L·K·B·d) compute</text>')
 
     box(856, 204, 212, 142, "", "", "#F0FDFA", "#0F766E", 1.5)
     parts.append('<text x="962" y="226" text-anchor="middle" class="box-t" fill="#115E59">Per-Layer RC-PLE (Layer ℓ)</text>')
@@ -603,7 +653,7 @@ def _generate_fig1_matplotlib(out_dir: Path, formats: list[str]) -> list[Path]:
     add_box(56.5, 12.5, 26.0, 6.5, "3× Bi-Gated DeltaNet", "5'→3' & 3'→5' delta rule + RCLinear", "#DBEAFE", "#1D4ED8")
     add_arrow(69.5, 19.2, 69.5, 22.8, "#0369A1")
     add_box(56.5, 23.0, 26.0, 6.5, "1× Bi-Block-Sparse Attn", "Local ±1 + Top-K global (B=64, RoPE)", "#EDE9FE", "#6D28D9")
-    ax.text(69.5, 31.3, "O(L·K·B) global motif retrieval", fontsize=7.0, family="monospace", ha="center", color="#1E293B")
+    ax.text(69.5, 31.3, "O(L·K·d) mem | O(L·K·B·d) compute", fontsize=7.0, family="monospace", ha="center", color="#1E293B")
 
     add_box(
         85.5, 13.5, 21.5, 15.0,
@@ -669,7 +719,10 @@ def make_fig2(logs_dir: Path, figures_dir: Path, formats: list[str]) -> list[Pat
 
     plotted = 0
     for path, data in logs:
-        variant = data.get("variant") or (data.get("model_cfg") or {}).get("variant", path.stem)
+        mcfg = data.get("model_cfg") or {}
+        variant = data.get("variant") or mcfg.get("variant", path.stem)
+        if variant == "deltakmer" and mcfg.get("ple_injection_mode") == "input_only":
+            variant = "deltakmer_input_only"
         style = VARIANT_STYLES.get(
             variant, {"label": data.get("run_name") or data.get("experiment_name") or path.stem, "color": None, "ls": "-"}
         )
@@ -864,7 +917,7 @@ def make_fig4(logs_dir: Path, figures_dir: Path, formats: list[str]) -> list[Pat
 
 
 # =============================================================================
-# Figure 5: RC-PLE Layer Gate & Biological Motif Enrichment Heatmap
+# Figure 5: RC-PLE Gate Depth, Motif Enrichment Heatmap & Causal Layer Knockout
 # =============================================================================
 
 
@@ -880,7 +933,7 @@ def make_fig5(logs_dir: Path, figures_dir: Path, formats: list[str]) -> list[Pat
     _configure_mpl_style()
     layers = data["layers"]
     layer_ids = [int(x.get("layer", i)) for i, x in enumerate(layers)]
-    gate_abs = []
+    gate_abs: list[float] = []
     for x in layers:
         g = x.get("gate") or x.get("gate_stats") or {}
         val = g.get("mean_abs") if isinstance(g, dict) else None
@@ -888,7 +941,6 @@ def make_fig5(logs_dir: Path, figures_dir: Path, formats: list[str]) -> list[Pat
             val = x.get("gate_mean_abs", 0.0)
         gate_abs.append(float(val))
 
-    # Extract motif family enrichment z-scores / norms per layer
     fam_names: list[str] = []
     for entry in layers:
         enr = ((entry.get("kmers") or {}).get("6mer") or {}).get("motif_enrichment") or {}
@@ -896,30 +948,62 @@ def make_fig5(logs_dir: Path, figures_dir: Path, formats: list[str]) -> list[Pat
             if fam != "all_biological_motifs" and fam not in fam_names:
                 fam_names.append(fam)
 
-    fig, (ax_gate, ax_heat) = plt.subplots(1, 2, figsize=(9.8, 3.8), gridspec_kw={"width_ratios": [1, 1.45]})
+    ko_block = data.get("causal_knockout") or {}
+    ko_layers = ko_block.get("knockout_layers") if isinstance(ko_block.get("knockout_layers"), list) else []
+
+    if ko_layers:
+        fig, (ax_gate, ax_heat, ax_ko) = plt.subplots(
+            1, 3, figsize=(13.2, 3.8), gridspec_kw={"width_ratios": [0.95, 1.35, 1.15]}
+        )
+    else:
+        fig, (ax_gate, ax_heat) = plt.subplots(1, 2, figsize=(9.8, 3.8), gridspec_kw={"width_ratios": [1, 1.45]})
+        ax_ko = None
+
+    # Panel (a): Gate magnitude vs depth
     ax_gate.plot(layer_ids, gate_abs, marker="o", color="#0072B2", lw=2.0)
     ax_gate.set_title("(a) RC-PLE Gate Magnitude vs. Depth")
     ax_gate.set_xlabel("Layer Index $\\ell$")
     ax_gate.set_ylabel("Mean $|\\gamma_\\ell|$")
 
+    # Panel (b): 6-mer biological motif family enrichment heatmap
     if fam_names and HAS_NUMPY:
         mat = np.zeros((len(fam_names), len(layer_ids)), dtype=float)
         for j, entry in enumerate(layers):
             enr = ((entry.get("kmers") or {}).get("6mer") or {}).get("motif_enrichment") or {}
             for i, fam in enumerate(fam_names):
                 frec = enr.get(fam) or {}
-                mat[i, j] = float(frec.get("mean_zscore", frec.get("fold_enrichment", 0.0)))
+                z_val = frec.get("mean_zscore")
+                if z_val is None:
+                    z_val = frec.get("fold_enrichment", 0.0)
+                mat[i, j] = float(z_val)
         im = ax_heat.imshow(mat, aspect="auto", cmap="viridis")
         ax_heat.set_yticks(range(len(fam_names)))
         ax_heat.set_yticklabels(fam_names, fontsize=7.5)
         ax_heat.set_xticks(range(len(layer_ids)))
         ax_heat.set_xticklabels([str(i) for i in layer_ids], fontsize=7.5)
         ax_heat.set_xlabel("Layer Index $\\ell$")
-        ax_heat.set_title("(b) 6-mer Biological Motif Family Enrichment by Depth")
+        ax_heat.set_title("(b) 6-mer Motif Family Enrichment by Depth")
         fig.colorbar(im, ax=ax_heat, fraction=0.046, pad=0.04, label="Mean Z-Score")
     else:
         ax_heat.text(0.5, 0.5, "No motif enrichment matrix in log", ha="center", va="center", transform=ax_heat.transAxes)
         ax_heat.set_axis_off()
+
+    # Panel (c): Causal RC-PLE layer-knockout loss delta (motif vs background sites)
+    if ax_ko is not None and ko_layers:
+        ko_ids = [int(r["layer"]) for r in ko_layers if "layer" in r]
+        d_all = [float(r.get("delta_loss", 0.0)) for r in ko_layers if "layer" in r]
+        d_mot = [r.get("motif_site_delta_loss") for r in ko_layers if "layer" in r]
+        d_bg = [r.get("bg_site_delta_loss") for r in ko_layers if "layer" in r]
+        if any(v is not None for v in d_mot) and any(v is not None for v in d_bg):
+            ax_ko.plot(ko_ids, [float(v or 0.0) for v in d_mot], marker="o", color="#D55E00", lw=1.9, label="Motif Sites")
+            ax_ko.plot(ko_ids, [float(v or 0.0) for v in d_bg], marker="s", color="#56B4E9", lw=1.7, ls="--", label="Background Sites")
+        else:
+            ax_ko.plot(ko_ids, d_all, marker="o", color="#0072B2", lw=1.9, label="All Masked Sites")
+        ax_ko.axhline(0.0, color="#64748B", lw=0.8, ls=":")
+        ax_ko.set_title("(c) Causal Layer-Knockout $\\Delta$MLM Loss")
+        ax_ko.set_xlabel("Knocked-Out Layer Index $\\ell$")
+        ax_ko.set_ylabel("$\\Delta$ Loss (Knockout $-$ Intact)")
+        ax_ko.legend(frameon=False, loc="best")
 
     saved: list[Path] = []
     figures_dir.mkdir(parents=True, exist_ok=True)
@@ -948,6 +1032,21 @@ def _macro_cmd(name: str, value: str) -> str:
     return f"\\newcommand{{\\{name}}}{{{value}}}"
 
 
+def _format_compare_stats(cmp_log: dict[str, Any] | None, default: str = r"\tbd{Phase 4}") -> tuple[str, str]:
+    """Return (bootstrap_ci_str, wilcoxon_p_str) from eval_downstream.py --compare-json output."""
+    if not cmp_log:
+        return default, default
+    pb = cmp_log.get("paired_bootstrap") or {}
+    wilc = cmp_log.get("wilcoxon_signed_rank") or {}
+    if pb.get("mean_diff") is not None and pb.get("ci95_low") is not None and pb.get("ci95_high") is not None:
+        ci_str = f"{float(pb['mean_diff']):+.3f} [{float(pb['ci95_low']):+.3f}, {float(pb['ci95_high']):+.3f}]"
+    else:
+        ci_str = default
+    p_val = wilc.get("p_two_sided")
+    p_str = _fmt_sci(p_val, default)
+    return ci_str, p_str
+
+
 def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
     """Scan experiments/logs/*.json and emit paper/generated_tables.tex.
 
@@ -966,19 +1065,20 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
         "bi_ssm": "Btwo",
         "pure_deltanet": "Bthree",
         "hybrid_no_ple": "Bfour",
+        "deltakmer_input_only": "InputPle",
         "deltakmer": "Deltakmer",
     }
 
     eff_raw = _read_json(logs_dir / "bench_efficiency.json")
     eff_parsed = _parse_efficiency_log(eff_raw) if eff_raw else {}
 
-    # --- Table 1: Controlled 28M Ablation (Phase 2) ---
-    lines.append("% --- Table 1: Controlled 28M Architecture Ablation (Phase 2) ---")
-    for var in VARIANT_ORDER:
+    # --- Table 1: Controlled Iso-Active Ablation (Phase 2) ---
+    lines.append("% --- Table 1: Controlled Iso-Active Architecture Ablation (Phase 2) ---")
+    for var in ABLATION_ORDER:
         sfx = var_macro_suffix[var]
         tlog = _find_first_json(
             logs_dir,
-            [f"train_ablation_{var}.json", f"ablation_{var}.json", f"train_ablation_28m_{var}.json"],
+            [f"train_ablation_{var}.json", f"ablation_{var}.json", f"train_ablation_25m_{var}.json"],
         )
         eval_log = _find_first_json(
             logs_dir,
@@ -989,9 +1089,10 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
             [f"eval_gb8_{var}.json", f"eval_{var}.json", f"eval_ablation_{var}.json"],
         )
         pcounts = (tlog or {}).get("param_counts") or {}
+        is_ple_variant = var in ("deltakmer", "deltakmer_input_only")
 
         active_p = _fmt_params_m(pcounts.get("active_backbone"), r"\tbd{Phase 2}")
-        ple_p = "0" if var != "deltakmer" else _fmt_params_m(pcounts.get("rc_ple"), r"\tbd{Phase 2}")
+        ple_p = "0" if not is_ple_variant else _fmt_params_m(pcounts.get("rc_ple"), r"\tbd{Phase 2}")
         tokens_b = _fmt_tokens_b(_extract_tokens_seen(tlog), r"\tbd{Phase 2}")
         val_ppl = _fmt_float(_extract_last_val_ppl(tlog), 3, r"\tbd{Phase 2}")
         nt_mcc = _fmt_float(_extract_classification_avg(eval_log, "nt18", "mcc"), 3, r"\tbd{Phase 2/4}")
@@ -1012,9 +1113,9 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
         lines.append(_macro_cmd(f"tabOneGbAcc{sfx}", gb_acc))
         lines.append(_macro_cmd(f"tabOneThr{sfx}", thr_str))
 
-    # --- Table 2: NT-18 & GB-8 Downstream Benchmarks (Phase 4) ---
+    # --- Table 2: NT-18 & GB-8 Downstream Benchmarks + RC-Flip & Significance (Phase 4) ---
     lines.append("")
-    lines.append("% --- Table 2: Downstream Regulatory Genomics (NT-18 & GB-8, Phase 4) ---")
+    lines.append("% --- Table 2: Downstream Regulatory Genomics, RC-Flip & Significance (Phase 4) ---")
     nt_main = _find_first_json(
         logs_dir,
         ["eval_deltakmer_60m.json", "eval_nt18_deltakmer_60m.json", "eval_nt18_deltakmer.json"],
@@ -1023,16 +1124,28 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
         logs_dir,
         ["eval_deltakmer_60m.json", "eval_gb8_deltakmer_60m.json", "eval_gb8_deltakmer.json"],
     )
+    cmp_nt = _find_first_json(logs_dir, ["compare_nt18_deltakmer_vs_best.json", "compare_nt18.json"])
+    cmp_gb = _find_first_json(logs_dir, ["compare_gb8_deltakmer_vs_best.json", "compare_gb8.json"])
+
     nt_cats = _extract_nt18_category_means(nt_main)
+    nt_ci, nt_wilc = _format_compare_stats(cmp_nt)
+    gb_ci, gb_wilc = _format_compare_stats(cmp_gb)
+
     lines.append(_macro_cmd("tabTwoNtHistone", _fmt_float(nt_cats.get("histone"), 3, r"\tbd{Phase 4}")))
     lines.append(_macro_cmd("tabTwoNtPromoter", _fmt_float(nt_cats.get("promoter"), 3, r"\tbd{Phase 4}")))
     lines.append(_macro_cmd("tabTwoNtEnhancer", _fmt_float(nt_cats.get("enhancer"), 3, r"\tbd{Phase 4}")))
     lines.append(_macro_cmd("tabTwoNtSplice", _fmt_float(nt_cats.get("splice"), 3, r"\tbd{Phase 4}")))
     lines.append(_macro_cmd("tabTwoNtAvg", _fmt_float(_extract_classification_avg(nt_main, "nt18", "mcc"), 3, r"\tbd{Phase 4}")))
+    lines.append(_macro_cmd("tabTwoNtRcFlip", _fmt_pct(_extract_classification_avg(nt_main, "nt18", "rc_flip_rate"), 2, True, r"\tbd{Phase 4}")))
     lines.append(_macro_cmd("tabTwoGbAcc", _fmt_float(_extract_classification_avg(gb_main, "gb8", "accuracy"), 3, r"\tbd{Phase 4}")))
     lines.append(_macro_cmd("tabTwoGbFone", _fmt_float(_extract_classification_avg(gb_main, "gb8", "macro_f1"), 3, r"\tbd{Phase 4}")))
+    lines.append(_macro_cmd("tabTwoGbRcFlip", _fmt_pct(_extract_classification_avg(gb_main, "gb8", "rc_flip_rate"), 2, True, r"\tbd{Phase 4}")))
+    lines.append(_macro_cmd("tabTwoNtBootCi", nt_ci))
+    lines.append(_macro_cmd("tabTwoNtWilcoxonP", nt_wilc))
+    lines.append(_macro_cmd("tabTwoGbBootCi", gb_ci))
+    lines.append(_macro_cmd("tabTwoGbWilcoxonP", gb_wilc))
 
-    # --- Table 3: Long-Range VEP (Phase 4) ---
+    # --- Table 3: Long-Range VEP + Empirical RC-LLR Diff (Phase 4) ---
     lines.append("")
     lines.append("% --- Table 3: Long-Range Variant Effect Prediction (Zero-Shot LLR AUROC, Phase 4) ---")
     len_tag = {
@@ -1059,6 +1172,7 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
             else:
                 val_str = _fmt_float(rec.get("auroc"), 3, r"\tbd{Phase 4}")
             lines.append(_macro_cmd(f"tabThreeVep{sfx}{len_tag[slen]}", val_str))
+        lines.append(_macro_cmd(f"tabThreeVepRcDiff{sfx}", _fmt_sci(_extract_vep_max_rc_diff(vep_log), r"\tbd{Phase 4}")))
 
     # --- Table 4: Systems Efficiency Scaling (Phase 4) ---
     lines.append("")
@@ -1111,12 +1225,37 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
             if enr_all.get(pkey) is not None:
                 pval = enr_all[pkey]
                 break
-        pval_str = f"${float(pval):.2e}$" if pval is not None else r"\tbd{Phase 4}"
+        pval_str = _fmt_sci(pval, r"\tbd{Phase 4}")
 
         lines.append(_macro_cmd(f"tabFiveGate{band_cap}", gate_str))
         lines.append(_macro_cmd(f"tabFiveTopKmers{band_cap}", kmer_str))
         lines.append(_macro_cmd(f"tabFiveMotifs{band_cap}", motif_str))
         lines.append(_macro_cmd(f"tabFivePval{band_cap}", pval_str))
+
+    # --- Table 6: Causal RC-PLE Layer-Knockout & Motif-Site Attribution (Phase 4) ---
+    lines.append("")
+    lines.append("% --- Table 6: Causal RC-PLE Knockout & Motif-Site Attribution (Phase 4) ---")
+    ko = motif_log.get("causal_knockout") or {}
+    intact = ko.get("intact") or {}
+    lines.append(_macro_cmd("tabSixIntactLoss", _fmt_float(intact.get("loss"), 4, r"\tbd{Phase 4}")))
+    lines.append(_macro_cmd("tabSixIntactPpl", _fmt_float(intact.get("ppl"), 3, r"\tbd{Phase 4}")))
+
+    ko_stages = ko.get("knockout_stages") or {}
+    ko_rows: list[tuple[str, dict[str, Any] | None]] = [
+        ("AllPle", ko.get("knockout_all_ple")),
+        ("ThreeMer", ko.get("knockout_3mer_only")),
+        ("SixMer", ko.get("knockout_6mer_only")),
+        ("Early", ko_stages.get("early")),
+        ("Middle", ko_stages.get("middle")),
+        ("Late", ko_stages.get("late")),
+    ]
+    for tag, rec in ko_rows:
+        r = rec if isinstance(rec, dict) else {}
+        lines.append(_macro_cmd(f"tabSixDeltaLoss{tag}", _fmt_signed(r.get("delta_loss"), 4, r"\tbd{Phase 4}")))
+        lines.append(_macro_cmd(f"tabSixRelPpl{tag}", _fmt_pct(r.get("rel_ppl_increase_pct"), 2, False, r"\tbd{Phase 4}")))
+        lines.append(_macro_cmd(f"tabSixMotifDelta{tag}", _fmt_signed(r.get("motif_site_delta_loss"), 4, r"\tbd{Phase 4}")))
+        lines.append(_macro_cmd(f"tabSixBgDelta{tag}", _fmt_signed(r.get("bg_site_delta_loss"), 4, r"\tbd{Phase 4}")))
+        lines.append(_macro_cmd(f"tabSixExcessDelta{tag}", _fmt_signed(r.get("motif_vs_bg_excess_delta"), 4, r"\tbd{Phase 4}")))
 
     # --- Phase 3 Main 60M & Abstract Highlights ---
     lines.append("")

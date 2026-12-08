@@ -368,14 +368,15 @@ At $L = 131{,}072$\,bp with $B = 64$, $N_b = L/B = 2{,}048$, so the coarse block
 \paragraph{Pretraining Corpus and Leak-Free MLM Objective.}
 All models are pretrained from scratch on the open human reference genome primary assembly \textbf{GRCh38} ($\sim 3.1\text{B}$\,bp) using a strict chromosome-level split to prevent sequence homology leakage: chromosomes \texttt{chr1}--\texttt{chr19}, \texttt{chrX}, and \texttt{chrY} for training, \texttt{chr20}--\texttt{chr21} for validation, and \texttt{chr22} held out for testing (excluding assembly-gap chunks with $>10\%$ \texttt{N} bases). Pretraining uses BERT-style $15\%$ masked language modeling ($80\%$ \texttt{<MASK>}, $10\%$ random canonical base, $10\%$ unchanged) over canonical bases $\mathcal{B}$, with $\RCPLE$ indices computed strictly on the masked input sequence (Proposition~\ref{prop:leak}).
 
-\paragraph{Controlled Compute-Matched Five-Way Ablation (Phase 2).}
-To isolate the contribution of each architectural component cleanly, we train five models from scratch under identical data order, sequence length ($L = 4{,}096$\,bp), batch size ($64$ sequences $= 262{,}144$\,bp/step), token budget ($\sim 3.15\text{B}$\,bp, $12{,}000$ steps), optimizer (AdamW \citealp{loshchilov2019adamw}, $\beta=(0.9, 0.95)$, weight decay $0.1$, cosine LR $5\times 10^{-4} \to 5\times 10^{-5}$ with $600$-step warmup, gradient clipping $1.0$, BF16), and matched active backbone dimensions ($d = 256$ per strand, $12$ layers, $8$ heads, $\sim 28\text{M}$ active parameters):
+\paragraph{Controlled Iso-Active Five-Way Ablation and Injection-Mode Study (Phase 2).}
+To ensure strict capacity parity across fundamentally different sequence mixers (dense attention, SSM, DeltaNet, and 3:1 hybrid) without confounding FFN capacity differences, we enforce **iso-active parameter matching** (\texttt{iso\_active\_params=true}): each baseline's $\RCSwiGLU$ hidden width is aligned (to multiples of $16$) to match the 3:1 hybrid backbone's active parameter count, achieving an analytically and empirically verified active-backbone spread of only **$0.65\%$** across all five variants in \texttt{ablation\_25m.yaml} ($21.24\text{M}$--$21.38\text{M}$ active parameters; $0.84\%$ with FLA kernels) and **$0.62\%$** in the Phase~1 pilot \texttt{pilot\_8m.yaml} ($8.41\text{M}$--$8.46\text{M}$ active parameters). All variants are trained from scratch under identical GRCh38 data order, sequence length ($L = 4{,}096$\,bp), batch size ($64$ sequences $= 262{,}144$\,bp/step), token budget ($\sim 3.15\text{B}$\,bp, $12{,}000$ steps), optimizer (AdamW \citealp{loshchilov2019adamw}, $\beta=(0.9, 0.95)$, weight decay $0.1$, cosine LR $5\times 10^{-4} \to 5\times 10^{-5}$ with $600$-step warmup, gradient clipping $1.0$, BF16), and shared backbone geometry ($d = 256$ per strand, $12$ layers, $8$ heads):
 \begin{itemize}[leftmargin=1.5em, itemsep=1pt]
   \item \textbf{B1 (\texttt{Dense-BiTransformer}):} Exact RC-equivariant paired-strand Transformer using dense bidirectional SDPA with RoPE at all $12$ layers; no $\RCPLE$.
-  \item \textbf{B2 (\texttt{Bi-SSM}):} Caduceus-style exact RC-equivariant bidirectional SSM at all $12$ layers; no sparse attention; no $\RCPLE$.
+  \item \textbf{B2 (\texttt{Bi-SSM}):} Caduceus-style exact RC-equivariant bidirectional Mamba-2/SSD SSM at all $12$ layers; no sparse attention; no $\RCPLE$.
   \item \textbf{B3 (\texttt{Pure-BiDeltaNet}):} Exact RC-equivariant $\BiGDN$ at all $12$ layers; no sparse attention; no $\RCPLE$.
   \item \textbf{B4 (\texttt{Hybrid-BiDeltaNet-SA}):} 3:1 hybrid macro-block ($3\times \BiGDN + 1\times \BiBSA$, $B=64$, $K=8$); no $\RCPLE$.
-  \item \textbf{Ours (\ModelName{}):} 3:1 hybrid macro-block ($3\times \BiGDN + 1\times \BiBSA$) plus leak-free $\RCPLE$ ($k \in \{3, 6\}$, $d_{\mathrm{ple}} = 128$).
+  \item \textbf{B4+ (\texttt{DeltaKmer-InputOnly}):} Identical 3:1 hybrid backbone with \texttt{ple\_injection\_mode="input\_only"}, injecting $\RCPLE$ solely at layer $0$ entry (zero PLE tables in layers $1\dots N-1$) to isolate whether \emph{per-layer} injection outperforms standard input-level $k$-mer augmentation.
+  \item \textbf{Ours (\ModelName{}):} 3:1 hybrid macro-block ($3\times \BiGDN + 1\times \BiBSA$) plus \emph{per-layer} leak-free $\RCPLE$ (\texttt{ple\_injection\_mode="per\_layer"}, $k \in \{3, 6\}$, $d_{\mathrm{ple}} = 128$).
 \end{itemize}
 
 \paragraph{Main Model with Progressive Context Extension (Phase 3).}
@@ -387,7 +388,7 @@ We evaluate pretrained checkpoints across four standardized benchmarks:
   \item \textbf{Nucleotide Transformer Benchmark (NT-18)} \citep{dallatorre2025nt}: All $18$ regulatory genomics classification tasks spanning histone marks ($10$), promoters ($3$), enhancers ($2$), and splice sites ($3$), evaluated via Matthews Correlation Coefficient (MCC) with exact RC-invariant classification heads (Eq.~\ref{eq:cls_head}).
   \item \textbf{Genomic Benchmarks (GB-8)} \citep{gresova2023genomic}: All $8$ regulatory and coding classification tasks, evaluated via Top-1 Accuracy and Macro-F1.
   \item \textbf{Long-Range Variant Effect Prediction (VEP):} Zero-shot masked log-likelihood ratio $\mathrm{LLR}(v) = \log P(x_{\mathrm{alt}} \mid x_{\setminus v}) - \log P(x_{\mathrm{ref}} \mid x_{\setminus v})$ evaluated via AUROC across expanding context windows $L \in \{1\text{k}, 4\text{k}, 16\text{k}, 32\text{k}\}$\,bp.
-  \item \textbf{Efficiency Scaling \& $\RCPLE$ Motif Interpretability:} Forward+backward throughput ($\text{kbp/s}$) and peak CUDA VRAM ($\text{GB}$) on an NVIDIA A100 across $L \in \{1\text{k}, 4\text{k}, 16\text{k}, 32\text{k}, 64\text{k}, 131\text{k}\}$\,bp for all five variants, plus per-layer $\RCPLE$ gate norms and statistical motif enrichment ($p$-values against canonical regulatory $6$-mers).
+  \item \textbf{Efficiency Scaling, RC-Flip Consistency, Statistical Testing, and Causal $\RCPLE$ Interpretability:} Forward+backward throughput ($\text{kbp/s}$) and peak CUDA VRAM ($\text{GB}$) on an NVIDIA A100 across $L \in \{1\text{k}, 4\text{k}, 16\text{k}, 32\text{k}, 64\text{k}, 131\text{k}\}$\,bp for all five variants; empirical **RC-flip rate** (\texttt{rc\_flip\_rate}, the fraction of downstream test predictions changing under input reverse complementation, plus VEP $\max|\mathrm{LLR}(x) - \mathrm{LLR}(\RC(x))|$); rigorous **statistical significance** via paired bootstrap ($10{,}000$ resamples, $95\%$ percentile CI) and exact Wilcoxon signed-rank tests (exact $O(n^3)$ dynamic-programming null distribution for untied $n \le 25$, covering NT-18 and GB-8); and both statistical motif enrichment and **causal layer-knockout interventions** on learned $\RCPLE$ tables.
 \end{enumerate}
 All GPU training and evaluation strictly adhere to a hard compute budget of $\le 2{,}500$ Google Colab units, with every session logged transparently.
 
@@ -395,17 +396,17 @@ All GPU training and evaluation strictly adhere to a hard compute budget of $\le
 \section{Results}
 \label{sec:results}
 
-\emph{Note on scientific integrity:} All numerical cells in Tables~\ref{tab:ablation}--\ref{tab:motifs} are auto-populated exclusively from verified JSON logs in \texttt{experiments/logs/*.json} via \texttt{scripts/make\_figures.py --tables}. Metrics for pending experimental phases are explicitly marked \tbd{Phase X}.
+\emph{Note on scientific integrity:} All numerical cells in Tables~\ref{tab:ablation}--\ref{tab:knockout} are auto-populated exclusively from verified JSON logs in \texttt{experiments/logs/*.json} via \texttt{scripts/make\_figures.py --tables}. Metrics for pending experimental phases are explicitly marked \tbd{Phase X}.
 
-\subsection{Controlled Compute-Matched Architecture Ablation}
+\subsection{Controlled Iso-Active Architecture Ablation}
 \label{sec:ablation_results}
 
-Table~\ref{tab:ablation} compares the five compute-matched $28\text{M}$-parameter variants trained under identical GRCh38 data order and token budgets, isolating the effects of delta-rule recurrence ($\text{B2} \to \text{B3}$), periodic 3:1 block-sparse attention ($\text{B3} \to \text{B4}$), and per-layer collision-free $\RCPLE$ ($\text{B4} \to \text{\ModelName{}}$). Training dynamics are visualized in Figure~\ref{fig:pretrain}.
+Table~\ref{tab:ablation} compares the iso-active parameter-matched variants ($\le 0.65\%$ active-backbone parameter spread across B1--B4 and \ModelName{}) trained under identical GRCh38 data order and token budgets, isolating the effects of delta-rule recurrence ($\text{B2} \to \text{B3}$), periodic 3:1 block-sparse attention ($\text{B3} \to \text{B4}$), input-only vs.\ per-layer $\RCPLE$ ($\text{B4} \to \text{B4+} \to \text{\ModelName{}}$). Training dynamics are visualized in Figure~\ref{fig:pretrain}.
 
 \begin{table}[t]
   \centering
   \small
-  \caption{\textbf{Controlled compute-matched ablation (Phase 2, $\sim 28\text{M}$ active backbone params, $L=4{,}096$\,bp on GRCh38).} All five variants are exact RC-equivariant and share identical data splits, batch size, optimizer, and LR schedule. Active backbone parameters exclude static $\RCPLE$ lookup tables.}
+  \caption{\textbf{Controlled iso-active ablation (Phase 2, $21.2\text{M}$--$21.4\text{M}$ active backbone params, $\le 0.65\%$ spread, $L=4{,}096$\,bp on GRCh38).} All variants are exact RC-equivariant and share identical data splits, batch size, optimizer, and LR schedule. Active backbone parameters exclude static $\RCPLE$ lookup tables; B4+ tests \texttt{ple\_injection\_mode="input\_only"} (layer $0$ only) against full per-layer $\RCPLE$.}
   \label{tab:ablation}
   \resizebox{\textwidth}{!}{%
   \begin{tabular}{@{}llccccccc@{}}
@@ -416,8 +417,9 @@ Table~\ref{tab:ablation} compares the five compute-matched $28\text{M}$-paramete
     B2 & \texttt{Bi-SSM (Caduceus-like)} & \tabOneActiveBtwo{} & \tabOnePleBtwo{} & \tabOneTokensBtwo{} & \tabOneValPplBtwo{} & \tabOneNtMccBtwo{} & \tabOneGbAccBtwo{} & \tabOneThrBtwo{} \\
     B3 & \texttt{Pure-BiDeltaNet} & \tabOneActiveBthree{} & \tabOnePleBthree{} & \tabOneTokensBthree{} & \tabOneValPplBthree{} & \tabOneNtMccBthree{} & \tabOneGbAccBthree{} & \tabOneThrBthree{} \\
     B4 & \texttt{Hybrid-BiDeltaNet-SA (3:1)} & \tabOneActiveBfour{} & \tabOnePleBfour{} & \tabOneTokensBfour{} & \tabOneValPplBfour{} & \tabOneNtMccBfour{} & \tabOneGbAccBfour{} & \tabOneThrBfour{} \\
+    B4+ & \texttt{DeltaKmer (Input-Only PLE)} & \tabOneActiveInputPle{} & \tabOnePleInputPle{} & \tabOneTokensInputPle{} & \tabOneValPplInputPle{} & \tabOneNtMccInputPle{} & \tabOneGbAccInputPle{} & \tabOneThrInputPle{} \\
     \midrule
-    \textbf{Ours} & \textbf{\ModelName{} (3:1 + $\RCPLE$)} & \tabOneActiveDeltakmer{} & \tabOnePleDeltakmer{} & \tabOneTokensDeltakmer{} & \tabOneValPplDeltakmer{} & \tabOneNtMccDeltakmer{} & \tabOneGbAccDeltakmer{} & \tabOneThrDeltakmer{} \\
+    \textbf{Ours} & \textbf{\ModelName{} (3:1 + Per-Layer $\RCPLE$)} & \tabOneActiveDeltakmer{} & \tabOnePleDeltakmer{} & \tabOneTokensDeltakmer{} & \tabOneValPplDeltakmer{} & \tabOneNtMccDeltakmer{} & \tabOneGbAccDeltakmer{} & \tabOneThrDeltakmer{} \\
     \bottomrule
   \end{tabular}%
   }
@@ -445,23 +447,27 @@ Table~\ref{tab:downstream} summarizes downstream fine-tuning performance across 
 \begin{table}[t]
   \centering
   \small
-  \caption{\textbf{Downstream regulatory genomics benchmarks (Phase 4).} Nucleotide Transformer (NT-18) reports macro-averaged MCC per category and overall; Genomic Benchmarks (GB-8) reports macro-averaged Top-1 Accuracy and Macro-F1.}
+  \caption{\textbf{Downstream regulatory genomics benchmarks, empirical RC-flip consistency, and statistical significance (Phase 4).} NT-18 reports macro-averaged MCC per category and overall; GB-8 reports Top-1 Accuracy and Macro-F1; RC-Flip reports the empirical percentage of test predictions changing under input reverse complementation (exact RC-invariant models achieve $0.00\%$). Bottom rows report paired bootstrap $95\%$ CI and exact Wilcoxon signed-rank two-sided $p$-values comparing \ModelName{}-60M against the strongest baseline.}
   \label{tab:downstream}
   \resizebox{\textwidth}{!}{%
-  \begin{tabular}{@{}lccccccc@{}}
+  \begin{tabular}{@{}lccccccccc@{}}
     \toprule
-    & \multicolumn{5}{c}{\textbf{Nucleotide Transformer (18 Tasks, MCC $\uparrow$)}} & \multicolumn{2}{c}{\textbf{Genomic Benchmarks (8 Tasks)}} \\
-    \cmidrule(lr){2-6} \cmidrule(lr){7-8}
-    Model & Histone (10) & Promoter (3) & Enhancer (2) & Splice (3) & \textbf{NT-18 Avg} & Top-1 Acc $\uparrow$ & Macro-F1 $\uparrow$ \\
+    & \multicolumn{6}{c}{\textbf{Nucleotide Transformer (18 Tasks, MCC $\uparrow$)}} & \multicolumn{3}{c}{\textbf{Genomic Benchmarks (8 Tasks)}} \\
+    \cmidrule(lr){2-7} \cmidrule(lr){8-10}
+    Model & Histone (10) & Promoter (3) & Enhancer (2) & Splice (3) & \textbf{NT-18 Avg} & RC-Flip $\downarrow$ & Top-1 Acc $\uparrow$ & Macro-F1 $\uparrow$ & RC-Flip $\downarrow$ \\
     \midrule
-    \multicolumn{8}{l}{\textit{Internal Compute-Matched Baselines (28M, Phase 2/4)}} \\
-    B1: \texttt{Dense-BiTransformer} & \tbd{Phase 4} & \tbd{Phase 4} & \tbd{Phase 4} & \tbd{Phase 4} & \tabOneNtMccBone{} & \tabOneGbAccBone{} & \tbd{Phase 4} \\
-    B2: \texttt{Bi-SSM (Caduceus-like)} & \tbd{Phase 4} & \tbd{Phase 4} & \tbd{Phase 4} & \tbd{Phase 4} & \tabOneNtMccBtwo{} & \tabOneGbAccBtwo{} & \tbd{Phase 4} \\
-    B3: \texttt{Pure-BiDeltaNet} & \tbd{Phase 4} & \tbd{Phase 4} & \tbd{Phase 4} & \tbd{Phase 4} & \tabOneNtMccBthree{} & \tabOneGbAccBthree{} & \tbd{Phase 4} \\
-    B4: \texttt{Hybrid-BiDeltaNet-SA} & \tbd{Phase 4} & \tbd{Phase 4} & \tbd{Phase 4} & \tbd{Phase 4} & \tabOneNtMccBfour{} & \tabOneGbAccBfour{} & \tbd{Phase 4} \\
+    \multicolumn{10}{l}{\textit{Internal Iso-Active Baselines ($21.3\text{M}$, Phase 2/4)}} \\
+    B1: \texttt{Dense-BiTransformer} & \tbd{Phase 4} & \tbd{Phase 4} & \tbd{Phase 4} & \tbd{Phase 4} & \tabOneNtMccBone{} & \tbd{Phase 4} & \tabOneGbAccBone{} & \tbd{Phase 4} & \tbd{Phase 4} \\
+    B2: \texttt{Bi-SSM (Caduceus-like)} & \tbd{Phase 4} & \tbd{Phase 4} & \tbd{Phase 4} & \tbd{Phase 4} & \tabOneNtMccBtwo{} & \tbd{Phase 4} & \tabOneGbAccBtwo{} & \tbd{Phase 4} & \tbd{Phase 4} \\
+    B3: \texttt{Pure-BiDeltaNet} & \tbd{Phase 4} & \tbd{Phase 4} & \tbd{Phase 4} & \tbd{Phase 4} & \tabOneNtMccBthree{} & \tbd{Phase 4} & \tabOneGbAccBthree{} & \tbd{Phase 4} & \tbd{Phase 4} \\
+    B4: \texttt{Hybrid-BiDeltaNet-SA} & \tbd{Phase 4} & \tbd{Phase 4} & \tbd{Phase 4} & \tbd{Phase 4} & \tabOneNtMccBfour{} & \tbd{Phase 4} & \tabOneGbAccBfour{} & \tbd{Phase 4} & \tbd{Phase 4} \\
     \midrule
-    \multicolumn{8}{l}{\textit{Main Long-Context Model (Phase 3/4)}} \\
-    \textbf{\ModelName{}-60M (Ours)} & \tabTwoNtHistone{} & \tabTwoNtPromoter{} & \tabTwoNtEnhancer{} & \tabTwoNtSplice{} & \tabTwoNtAvg{} & \tabTwoGbAcc{} & \tabTwoGbFone{} \\
+    \multicolumn{10}{l}{\textit{Main Long-Context Model (Phase 3/4)}} \\
+    \textbf{\ModelName{}-60M (Ours)} & \tabTwoNtHistone{} & \tabTwoNtPromoter{} & \tabTwoNtEnhancer{} & \tabTwoNtSplice{} & \tabTwoNtAvg{} & \tabTwoNtRcFlip{} & \tabTwoGbAcc{} & \tabTwoGbFone{} & \tabTwoGbRcFlip{} \\
+    \midrule
+    \multicolumn{10}{l}{\textit{Paired Statistical Significance vs.\ Best Baseline (10k Bootstrap 95\% CI / Exact Wilcoxon $p$)}} \\
+    \multicolumn{1}{l}{$\Delta$ (Bootstrap 95\% CI)} & \multicolumn{6}{c}{\tabTwoNtBootCi{}} & \multicolumn{3}{c}{\tabTwoGbBootCi{}} \\
+    \multicolumn{1}{l}{Exact Wilcoxon $p$-value} & \multicolumn{6}{c}{\tabTwoNtWilcoxonP{}} & \multicolumn{3}{c}{\tabTwoGbWilcoxonP{}} \\
     \bottomrule
   \end{tabular}%
   }
@@ -470,22 +476,22 @@ Table~\ref{tab:downstream} summarizes downstream fine-tuning performance across 
 \subsection{Long-Range Variant Effect Prediction}
 \label{sec:vep_results}
 
-To evaluate whether periodic block-sparse global attention and delta-rule memory translate into improved long-range biological reasoning, Table~\ref{tab:vep} reports zero-shot masked log-likelihood ratio (LLR) AUROC as the flanking genomic context expands from $1$\,kbp to $32$\,kbp.
+To evaluate whether periodic block-sparse global attention and delta-rule memory translate into improved long-range biological reasoning, Table~\ref{tab:vep} reports zero-shot masked log-likelihood ratio (LLR) AUROC as the flanking genomic context expands from $1$\,kbp to $32$\,kbp, alongside the empirical maximum RC-flip LLR discrepancy $\max|\mathrm{LLR}(x) - \mathrm{LLR}(\RC(x))|$.
 
 \begin{table}[t]
   \centering
   \small
-  \caption{\textbf{Long-Range Variant Effect Prediction (Phase 4).} Zero-shot masked log-likelihood ratio (LLR) AUROC ($\uparrow$) across expanding genomic context lengths ($1\text{k} \to 32\text{k}$\,bp).}
+  \caption{\textbf{Long-Range Variant Effect Prediction (Phase 4).} Zero-shot masked log-likelihood ratio (LLR) AUROC ($\uparrow$) across expanding genomic context lengths ($1\text{k} \to 32\text{k}$\,bp) and empirical maximum RC-flip LLR discrepancy ($\downarrow$).}
   \label{tab:vep}
-  \begin{tabular}{@{}lcccc@{}}
+  \begin{tabular}{@{}lccccc@{}}
     \toprule
-    Model Variant & 1{,}024\,bp & 4{,}096\,bp & 16{,}384\,bp & 32{,}768\,bp \\
+    Model Variant & 1{,}024\,bp & 4{,}096\,bp & 16{,}384\,bp & 32{,}768\,bp & Max $|\Delta\mathrm{LLR}_{\mathrm{RC}}|$ $\downarrow$ \\
     \midrule
-    B1: \texttt{Dense-BiTransformer} & \tabThreeVepBoneOneK{} & \tabThreeVepBoneFourK{} & \tabThreeVepBoneSixteenK{} & \tabThreeVepBoneThirtyTwoK{} \\
-    B2: \texttt{Bi-SSM (Caduceus-like)} & \tabThreeVepBtwoOneK{} & \tabThreeVepBtwoFourK{} & \tabThreeVepBtwoSixteenK{} & \tabThreeVepBtwoThirtyTwoK{} \\
-    B3: \texttt{Pure-BiDeltaNet} & \tabThreeVepBthreeOneK{} & \tabThreeVepBthreeFourK{} & \tabThreeVepBthreeSixteenK{} & \tabThreeVepBthreeThirtyTwoK{} \\
-    B4: \texttt{Hybrid-BiDeltaNet-SA} & \tabThreeVepBfourOneK{} & \tabThreeVepBfourFourK{} & \tabThreeVepBfourSixteenK{} & \tabThreeVepBfourThirtyTwoK{} \\
-    \textbf{\ModelName{} (Ours)} & \tabThreeVepDeltakmerOneK{} & \tabThreeVepDeltakmerFourK{} & \tabThreeVepDeltakmerSixteenK{} & \tabThreeVepDeltakmerThirtyTwoK{} \\
+    B1: \texttt{Dense-BiTransformer} & \tabThreeVepBoneOneK{} & \tabThreeVepBoneFourK{} & \tabThreeVepBoneSixteenK{} & \tabThreeVepBoneThirtyTwoK{} & \tabThreeVepRcDiffBone{} \\
+    B2: \texttt{Bi-SSM (Caduceus-like)} & \tabThreeVepBtwoOneK{} & \tabThreeVepBtwoFourK{} & \tabThreeVepBtwoSixteenK{} & \tabThreeVepBtwoThirtyTwoK{} & \tabThreeVepRcDiffBtwo{} \\
+    B3: \texttt{Pure-BiDeltaNet} & \tabThreeVepBthreeOneK{} & \tabThreeVepBthreeFourK{} & \tabThreeVepBthreeSixteenK{} & \tabThreeVepBthreeThirtyTwoK{} & \tabThreeVepRcDiffBthree{} \\
+    B4: \texttt{Hybrid-BiDeltaNet-SA} & \tabThreeVepBfourOneK{} & \tabThreeVepBfourFourK{} & \tabThreeVepBfourSixteenK{} & \tabThreeVepBfourThirtyTwoK{} & \tabThreeVepRcDiffBfour{} \\
+    \textbf{\ModelName{} (Ours)} & \tabThreeVepDeltakmerOneK{} & \tabThreeVepDeltakmerFourK{} & \tabThreeVepDeltakmerSixteenK{} & \tabThreeVepDeltakmerThirtyTwoK{} & \tabThreeVepRcDiffDeltakmer{} \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -544,15 +550,20 @@ Table~\ref{tab:efficiency} and Figure~\ref{fig:efficiency} measure forward+backw
 \end{figure}
 
 % =============================================================================
-\section{Biological Interpretability of $\RCPLE$ Tables}
+\section{Biological Interpretability and Causal Attribution of $\RCPLE$}
 \label{sec:interpretability}
 
-Because every layer $\ell$ in \ModelName{} learns dedicated, collision-free $3$-mer ($64$ entries) and $6$-mer ($4{,}096$ entries) embedding tables $E_{\ell,k}$ modulated by per-layer channel gates $\gamma_\ell$, the model exposes a directly readable window into which genomic sequence motifs are memorized at each depth. Following pretraining, we inspect the mean gate magnitude $\frac{1}{d}\|\gamma_\ell\|_1$ and the top-norm $6$-mer embeddings $\|E_{\ell,6}[m]\|_2$ across early, middle, and late layer bands, testing statistical enrichment against canonical regulatory motifs (TATA box \texttt{TATAAA}, poly-A signal \texttt{AATAAA}, $5'$ splice donor \texttt{GTAAGT}, CpG repeat \texttt{CGCGCG}, Sp1/GC box \texttt{GGGCGG}, CAAT box \texttt{CCAATC}, CREB core \texttt{TGACGT}, Kozak consensus, and CTCF core motifs). Results are summarized in Table~\ref{tab:motifs} and Figure~\ref{fig:motifs}.
+Because every layer $\ell$ in \ModelName{} learns dedicated, collision-free $3$-mer ($64$ entries; $32$ canonical RC pairs) and $6$-mer ($4{,}096$ entries; $2{,}080$ canonical RC pairs) embedding tables $E_{\ell,k}$ modulated by per-layer channel gates $\gamma_\ell$, the model exposes a directly readable and causally intervenable window into genomic motif processing across network depth.
+
+\subsection{Depth-Resolved Canonical Motif Enrichment}
+\label{sec:motif_enrichment}
+
+We inspect the mean gate magnitude $\frac{1}{d}\|\gamma_\ell\|_1$ and canonical $6$-mer embedding $\ell_2$ norms across early, middle, and late layer bands, testing statistical enrichment via exact hypergeometric tests, tie-corrected Mann--Whitney $U$ AUROC, Monte Carlo permutation tests ($5{,}000$ permutations), and Benjamini--Hochberg FDR correction against nine canonical regulatory $6$-mer motif families (TATA box \texttt{TATAAA}, poly-A signal \texttt{AATAAA}, $5'$ splice donor \texttt{GTAAGT}, $3'$ splice acceptor, CpG repeat \texttt{CGCGCG}, Sp1/GC box \texttt{GGGCGG}, CAAT box \texttt{CCAATC}, Kozak consensus, and CTCF core motifs). Results are summarized in Table~\ref{tab:motifs} and Figure~\ref{fig:motifs}(a--b).
 
 \begin{table}[t]
   \centering
   \small
-  \caption{\textbf{Biological motif enrichment in learned $\RCPLE$ $6$-mer tables across network depth (Phase 4).} Mean gate magnitude, top-weighted $6$-mers, matched canonical biological motifs, and exact enrichment $p$-values.}
+  \caption{\textbf{Biological motif enrichment in learned $\RCPLE$ $6$-mer tables across network depth (Phase 4).} Mean gate magnitude, top-weighted canonical $6$-mers, matched regulatory motif families, and exact enrichment $p$-values.}
   \label{tab:motifs}
   \resizebox{\textwidth}{!}{%
   \begin{tabular}{@{}lcccc@{}}
@@ -567,17 +578,44 @@ Because every layer $\ell$ in \ModelName{} learns dedicated, collision-free $3$-
   }
 \end{table}
 
+\subsection{Causal $\RCPLE$ Layer-Knockout and Motif-Site Attribution}
+\label{sec:causal_knockout}
+
+Weight-norm enrichment alone is correlational and does not prove that downstream predictions actively rely on $\RCPLE$ representations. To establish \emph{causal} biological utility, we perform controlled gate and scale knockouts on fixed paired validation MLM batches (\texttt{scripts/analyze\_kmer\_ple.py --knockout-eval}), zeroing out (i)~all $\RCPLE$ gates simultaneously, (ii)~$3$-mer tables only, (iii)~$6$-mer tables only, (iv)~early, middle, or late layer-band gates, and (v)~each individual layer gate $\gamma_\ell$ in turn while holding all backbone weights fixed. Crucially, we stratify masked nucleotide loss deltas $\Delta\mathcal{L} = \mathcal{L}_{\mathrm{ko}} - \mathcal{L}_{\mathrm{intact}}$ between masked positions lying inside canonical regulatory motifs versus non-motif background sites, measuring the motif-vs-background excess degradation $\Delta_{\mathrm{excess}} = \Delta\mathcal{L}_{\mathrm{motif}} - \Delta\mathcal{L}_{\mathrm{bg}}$. A positive $\Delta_{\mathrm{excess}}$ directly demonstrates that $\RCPLE$ tables causally specialize in predicting regulatory motif nucleotides beyond generic sequence composition. Results are reported in Table~\ref{tab:knockout} and Figure~\ref{fig:motifs}(c).
+
+\begin{table}[t]
+  \centering
+  \small
+  \caption{\textbf{Causal $\RCPLE$ knockout and motif-site attribution on held-out validation MLM batches (Phase 4).} Intact model validation MLM loss is \tabSixIntactLoss{} (perplexity \tabSixIntactPpl{}). Positive $\Delta\text{Loss}$ and positive Motif-vs-BG Excess $\Delta$ indicate causal reliance on $\RCPLE$ specifically at biological regulatory motif sites.}
+  \label{tab:knockout}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{@{}lccccc@{}}
+    \toprule
+    Knockout Intervention & $\Delta\text{MLM Loss}$ & Rel.\ PPL $\Delta$ (\%) & Motif-Site $\Delta\text{Loss}$ & BG-Site $\Delta\text{Loss}$ & Motif-vs-BG Excess $\Delta$ \\
+    \midrule
+    All $\RCPLE$ Gates & \tabSixDeltaLossAllPle{} & \tabSixRelPplAllPle{} & \tabSixMotifDeltaAllPle{} & \tabSixBgDeltaAllPle{} & \tabSixExcessDeltaAllPle{} \\
+    $3$-mer Tables Only & \tabSixDeltaLossThreeMer{} & \tabSixRelPplThreeMer{} & \tabSixMotifDeltaThreeMer{} & \tabSixBgDeltaThreeMer{} & \tabSixExcessDeltaThreeMer{} \\
+    $6$-mer Tables Only & \tabSixDeltaLossSixMer{} & \tabSixRelPplSixMer{} & \tabSixMotifDeltaSixMer{} & \tabSixBgDeltaSixMer{} & \tabSixExcessDeltaSixMer{} \\
+    \midrule
+    Early-Layer Band & \tabSixDeltaLossEarly{} & \tabSixRelPplEarly{} & \tabSixMotifDeltaEarly{} & \tabSixBgDeltaEarly{} & \tabSixExcessDeltaEarly{} \\
+    Middle-Layer Band & \tabSixDeltaLossMiddle{} & \tabSixRelPplMiddle{} & \tabSixMotifDeltaMiddle{} & \tabSixBgDeltaMiddle{} & \tabSixExcessDeltaMiddle{} \\
+    Late-Layer Band & \tabSixDeltaLossLate{} & \tabSixRelPplLate{} & \tabSixMotifDeltaLate{} & \tabSixBgDeltaLate{} & \tabSixExcessDeltaLate{} \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
 \begin{figure}[t]
   \centering
   \IfFileExists{figures/fig5_rc_ple_motifs.pdf}{%
-    \includegraphics[width=0.95\textwidth]{figures/fig5_rc_ple_motifs.pdf}%
+    \includegraphics[width=\textwidth]{figures/fig5_rc_ple_motifs.pdf}%
   }{%
     \fbox{\parbox{0.92\textwidth}{\centering\vspace{0.9em}
-    \textbf{Figure 5: Layer-Wise $\RCPLE$ Gate Magnitudes \& Canonical Motif Heatmap} --- \tbd{Phase 4}\\[0.3em]
+    \textbf{Figure 5: $\RCPLE$ Gate Magnitudes, Motif Heatmap \& Causal Layer Knockout} --- \tbd{Phase 4}\\[0.3em]
     Auto-generated from \texttt{experiments/logs/motif\_ple.json} via \texttt{scripts/make\_figures.py}.
     \vspace{0.9em}}}%
   }
-  \caption{\textbf{Depth-resolved interpretability of $\RCPLE$.} (a)~Learned per-layer gate magnitudes $|\gamma_\ell|$ across network depth. (b)~Embedding $\ell_2$ norms of canonical regulatory $6$-mers across layers, revealing hierarchical specialization from low-level composition to regulatory grammar.}
+  \caption{\textbf{Depth-resolved interpretability and causal attribution of $\RCPLE$.} (a)~Learned per-layer gate magnitudes $|\gamma_\ell|$ across network depth. (b)~Mean $z$-scored enrichment of canonical regulatory $6$-mer motif families across layers. (c)~Causal per-layer $\RCPLE$ gate-knockout $\Delta\text{MLM Loss}$ stratified by canonical regulatory motif sites versus background genomic positions.}
   \label{fig:motifs}
 \end{figure}
 
@@ -628,6 +666,7 @@ Table~\ref{tab:configs} lists the exact architectural and optimization hyperpara
     Sparse attention interval & Every 4th layer & Every 4th layer & Every 4th layer & Every 4th layer \\
     Block size $B$ / Top-$K$ blocks & 64 / 4 & 64 / 6 & 64 / 8 & 64 / 12 \\
     $\RCPLE$ scales $\mathcal{K}$ / $d_{\mathrm{ple}}$ & $\{3, 6\}$ / 64 & $\{3, 6\}$ / 64 & $\{3, 6\}$ / 128 & $\{3, 6\}$ / 192 \\
+    Iso-active FFN matching / PLE mode & \texttt{true} / \texttt{per\_layer} & \texttt{true} ($0.62\%$) / \texttt{per\_layer} & \texttt{true} ($0.65\%$) / \texttt{per\_layer}, \texttt{input\_only} & \texttt{true} / \texttt{per\_layer} \\
     SwiGLU MLP ratio & 2.667 & 2.667 & 2.667 & 2.667 \\
     Sequence length $L$ & 1{,}024 & 4{,}096 & 4{,}096 & 4{,}096 $\to$ 16{,}384 $\to$ 32{,}768 \\
     Effective batch (bp/step) & 16{,}384 & 131{,}072 & 262{,}144 & 262{,}144 \\

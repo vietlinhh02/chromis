@@ -3,7 +3,7 @@
 % Scientific integrity rule: every numeric value comes strictly from real JSON logs;
 % pending runs are explicitly marked via \tbd{Phase X}.
 
-% --- Table 1: Controlled 28M Architecture Ablation (Phase 2) ---
+% --- Table 1: Controlled Iso-Active Architecture Ablation (Phase 2) ---
 \newcommand{\tabOneActiveBone}{\tbd{Phase 2}}
 \newcommand{\tabOnePleBone}{0}
 \newcommand{\tabOneTokensBone}{\tbd{Phase 2}}
@@ -32,6 +32,13 @@
 \newcommand{\tabOneNtMccBfour}{\tbd{Phase 2/4}}
 \newcommand{\tabOneGbAccBfour}{\tbd{Phase 4}}
 \newcommand{\tabOneThrBfour}{\tbd{Phase 2/4}}
+\newcommand{\tabOneActiveInputPle}{\tbd{Phase 2}}
+\newcommand{\tabOnePleInputPle}{\tbd{Phase 2}}
+\newcommand{\tabOneTokensInputPle}{\tbd{Phase 2}}
+\newcommand{\tabOneValPplInputPle}{\tbd{Phase 2}}
+\newcommand{\tabOneNtMccInputPle}{\tbd{Phase 2/4}}
+\newcommand{\tabOneGbAccInputPle}{\tbd{Phase 4}}
+\newcommand{\tabOneThrInputPle}{\tbd{Phase 2/4}}
 \newcommand{\tabOneActiveDeltakmer}{\tbd{Phase 2}}
 \newcommand{\tabOnePleDeltakmer}{\tbd{Phase 2}}
 \newcommand{\tabOneTokensDeltakmer}{\tbd{Phase 2}}
@@ -40,36 +47,47 @@
 \newcommand{\tabOneGbAccDeltakmer}{\tbd{Phase 4}}
 \newcommand{\tabOneThrDeltakmer}{\tbd{Phase 2/4}}
 
-% --- Table 2: Downstream Regulatory Genomics (NT-18 & GB-8, Phase 4) ---
+% --- Table 2: Downstream Regulatory Genomics, RC-Flip & Significance (Phase 4) ---
 \newcommand{\tabTwoNtHistone}{\tbd{Phase 4}}
 \newcommand{\tabTwoNtPromoter}{\tbd{Phase 4}}
 \newcommand{\tabTwoNtEnhancer}{\tbd{Phase 4}}
 \newcommand{\tabTwoNtSplice}{\tbd{Phase 4}}
 \newcommand{\tabTwoNtAvg}{\tbd{Phase 4}}
+\newcommand{\tabTwoNtRcFlip}{\tbd{Phase 4}}
 \newcommand{\tabTwoGbAcc}{\tbd{Phase 4}}
 \newcommand{\tabTwoGbFone}{\tbd{Phase 4}}
+\newcommand{\tabTwoGbRcFlip}{\tbd{Phase 4}}
+\newcommand{\tabTwoNtBootCi}{\tbd{Phase 4}}
+\newcommand{\tabTwoNtWilcoxonP}{\tbd{Phase 4}}
+\newcommand{\tabTwoGbBootCi}{\tbd{Phase 4}}
+\newcommand{\tabTwoGbWilcoxonP}{\tbd{Phase 4}}
 
 % --- Table 3: Long-Range Variant Effect Prediction (Zero-Shot LLR AUROC, Phase 4) ---
 \newcommand{\tabThreeVepBoneOneK}{\tbd{Phase 4}}
 \newcommand{\tabThreeVepBoneFourK}{\tbd{Phase 4}}
 \newcommand{\tabThreeVepBoneSixteenK}{\tbd{Phase 4}}
 \newcommand{\tabThreeVepBoneThirtyTwoK}{\tbd{Phase 4}}
+\newcommand{\tabThreeVepRcDiffBone}{\tbd{Phase 4}}
 \newcommand{\tabThreeVepBtwoOneK}{\tbd{Phase 4}}
 \newcommand{\tabThreeVepBtwoFourK}{\tbd{Phase 4}}
 \newcommand{\tabThreeVepBtwoSixteenK}{\tbd{Phase 4}}
 \newcommand{\tabThreeVepBtwoThirtyTwoK}{\tbd{Phase 4}}
+\newcommand{\tabThreeVepRcDiffBtwo}{\tbd{Phase 4}}
 \newcommand{\tabThreeVepBthreeOneK}{\tbd{Phase 4}}
 \newcommand{\tabThreeVepBthreeFourK}{\tbd{Phase 4}}
 \newcommand{\tabThreeVepBthreeSixteenK}{\tbd{Phase 4}}
 \newcommand{\tabThreeVepBthreeThirtyTwoK}{\tbd{Phase 4}}
+\newcommand{\tabThreeVepRcDiffBthree}{\tbd{Phase 4}}
 \newcommand{\tabThreeVepBfourOneK}{\tbd{Phase 4}}
 \newcommand{\tabThreeVepBfourFourK}{\tbd{Phase 4}}
 \newcommand{\tabThreeVepBfourSixteenK}{\tbd{Phase 4}}
 \newcommand{\tabThreeVepBfourThirtyTwoK}{\tbd{Phase 4}}
+\newcommand{\tabThreeVepRcDiffBfour}{\tbd{Phase 4}}
 \newcommand{\tabThreeVepDeltakmerOneK}{\tbd{Phase 4}}
 \newcommand{\tabThreeVepDeltakmerFourK}{\tbd{Phase 4}}
 \newcommand{\tabThreeVepDeltakmerSixteenK}{\tbd{Phase 4}}
 \newcommand{\tabThreeVepDeltakmerThirtyTwoK}{\tbd{Phase 4}}
+\newcommand{\tabThreeVepRcDiffDeltakmer}{\tbd{Phase 4}}
 
 % --- Table 4: Systems Efficiency Scaling (1k-131k bp, A100, Phase 4) ---
 \newcommand{\tabFourEffBoneOneK}{\tbd{Phase 4}}
@@ -116,6 +134,40 @@
 \newcommand{\tabFiveTopKmersLate}{\tbd{Phase 4}}
 \newcommand{\tabFiveMotifsLate}{\tbd{Phase 4}}
 \newcommand{\tabFivePvalLate}{\tbd{Phase 4}}
+
+% --- Table 6: Causal RC-PLE Knockout & Motif-Site Attribution (Phase 4) ---
+\newcommand{\tabSixIntactLoss}{\tbd{Phase 4}}
+\newcommand{\tabSixIntactPpl}{\tbd{Phase 4}}
+\newcommand{\tabSixDeltaLossAllPle}{\tbd{Phase 4}}
+\newcommand{\tabSixRelPplAllPle}{\tbd{Phase 4}}
+\newcommand{\tabSixMotifDeltaAllPle}{\tbd{Phase 4}}
+\newcommand{\tabSixBgDeltaAllPle}{\tbd{Phase 4}}
+\newcommand{\tabSixExcessDeltaAllPle}{\tbd{Phase 4}}
+\newcommand{\tabSixDeltaLossThreeMer}{\tbd{Phase 4}}
+\newcommand{\tabSixRelPplThreeMer}{\tbd{Phase 4}}
+\newcommand{\tabSixMotifDeltaThreeMer}{\tbd{Phase 4}}
+\newcommand{\tabSixBgDeltaThreeMer}{\tbd{Phase 4}}
+\newcommand{\tabSixExcessDeltaThreeMer}{\tbd{Phase 4}}
+\newcommand{\tabSixDeltaLossSixMer}{\tbd{Phase 4}}
+\newcommand{\tabSixRelPplSixMer}{\tbd{Phase 4}}
+\newcommand{\tabSixMotifDeltaSixMer}{\tbd{Phase 4}}
+\newcommand{\tabSixBgDeltaSixMer}{\tbd{Phase 4}}
+\newcommand{\tabSixExcessDeltaSixMer}{\tbd{Phase 4}}
+\newcommand{\tabSixDeltaLossEarly}{\tbd{Phase 4}}
+\newcommand{\tabSixRelPplEarly}{\tbd{Phase 4}}
+\newcommand{\tabSixMotifDeltaEarly}{\tbd{Phase 4}}
+\newcommand{\tabSixBgDeltaEarly}{\tbd{Phase 4}}
+\newcommand{\tabSixExcessDeltaEarly}{\tbd{Phase 4}}
+\newcommand{\tabSixDeltaLossMiddle}{\tbd{Phase 4}}
+\newcommand{\tabSixRelPplMiddle}{\tbd{Phase 4}}
+\newcommand{\tabSixMotifDeltaMiddle}{\tbd{Phase 4}}
+\newcommand{\tabSixBgDeltaMiddle}{\tbd{Phase 4}}
+\newcommand{\tabSixExcessDeltaMiddle}{\tbd{Phase 4}}
+\newcommand{\tabSixDeltaLossLate}{\tbd{Phase 4}}
+\newcommand{\tabSixRelPplLate}{\tbd{Phase 4}}
+\newcommand{\tabSixMotifDeltaLate}{\tbd{Phase 4}}
+\newcommand{\tabSixBgDeltaLate}{\tbd{Phase 4}}
+\newcommand{\tabSixExcessDeltaLate}{\tbd{Phase 4}}
 
 % --- Abstract & Phase 3 Main Model Highlights ---
 \newcommand{\absValPplMain}{\tbd{Phase 3}}
