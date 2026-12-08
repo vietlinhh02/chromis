@@ -1,0 +1,261 @@
+{
+  "phase": "phase1",
+  "started_utc": "2026-12-08T17:45:47Z",
+  "pip_install_sec": 3.74,
+  "environment": {
+    "gpu_name": "NVIDIA L4",
+    "gpu_vram_gb": 22.03,
+    "compute_capability": "8.9",
+    "bf16_native_supported": true,
+    "torch_version": "2.14.1+cu130",
+    "cuda_version": "13.0",
+    "triton_version": "3.8.0",
+    "fla_version": "0.6.1"
+  },
+  "pytest_l4": {
+    "returncode": 0,
+    "elapsed_sec": 182.55,
+    "tail": "tests/test_model_torch.py::test_ple_input_only_ablation_mode[128] PASSED [ 81%]\ntests/test_model_torch.py::test_analytic_param_estimate_matches_torch_exact[transformer] PASSED [ 83%]\ntests/test_model_torch.py::test_analytic_param_estimate_matches_torch_exact[bi_ssm] PASSED [ 86%]\ntests/test_model_torch.py::test_analytic_param_estimate_matches_torch_exact[pure_deltanet] PASSED [ 89%]\ntests/test_model_torch.py::test_analytic_param_estimate_matches_torch_exact[hybrid_no_ple] PASSED [ 91%]\ntests/test_model_torch.py::test_analytic_param_estimate_matches_torch_exact[deltakmer] PASSED [ 94%]\ntests/test_model_torch.py::test_ablation_variants_iso_active_params_torch[ablation_25m.yaml] PASSED [ 97%]\ntests/test_model_torch.py::test_ablation_variants_iso_active_params_torch[pilot_8m.yaml] PASSED [100%]\n\n======================== 37 passed in 177.75s (0:02:57) ========================"
+  },
+  "grch38": {
+    "elapsed_sec": 119.93,
+    "mode": "full_grch38",
+    "splits": {
+      "train": {
+        "total_bp": 2926297214,
+        "non_n_bp": 2794446460,
+        "gc_frac": 0.40714,
+        "num_chroms": 21
+      },
+      "val": {
+        "total_bp": 111154150,
+        "non_n_bp": 104032876,
+        "gc_frac": 0.427,
+        "num_chroms": 2
+      },
+      "test": {
+        "total_bp": 50818468,
+        "non_n_bp": 39159777,
+        "gc_frac": 0.47004,
+        "num_chroms": 1
+      }
+    }
+  },
+  "calibration": {
+    "batch_size": 8,
+    "grad_accum_steps": 4,
+    "tokens_per_step": 131072,
+    "max_steps": 500,
+    "warmup_steps": 50,
+    "eval_every": 100,
+    "save_every": 250,
+    "tokens_per_model": 65536000,
+    "estimated_combined_train_min": 35.7,
+    "probe_deltakmer": {
+      "ok": true,
+      "batch_size": 8,
+      "grad_accum_steps": 4,
+      "sec_per_step": 2.458,
+      "steady_kbp_per_sec": 53.34,
+      "peak_vram_gb": 11.351,
+      "amp_mode": "bf16",
+      "fla_active": true,
+      "param_counts": {
+        "total": 10696400,
+        "active_backbone": 8465616,
+        "rc_ple": 2230784,
+        "lm_head": 1536,
+        "total_with_lm_head": 10697936
+      }
+    },
+    "probe_transformer": {
+      "ok": true,
+      "batch_size": 8,
+      "grad_accum_steps": 4,
+      "sec_per_step": 1.82,
+      "steady_kbp_per_sec": 72.02,
+      "peak_vram_gb": 7.214,
+      "amp_mode": "bf16",
+      "fla_active": false,
+      "param_counts": {
+        "total": 8409792,
+        "active_backbone": 8409792,
+        "rc_ple": 0,
+        "lm_head": 1536,
+        "total_with_lm_head": 8411328
+      }
+    }
+  },
+  "runs": {
+    "pilot_deltakmer_8m": {
+      "variant": "deltakmer",
+      "wall_sec": 1297.42,
+      "param_counts": {
+        "total": 10696400,
+        "active_backbone": 8465616,
+        "rc_ple": 2230784,
+        "lm_head": 1536,
+        "total_with_lm_head": 10697936
+      },
+      "hardware": {
+        "device": "cuda",
+        "torch_version": "2.14.1+cu130",
+        "cuda_version": "13.0",
+        "amp_mode": "bf16",
+        "grad_checkpointing": false,
+        "fla": {
+          "deltanet_layers": 6,
+          "fla_active_layers": 6,
+          "fla_active": true
+        },
+        "gpu_name": "NVIDIA L4",
+        "gpu_vram_gb": 22.03,
+        "gpu_cc": "8.9",
+        "bf16_supported": true
+      },
+      "data_summary": {
+        "mode": "grch38_bin:full_grch38",
+        "train_chunks": 682035,
+        "val_chunks": 25360,
+        "tokens_per_step": 131072
+      },
+      "summary": {
+        "final_step": 500,
+        "total_tokens_seen": 65536000,
+        "init_train_loss": 2.18992,
+        "final_train_loss": 1.14851,
+        "best_val_loss": 1.1098,
+        "best_val_ppl": 3.0337,
+        "total_wall_sec": 1281.91,
+        "mean_kbp_per_sec": 50.42,
+        "peak_vram_gb": 11.351,
+        "nan_detected": false
+      },
+      "val_history": [
+        {
+          "step": 100,
+          "tokens_seen": 13107200,
+          "val_loss": 1.20144,
+          "val_ppl": 3.3249,
+          "is_best": true
+        },
+        {
+          "step": 200,
+          "tokens_seen": 26214400,
+          "val_loss": 1.14313,
+          "val_ppl": 3.1366,
+          "is_best": true
+        },
+        {
+          "step": 300,
+          "tokens_seen": 39321600,
+          "val_loss": 1.12999,
+          "val_ppl": 3.0956,
+          "is_best": true
+        },
+        {
+          "step": 400,
+          "tokens_seen": 52428800,
+          "val_loss": 1.12239,
+          "val_ppl": 3.0722,
+          "is_best": true
+        },
+        {
+          "step": 500,
+          "tokens_seen": 65536000,
+          "val_loss": 1.1098,
+          "val_ppl": 3.0337,
+          "is_best": true
+        }
+      ],
+      "hf_checkpoint": "your-hf-account/chromis-checkpoints/pilot/pilot_deltakmer_8m_final.pt",
+      "hf_metrics": "your-hf-account/chromis-checkpoints/pilot/pilot_deltakmer_8m_metrics.json"
+    },
+    "pilot_transformer_8m": {
+      "variant": "transformer",
+      "wall_sec": 980.07,
+      "param_counts": {
+        "total": 8409792,
+        "active_backbone": 8409792,
+        "rc_ple": 0,
+        "lm_head": 1536,
+        "total_with_lm_head": 8411328
+      },
+      "hardware": {
+        "device": "cuda",
+        "torch_version": "2.14.1+cu130",
+        "cuda_version": "13.0",
+        "amp_mode": "bf16",
+        "grad_checkpointing": false,
+        "fla": {
+          "deltanet_layers": 0,
+          "fla_active_layers": 0,
+          "fla_active": false
+        },
+        "gpu_name": "NVIDIA L4",
+        "gpu_vram_gb": 22.03,
+        "gpu_cc": "8.9",
+        "bf16_supported": true
+      },
+      "data_summary": {
+        "mode": "grch38_bin:full_grch38",
+        "train_chunks": 682035,
+        "val_chunks": 25360,
+        "tokens_per_step": 131072
+      },
+      "summary": {
+        "final_step": 500,
+        "total_tokens_seen": 65536000,
+        "init_train_loss": 2.03987,
+        "final_train_loss": 1.1974,
+        "best_val_loss": 1.18296,
+        "best_val_ppl": 3.264,
+        "total_wall_sec": 964.62,
+        "mean_kbp_per_sec": 67.88,
+        "peak_vram_gb": 7.215,
+        "nan_detected": false
+      },
+      "val_history": [
+        {
+          "step": 100,
+          "tokens_seen": 13107200,
+          "val_loss": 1.25323,
+          "val_ppl": 3.5016,
+          "is_best": true
+        },
+        {
+          "step": 200,
+          "tokens_seen": 26214400,
+          "val_loss": 1.22546,
+          "val_ppl": 3.4057,
+          "is_best": true
+        },
+        {
+          "step": 300,
+          "tokens_seen": 39321600,
+          "val_loss": 1.21714,
+          "val_ppl": 3.3775,
+          "is_best": true
+        },
+        {
+          "step": 400,
+          "tokens_seen": 52428800,
+          "val_loss": 1.20375,
+          "val_ppl": 3.3326,
+          "is_best": true
+        },
+        {
+          "step": 500,
+          "tokens_seen": 65536000,
+          "val_loss": 1.18296,
+          "val_ppl": 3.264,
+          "is_best": true
+        }
+      ],
+      "hf_checkpoint": "your-hf-account/chromis-checkpoints/pilot/pilot_transformer_8m_final.pt",
+      "hf_metrics": "your-hf-account/chromis-checkpoints/pilot/pilot_transformer_8m_metrics.json"
+    }
+  },
+  "total_elapsed_sec": 2830.64,
+  "completed_utc": "2026-12-08T18:32:58Z"
+}
