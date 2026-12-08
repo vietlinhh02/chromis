@@ -408,6 +408,12 @@ def main() -> None:
         choices=["transformer", "bi_ssm", "pure_deltanet", "hybrid_no_ple", "deltakmer"],
         help="Override model.variant",
     )
+    parser.add_argument(
+        "--ple-injection-mode",
+        default=None,
+        choices=["per_layer", "input_only"],
+        help="Override model.ple_injection_mode (per_layer | input_only)",
+    )
     parser.add_argument("--run-name", default=None, help="Run name for logs & HF uploads")
     parser.add_argument("--seed", type=int, default=None, help="Override random seed")
     parser.add_argument("--max-steps", type=int, default=None, help="Override training.max_steps")
@@ -489,6 +495,9 @@ def main() -> None:
         seed = args.seed
     if args.variant:
         model_cfg.variant = args.variant
+    if args.ple_injection_mode is not None:
+        model_cfg.ple_injection_mode = args.ple_injection_mode
+    if args.variant or args.ple_injection_mode is not None:
         model_cfg.__post_init__()
     if args.max_steps is not None:
         train_cfg.max_steps = args.max_steps
