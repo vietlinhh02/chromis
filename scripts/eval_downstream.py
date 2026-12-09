@@ -1872,11 +1872,17 @@ def _ensure_hf_mamba_shim() -> None:
     Enables loading published Caduceus-PS checkpoints (`kuleshov-group/caduceus-ps_*`) on
     environments without prebuilt `mamba_ssm`/`causal_conv1d` CUDA wheels (e.g. PyTorch 2.14 + CUDA 13).
     """
+    import importlib.machinery
     import importlib.util
     import types
 
-    if importlib.util.find_spec("mamba_ssm") is not None:
+    if "mamba_ssm" in sys.modules:
         return
+    try:
+        if importlib.util.find_spec("mamba_ssm") is not None:
+            return
+    except ValueError:
+        pass
 
     import torch
     import torch.nn as nn
@@ -2071,23 +2077,37 @@ def _ensure_hf_mamba_shim() -> None:
             hidden_states = self.mixer(hidden_states, inference_params=inference_params)
             return hidden_states, residual
 
-    pkg = types.ModuleType("mamba_ssm")
-    mod_modules = types.ModuleType("mamba_ssm.modules")
-    mod_mamba_simple = types.ModuleType("mamba_ssm.modules.mamba_simple")
+    def _make_mod(mod_name: str, is_pkg: bool = False) -> types.ModuleType:
+        m = types.ModuleType(mod_name)
+        m.__spec__ = importlib.machinery.ModuleSpec(mod_name, None, is_package=is_pkg)
+        if is_pkg:
+            m.__path__ = []
+        return m
+
+    pkg = _make_mod("mamba_ssm", is_pkg=True)
+    mod_modules = _make_mod("mamba_ssm.modules", is_pkg=True)
+    pkg.modules = mod_modules
+    mod_mamba_simple = _make_mod("mamba_ssm.modules.mamba_simple")
     mod_mamba_simple.Mamba = _ShimMamba
     mod_mamba_simple.Block = _ShimBlock
-    mod_block = types.ModuleType("mamba_ssm.modules.block")
+    mod_modules.mamba_simple = mod_mamba_simple
+    mod_block = _make_mod("mamba_ssm.modules.block")
     mod_block.Block = _ShimBlock
-    mod_ops = types.ModuleType("mamba_ssm.ops")
-    mod_triton = types.ModuleType("mamba_ssm.ops.triton")
-    mod_ln1 = types.ModuleType("mamba_ssm.ops.triton.layernorm")
+    mod_modules.block = mod_block
+    mod_ops = _make_mod("mamba_ssm.ops", is_pkg=True)
+    pkg.ops = mod_ops
+    mod_triton = _make_mod("mamba_ssm.ops.triton", is_pkg=True)
+    mod_ops.triton = mod_triton
+    mod_ln1 = _make_mod("mamba_ssm.ops.triton.layernorm")
     mod_ln1.RMSNorm = _ShimRMSNorm
     mod_ln1.rms_norm_fn = rms_norm_fn
     mod_ln1.layer_norm_fn = layer_norm_fn
-    mod_ln2 = types.ModuleType("mamba_ssm.ops.triton.layer_norm")
+    mod_triton.layernorm = mod_ln1
+    mod_ln2 = _make_mod("mamba_ssm.ops.triton.layer_norm")
     mod_ln2.RMSNorm = _ShimRMSNorm
     mod_ln2.rms_norm_fn = rms_norm_fn
     mod_ln2.layer_norm_fn = layer_norm_fn
+    mod_triton.layer_norm = mod_ln2
 
     sys.modules["mamba_ssm"] = pkg
     sys.modules["mamba_ssm.modules"] = mod_modules
