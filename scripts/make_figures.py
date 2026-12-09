@@ -1091,6 +1091,17 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
         "deltakmer": ["eval_ablation_deltakmer.json", "eval_deltakmer.json", "eval_nt18_deltakmer.json"],
     }
 
+    cal_log = _read_json(logs_dir / "train_phase2_calibration.json") or {}
+    cal_probes = cal_log.get("probes") or {}
+    cal_probe_names: dict[str, str] = {
+        "transformer": "ablation_b1_transformer",
+        "bi_ssm": "ablation_b2_bi_ssm",
+        "pure_deltanet": "ablation_b3_pure_deltanet",
+        "hybrid_no_ple": "ablation_b4_hybrid_no_ple",
+        "deltakmer_input_only": "ablation_b4plus_input_ple",
+        "deltakmer": "ablation_deltakmer",
+    }
+
     # --- Table 1: Controlled Iso-Active Ablation (Phase 2) ---
     lines.append("% --- Table 1: Controlled Iso-Active Architecture Ablation (Phase 2) ---")
     for var in ABLATION_ORDER:
@@ -1107,8 +1118,14 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
         val_ppl = _fmt_float(_extract_last_val_ppl(tlog), 4, r"\tbd{Phase 2}")
         nt_mcc = _fmt_float(_extract_classification_avg(eval_log, "nt18", "mcc"), 3, r"\tbd{Phase 2/4}")
         gb_acc = _fmt_float(_extract_classification_avg(gb_log, "gb8", "accuracy"), 3, r"\tbd{Phase 4}")
-        # Strictly use training throughput from Phase 2 log (never mix bs=1 bench into unrun Phase 2 rows)
-        thr_str = _fmt_float(_extract_throughput_kbp(tlog), 1, r"\tbd{Phase 2}")
+
+        # Standardized iso-hardware L4 throughput (4096 bp, identical bs=8 x ga=8, grad_ckpt=True)
+        # from train_phase2_calibration.json, with training-run fallback if calibration absent.
+        cprobe = cal_probes.get(cal_probe_names[var]) or {}
+        std_thr_val = cprobe.get("steady_kbp_per_sec")
+        if std_thr_val is None:
+            std_thr_val = _extract_throughput_kbp(tlog)
+        thr_str = _fmt_float(std_thr_val, 2, r"\tbd{Phase 2}")
 
         lines.append(_macro_cmd(f"tabOneActive{sfx}", active_p))
         lines.append(_macro_cmd(f"tabOnePle{sfx}", ple_p))

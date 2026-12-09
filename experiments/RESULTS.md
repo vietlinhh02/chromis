@@ -74,14 +74,14 @@ Source logs: `experiments/logs/train_phase1_summary.json`, `train_pilot_deltakme
 Source logs: `experiments/logs/train_phase2_calibration.json`, `train_ablation_deltakmer.json`, `train_ablation_b1_transformer.json`, `train_ablation_b2_bi_ssm.json`, `train_ablation_b3_pure_deltanet.json`, `train_ablation_b4_hybrid_no_ple.json`, `train_ablation_b4plus_input_ple.json`, `experiments/BUDGET_LEDGER.csv`.
 *(Locked 6-way calibration verified in native `bf16`: `21.24M`–`21.42M` active backbone params [`0.82%` spread across all 6 variants], `4,096` bp, `262,144` bp/step, `1,000` steps = `262.14M` bp each, `seed=42`, full GRCh38 `train=chr1-19+X+Y`, `val=chr20-21`, `test=chr22` held out. Note: `b2_bi_ssm` logged `val_batches=128` vs `32`; all 6 checkpoints will be evaluated identically on held-out `chr22` test + NT-18 in Phase 4.)*
 
-| ID | Model Variant | Active Params | RC-PLE Params | Tokens (bp) | Val Loss / Val PPL (4k) | NT-18 Avg MCC | GB-8 Avg Acc | Throughput (kbp/s) |
-|----|---------------|---------------|---------------|-------------|-------------------------|---------------|--------------|--------------------|
-| B1 | `Dense-BiTransformer` | `21.24M` | 0 | `262.14M` | `1.05501` / `2.8720` | TBD (pending Phase 4) | TBD (pending Phase 4) | `33.14` (`13.833 GB` VRAM, L4) |
-| B2 | `Bi-SSM (Caduceus-like)` | `21.38M` | 0 | `262.14M` | `1.03191` / `2.8064` (`val_batches=128`) | TBD (pending Phase 4) | TBD (pending Phase 4) | `7.02` (`14.374 GB` VRAM, L4 chunked SSD) |
-| B3 | `Pure-BiDeltaNet` | `21.42M` | 0 | `262.14M` | `1.03670` / `2.8199` | TBD (pending Phase 4) | TBD (pending Phase 4) | `29.95` (`11.364 GB` VRAM, L4 FLA 12/12) |
-| B4 | `Hybrid-BiDeltaNet-SA (3:1)` | `21.37M` | 0 | `262.14M` | `1.03609` / `2.8182` | TBD (pending Phase 4) | TBD (pending Phase 4) | `29.08` (`11.147 GB` VRAM, L4 FLA 9/9) |
-| B4+ | `DeltaKmer (input_only PLE)` | `21.37M` | `0.57M` (`565.8k`) | `262.14M` | `1.03708` / `2.8210` | TBD (pending Phase 4) | TBD (pending Phase 4) | `52.76` (`3.108 GB` VRAM, A100 gc) |
-| **Ours** | **`DeltaKmer` (3:1 + per-layer RC-PLE, FLA 9/9)** | **`21.37M`** (`28.16M` tot) | **`6.79M`** | **`262.14M`** | **`1.03565` / `2.8169`** | TBD (pending Phase 4) | TBD (pending Phase 4) | `19.8` mean (`27.08` step-1000, `11.672 GB` L4) |
+| ID | Model Variant | Active Params | RC-PLE Params | Tokens (bp) | Val Loss / Val PPL (4k) | NT-18 Avg MCC | GB-8 Avg Acc | Std. L4 Thr. (kbp/s, `grad_ckpt=True`) | Run Thr. (Hardware / GC) |
+|----|---------------|---------------|---------------|-------------|-------------------------|---------------|--------------|-----------------------------------------|--------------------------|
+| B1 | `Dense-BiTransformer` | `21.24M` | 0 | `262.14M` | `1.05501` / `2.8720` | TBD (pending Phase 4) | TBD (pending Phase 4) | `25.98` (`2.419 GB`) | `33.14` (L4, no-GC, `13.833 GB`) |
+| B2 | `Bi-SSM (Caduceus-like)` | `21.38M` | 0 | `262.14M` | `1.03191` / `2.8064` (`val_batches=128`) | TBD (pending Phase 4) | TBD (pending Phase 4) | `5.47` (`5.962 GB`) | `7.02` (L4, no-GC, `14.374 GB`) |
+| B3 | `Pure-BiDeltaNet` | `21.42M` | 0 | `262.14M` | `1.03670` / `2.8199` | TBD (pending Phase 4) | TBD (pending Phase 4) | `20.24` (`3.130 GB`) | `29.95` (L4, no-GC, `11.364 GB`) |
+| B4 | `Hybrid-BiDeltaNet-SA (3:1)` | `21.37M` | 0 | `262.14M` | `1.03609` / `2.8182` | TBD (pending Phase 4) | TBD (pending Phase 4) | `20.01` (`3.098 GB`) | `29.08` (L4, no-GC, `11.147 GB`) |
+| B4+ | `DeltaKmer (input_only PLE)` | `21.37M` | `0.57M` (`565.8k`) | `262.14M` | `1.03708` / `2.8210` | TBD (pending Phase 4) | TBD (pending Phase 4) | `19.89` (`3.107 GB`) | `52.76` (A100, GC, `3.108 GB`) |
+| **Ours** | **`DeltaKmer` (3:1 + per-layer RC-PLE, FLA 9/9)** | **`21.37M`** (`28.16M` tot) | **`6.79M`** | **`262.14M`** | **`1.03565` / `2.8169`** | TBD (pending Phase 4) | TBD (pending Phase 4) | **`18.83`** (`3.373 GB`) | `19.80` mean / `27.08` no-GC (L4, `11.672 GB`) |
 
 - **`ablation_deltakmer` Val Trajectory (`train_ablation_deltakmer.json`, zero NaNs)**: step 250 `1.12366` (`3.0761`) → step 500 `1.06439` (`2.8991`) → step 750 `1.04541` (`2.8446`) → **step 1,000 `1.03565` (`val_ppl = 2.8169`)** — beats `B1` (`2.8720`), `B3` (`2.8199`), `B4` (`2.8182`), and `B4+` (`2.8210`) under identical `val_batches=32`; HF: `your-hf-account/chromis-checkpoints/ablation/ablation_deltakmer_final.pt`.
 - **`ablation_b3_pure_deltanet` Val Trajectory (`train_ablation_b3_pure_deltanet.json`, zero NaNs)**: step 250 `1.13099` (`3.0987`) → step 500 `1.06776` (`2.9089`) → step 750 `1.04604` (`2.8464`) → **step 1,000 `1.03670` (`val_ppl = 2.8199`)** (`29.95 kbp/s`, `11.364 GB` VRAM); HF: `your-hf-account/chromis-checkpoints/ablation/ablation_b3_pure_deltanet_final.pt`.
@@ -92,14 +92,15 @@ Source logs: `experiments/logs/train_phase2_calibration.json`, `train_ablation_d
 
 ---
 
-## Phase 3: Main Model (`DeltaKmer-60M`, Progressive Long-Context, Cap: 800 units)
-Expected logs: `experiments/logs/train_deltakmer_60m*.json`
+## Phase 3: Main Model (`DeltaKmer-60M`, Progressive Long-Context on A100 — Calibration Locked, Stage 1 Running)
+Source log: `experiments/logs/train_phase3a_calibration.json` (NVIDIA A100-SXM4-40GB, `bf16`, FLA `12/12`, `--grad-checkpoint`, `65.23M` active / `13.97M` RC-PLE = `79.20M` total, `262,144 bp/step`, calibration spent `9.5m` = `2.06u` ledger / `1.83u` real).
+- **A100 $O(L)$ Calibration**: `4,096 bp` -> `33.48 kbp/s` (`10.925 GB`); `16,384 bp` -> `33.44 kbp/s` (`10.927 GB`); `32,768 bp` -> `32.53 kbp/s` (`10.929 GB`) — flat `10.93 GB` VRAM across an `8×` context increase!
 
-| Stage | Seq Len (bp) | Tokens (bp) | Val Loss | Val PPL | Checkpoint Backup |
-|-------|--------------|-------------|----------|---------|-------------------|
-| Stage 1 | 4,096 | TBD (pending Phase 3) | TBD (pending Phase 3) | TBD (pending Phase 3) | TBD (pending Phase 3) |
-| Stage 2 | 16,384 | TBD (pending Phase 3) | TBD (pending Phase 3) | TBD (pending Phase 3) | TBD (pending Phase 3) |
-| Stage 3 | 32,768 | TBD (pending Phase 3) | TBD (pending Phase 3) | TBD (pending Phase 3) | TBD (pending Phase 3) |
+| Stage | Seq Len (bp) | Locked Steps / Tokens (bp) | Peak / Min LR | Calib. A100 Speed / VRAM | Val Loss | Val PPL | Checkpoint Backup |
+|-------|--------------|----------------------------|---------------|--------------------------|----------|---------|-------------------|
+| Stage 1 | 4,096 | `2,250` / `589.82M` | `4e-4` / `4e-5` | `33.48 kbp/s` / `10.925 GB` | TBD (pending Phase 3) | TBD (pending Phase 3) | TBD (pending Phase 3) |
+| Stage 2 | 16,384 | `1,250` / `327.68M` | `2e-4` / `2e-5` | `33.44 kbp/s` / `10.927 GB` | TBD (pending Phase 3) | TBD (pending Phase 3) | TBD (pending Phase 3) |
+| Stage 3 | 32,768 | `800` / `209.72M` | `1e-4` / `1e-5` | `32.53 kbp/s` / `10.929 GB` | TBD (pending Phase 3) | TBD (pending Phase 3) | TBD (pending Phase 3) |
 
 ---
 
