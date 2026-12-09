@@ -1989,6 +1989,7 @@ def run_hf_finetune_seed(
     optimizer = None
     scaler = None
     try:
+        _patch_hf_cached_triton_modules()
         enc = AutoModel.from_pretrained(repo_id, trust_remote_code=trust_remote_code)
         _patch_hf_cached_triton_modules()
         raw_d = int(getattr(enc.config, "hidden_size", getattr(enc.config, "d_model", 768)))
@@ -2133,6 +2134,7 @@ def evaluate_hf_classification_suite(
 
     encoder = None
     if args.mode in ("linear_probe", "both"):
+        _patch_hf_cached_triton_modules()
         encoder = AutoModel.from_pretrained(repo_id, trust_remote_code=args.hf_trust_remote_code)
         _patch_hf_cached_triton_modules()
 
@@ -2303,6 +2305,7 @@ def evaluate_hf_vep_suite(
     tok = _load_hf_tokenizer(repo_id, trust_remote_code=args.hf_trust_remote_code)
     is_causal = False
     model = None
+    _patch_hf_cached_triton_modules()
     if tok.mask_token_id is not None:
         try:
             model = AutoModelForMaskedLM.from_pretrained(repo_id, trust_remote_code=args.hf_trust_remote_code)
