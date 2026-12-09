@@ -1588,6 +1588,177 @@ def evaluate_classification_suite(
 
 
 # ---------------------------------------------------------------------------
+# Held-Out Chromosome Identical-Batch MLM Test Suite (--suite mlm_test)
+# ---------------------------------------------------------------------------
+
+def evaluate_mlm_test_suite(
+    model_cfg: Any,
+    full_sd: dict[str, Any] | None,
+    args: argparse.Namespace,
+    device: Any,
+    use_amp: bool,
+    amp_dtype: Any,
+) -> dict[str, Any]:
+    """Evaluate exact MLM loss, perplexity, accuracy, and RC logit consistency on identical held-out chromosome batches."""
+    import gc
+    import hashlib
+    import torch
+    import torch.nn.functional as F
+
+    from deltakmer.data import apply_mlm_mask_ids, iter_fasta_sequences
+    from deltakmer.model import DeltaKmerForMaskedLM
+    from deltakmer.tokenizer import A_ID, C_ID, DNATokenizer, G_ID, T_ID
+
+    seq_len = int(args.mlm_seq_len)
+    if model_cfg.max_seq_len < seq_len:
+        model_cfg.max_seq_len = seq_len
+
+    fasta_path = Path(args.mlm_fasta) if args.mlm_fasta else Path("/content/data/grch38/test.fa")
+    if not fasta_path.exists():
+        raise FileNotFoundError(
+            f"Held-out MLM FASTA not found at {fasta_path}. Pass `--mlm-fasta /path/to/test.fa` "
+            "(or prepare chr22 via `scripts/prepare_grch38.py --chr22-only`)."
+        )
+
+    allowed_chroms = {
+        (c.strip() if c.strip().startswith("chr") else f"chr{c.strip()}")
+        for c in str(args.mlm_chroms).split(",")
+        if c.strip()
+    }
+    n_target = int(args.mlm_batches) * int(args.mlm_batch_size)
+    tok = DNATokenizer()
+    raw_seqs: list[list[int]] = []
+    for chrom, seq in iter_fasta_sequences(fasta_path):
+        chrom_norm = chrom if chrom.startswith("chr") else f"chr{chrom}"
+        if allowed_chroms and chrom_norm not in allowed_chroms:
+            continue
+        for start in range(0, len(seq) - seq_len + 1, seq_len):
+            sub = seq[start : start + seq_len]
+            if (sub.count("N") + sub.count("n")) > 0.1 * seq_len:
+                continue
+            raw_seqs.append(tok.encode(sub))
+            if len(raw_seqs) >= n_target:
+                break
+        if len(raw_seqs) >= n_target:
+            break
+    if not raw_seqs:
+        raise ValueError(f"No valid {seq_len} bp chunks found in {fasta_path} (chroms={sorted(allowed_chroms)}).")
+
+    rng = random.Random(int(args.mlm_seed))
+    batches: list[tuple[Any, Any]] = []
+    hasher = hashlib.sha256()
+    bs = int(args.mlm_batch_size)
+    for i in range(0, len(raw_seqs), bs):
+        chunk = raw_seqs[i : i + bs]
+        inp_rows, lbl_rows = [], []
+        for raw_ids in chunk:
+            masked, labels = apply_mlm_mask_ids(raw_ids, mask_prob=float(args.mlm_mask_prob), rng=rng)
+            inp_rows.append(masked)
+            lbl_rows.append(labels)
+        inp_t = torch.tensor(inp_rows, dtype=torch.long)
+        lbl_t = torch.tensor(lbl_rows, dtype=torch.long)
+        hasher.update(inp_t.numpy().tobytes())
+        hasher.update(lbl_t.numpy().tobytes())
+        batches.append((inp_t, lbl_t))
+    batch_fingerprint = hasher.hexdigest()
+
+    model = DeltaKmerForMaskedLM(model_cfg, prefer_fla=not args.no_fla).to(device)
+    if full_sd is not None:
+        missing, unexpected = model.load_state_dict(full_sd, strict=False)
+        if missing or unexpected:
+            print(f"[eval:mlm_test] load_state_dict: missing={len(missing)}, unexpected={len(unexpected)}")
+    model.eval()
+
+    # Exact complement LUT on token IDs (0=PAD,1=MASK,2=N,3=A,4=C,5=G,6=T,7=BOS)
+    comp_lut = torch.tensor([0, 1, 2, T_ID, G_ID, C_ID, A_ID, 7], dtype=torch.long, device=device)
+
+    t0 = time.time()
+    tot_loss_sum = 0.0
+    tot_correct = 0
+    tot_count = 0
+    rc_prob_diffs: list[float] = []
+    rc_loss_sum = 0.0
+    fwd_loss_sub_sum = 0.0
+    rc_count = 0
+    rc_batches_max = 0 if args.no_rc_check else min(8, len(batches))
+
+    with torch.no_grad():
+        for b_idx, (inp_cpu, lbl_cpu) in enumerate(batches):
+            inp = inp_cpu.to(device, non_blocking=True)
+            lbl = lbl_cpu.to(device, non_blocking=True)
+            with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
+                logits = model(inp)["logits"]  # [B, L, V]
+            valid = lbl != -100
+            token_loss = F.cross_entropy(
+                logits.float().reshape(-1, logits.size(-1)),
+                lbl.reshape(-1),
+                ignore_index=-100,
+                reduction="none",
+            ).reshape_as(lbl)
+            b_loss_sum = float(token_loss[valid].sum().item())
+            b_cnt = int(valid.sum().item())
+            tot_loss_sum += b_loss_sum
+            tot_count += b_cnt
+            preds = logits.argmax(dim=-1)
+            tot_correct += int((preds[valid] == lbl[valid]).sum().item())
+
+            if b_idx < rc_batches_max:
+                inp_rc = comp_lut[inp.flip(1)]
+                lbl_rc = torch.where(lbl.flip(1) == -100, -100, comp_lut[lbl.flip(1).clamp(min=0)])
+                with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
+                    logits_rc = model(inp_rc)["logits"]
+                loss_rc = F.cross_entropy(
+                    logits_rc.float().reshape(-1, logits_rc.size(-1)),
+                    lbl_rc.reshape(-1),
+                    ignore_index=-100,
+                    reduction="sum",
+                )
+                fwd_loss_sub_sum += b_loss_sum
+                rc_loss_sum += float(loss_rc.item())
+                rc_count += b_cnt
+
+                probs_fwd = F.softmax(logits.float(), dim=-1)
+                probs_rc_aligned = F.softmax(logits_rc.float(), dim=-1).flip(1)[..., comp_lut]
+                if valid.any():
+                    rc_prob_diffs.append(float((probs_fwd[valid] - probs_rc_aligned[valid]).abs().max().item()))
+
+    mean_loss = tot_loss_sum / max(1, tot_count)
+    ppl = math.exp(min(20.0, mean_loss))
+    acc = tot_correct / max(1, tot_count)
+    elapsed = round(time.time() - t0, 2)
+
+    del model
+    gc.collect()
+    if device.type == "cuda":
+        torch.cuda.empty_cache()
+
+    out = {
+        "fasta": str(fasta_path),
+        "chroms": sorted(allowed_chroms),
+        "seq_len": seq_len,
+        "n_batches": len(batches),
+        "n_chunks": len(raw_seqs),
+        "n_tokens_evaluated": tot_count,
+        "mask_prob": float(args.mlm_mask_prob),
+        "seed": int(args.mlm_seed),
+        "batch_fingerprint_sha256": batch_fingerprint,
+        "mlm_loss": round(mean_loss, 6),
+        "perplexity": round(ppl, 6),
+        "masked_accuracy": round(acc, 6),
+        "rc_checked_batches": rc_batches_max,
+        "rc_loss_abs_diff": round(abs(fwd_loss_sub_sum - rc_loss_sum) / max(1, rc_count), 8) if rc_count else 0.0,
+        "rc_prob_max_abs_diff": round(max(rc_prob_diffs), 8) if rc_prob_diffs else 0.0,
+        "elapsed_sec": elapsed,
+    }
+    print(
+        f"[eval:mlm_test] loss={out['mlm_loss']} ppl={out['perplexity']} "
+        f"acc={out['masked_accuracy']} rc_max_diff={out['rc_prob_max_abs_diff']} fp={batch_fingerprint[:12]}",
+        flush=True,
+    )
+    return out
+
+
+# ---------------------------------------------------------------------------
 # Zero-Shot Long-Range Variant Effect Prediction (Masked LLR)
 # ---------------------------------------------------------------------------
 
@@ -2953,9 +3124,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--suite",
-        choices=["nt3", "nt18", "gb8", "vep", "all"],
+        choices=["nt3", "nt18", "gb8", "vep", "mlm_test", "all"],
         default="nt3",
-        help="Evaluation benchmark suite (nt3, nt18, gb8, vep, or all).",
+        help="Evaluation benchmark suite (nt3, nt18, gb8, vep, mlm_test, or all).",
     )
     parser.add_argument("--name", default="run", help="Run identifier for output experiments/logs/eval_<name>.json")
     parser.add_argument("--ckpt", default=None, help="Local path to DeltaKmer .pt checkpoint")
@@ -3032,6 +3203,15 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--vep-max-samples", type=int, default=1000, help="Max variants per VEP task")
     parser.add_argument("--vep-vcf", default=None, help="Optional local ClinVar GRCh38 VCF(.gz) path")
     parser.add_argument("--vep-fasta", default=None, help="Optional local GRCh38 FASTA path for --vep-vcf")
+
+    # Held-out chromosome identical-batch MLM test options (--suite mlm_test)
+    parser.add_argument("--mlm-fasta", default="/content/data/grch38/test.fa", help="FASTA file for --suite mlm_test")
+    parser.add_argument("--mlm-chroms", default="chr22", help="Comma-separated held-out chroms for --suite mlm_test")
+    parser.add_argument("--mlm-seq-len", type=int, default=4096, help="Chunk length (bp) for --suite mlm_test")
+    parser.add_argument("--mlm-batches", type=int, default=128, help="Number of fixed batches for --suite mlm_test")
+    parser.add_argument("--mlm-batch-size", type=int, default=4, help="Batch size for --suite mlm_test")
+    parser.add_argument("--mlm-mask-prob", type=float, default=0.15, help="Mask probability for --suite mlm_test")
+    parser.add_argument("--mlm-seed", type=int, default=42, help="Deterministic masking seed for --suite mlm_test")
 
     # RC-flip consistency & checkpoint statistical comparison options
     parser.add_argument("--no-rc-check", action="store_true", help="Disable empirical RC-flip consistency evaluation")
@@ -3238,6 +3418,10 @@ def main() -> None:
             )
         elif suite == "vep":
             report["suites"]["vep"] = evaluate_vep_suite(
+                model_cfg, full_sd, args, device, use_amp, amp_dtype
+            )
+        elif suite == "mlm_test":
+            report["suites"]["mlm_test"] = evaluate_mlm_test_suite(
                 model_cfg, full_sd, args, device, use_amp, amp_dtype
             )
 
