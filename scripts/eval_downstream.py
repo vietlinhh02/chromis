@@ -1782,6 +1782,41 @@ def _hf_forward_hidden(encoder: Any, input_ids: Any, attention_mask: Any | None 
     return out[0]
 
 
+def _hf_fold_and_pool_hidden(
+    encoder: Any,
+    hidden: Any,
+    attention_mask: Any | None = None,
+) -> Any:
+    """Fold Caduceus-PS (`rcps=True`) paired channels into exact RC-invariant dim before mean-pooling."""
+    import torch
+
+    if getattr(getattr(encoder, "config", None), "rcps", False) and hidden.shape[-1] % 2 == 0:
+        half = hidden.shape[-1] // 2
+        hidden = 0.5 * (hidden[..., :half] + torch.flip(hidden[..., half:], dims=[-1]))
+    return _hf_pool_hidden(hidden, attention_mask)
+
+
+def _hf_extract_logits(out: Any) -> Any:
+    if hasattr(out, "logits"):
+        return out.logits
+    if isinstance(out, tuple):
+        return out[0]
+    return out
+
+
+def _hf_resolve_max_tokens(tok: Any, cfg: Any) -> int | None:
+    """Return effective max token length across tokenizer and model config (None if unbounded)."""
+    candidates: list[int] = []
+    for raw in (
+        getattr(tok, "model_max_length", None),
+        getattr(cfg, "max_position_embeddings", None),
+        getattr(cfg, "max_seq_len", None),
+    ):
+        if isinstance(raw, int) and 0 < raw < 1_000_000:
+            candidates.append(raw)
+    return min(candidates) if candidates else None
+
+
 def _hf_pool_hidden(hidden: Any, attention_mask: Any | None = None) -> Any:
     if attention_mask is not None:
         m = attention_mask.unsqueeze(-1).to(hidden.dtype)
@@ -1839,7 +1874,7 @@ def extract_hf_pooled_embeddings(
             mask = mask.to(device, non_blocking=True)
             with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
                 hidden = _hf_forward_hidden(encoder, ids, mask)
-                pooled = _hf_pool_hidden(hidden, mask)
+                pooled = _hf_fold_and_pool_hidden(encoder, hidden, mask)
             pooled_cpu = pooled.float().cpu()
             if out_tensor is None:
                 out_tensor = torch.empty((n, pooled_cpu.shape[1]), dtype=torch.float32)
@@ -1893,11 +1928,11 @@ def run_hf_finetune_seed(
 
         def forward(self, input_ids: Any, attention_mask: Any, labels: Any = None) -> dict[str, Any]:
             h = _hf_forward_hidden(self.encoder, input_ids, attention_mask)
-            pooled = _hf_pool_hidden(h, attention_mask)
+            pooled = _hf_fold_and_pool_hidden(self.encoder, h, attention_mask)
             logits = self.classifier(pooled)
             out: dict[str, Any] = {"logits": logits}
             if labels is not None:
-                out["loss"] = F.cross_entropy(logits, labels)
+                out["loss"] = F.cross_entropy(logits.float(), labels)
             return out
 
     _set_seed_torch(seed)
@@ -1906,7 +1941,8 @@ def run_hf_finetune_seed(
     scaler = None
     try:
         enc = AutoModel.from_pretrained(repo_id, trust_remote_code=trust_remote_code)
-        d_in = int(getattr(enc.config, "hidden_size", getattr(enc.config, "d_model", 768)))
+        raw_d = int(getattr(enc.config, "hidden_size", getattr(enc.config, "d_model", 768)))
+        d_in = int(getattr(enc.config, "d_model", raw_d)) if getattr(enc.config, "rcps", False) else raw_d
         model = _HFSeqClassifier(enc, d_in, num_labels).to(device)
         optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
         use_scaler = device.type == "cuda" and use_amp and amp_dtype == torch.float16
@@ -2215,15 +2251,19 @@ def evaluate_hf_vep_suite(
 
     tok = _load_hf_tokenizer(repo_id, trust_remote_code=args.hf_trust_remote_code)
     is_causal = False
-    try:
-        model = AutoModelForMaskedLM.from_pretrained(repo_id, trust_remote_code=args.hf_trust_remote_code).to(device)
-        if tok.mask_token_id is None:
-            raise ValueError("Tokenizer has no mask_token_id; switching to Causal LM scoring.")
-    except Exception:
-        model = AutoModelForCausalLM.from_pretrained(repo_id, trust_remote_code=args.hf_trust_remote_code).to(device)
+    model = None
+    if tok.mask_token_id is not None:
+        try:
+            model = AutoModelForMaskedLM.from_pretrained(repo_id, trust_remote_code=args.hf_trust_remote_code)
+        except Exception:
+            model = None
+    if model is None:
+        model = AutoModelForCausalLM.from_pretrained(repo_id, trust_remote_code=args.hf_trust_remote_code)
         is_causal = True
+    model = model.to(device)
     model.eval()
 
+    max_model_tokens = _hf_resolve_max_tokens(tok, getattr(model, "config", None))
     lengths = [int(x.strip()) for x in args.vep_lengths.split(",") if x.strip()]
     max_len = max(lengths)
 
@@ -2238,18 +2278,22 @@ def evaluate_hf_vep_suite(
             variants = load_vep_hf_variants(tname, sequence_length=max_len, max_samples=args.vep_max_samples, seed=42)
             vep_tasks.append((tname, variants))
 
+    class _ContextLimitExceeded(RuntimeError):
+        pass
+
     def _score_pair_llr(ref_win: str, alt_win: str) -> float | None:
         r_ids = tok.encode(ref_win, add_special_tokens=True)
         a_ids = tok.encode(alt_win, add_special_tokens=True)
-        tok_max = getattr(tok, "model_max_length", None)
-        if isinstance(tok_max, int) and 0 < tok_max < 1_000_000:
-            if len(r_ids) > tok_max or len(a_ids) > tok_max:
-                raise RuntimeError(f"Sequence token length ({len(r_ids)}) exceeds model_max_length ({tok_max})")
+        if max_model_tokens is not None:
+            if len(r_ids) > max_model_tokens or len(a_ids) > max_model_tokens:
+                raise _ContextLimitExceeded(
+                    f"Sequence token length ({max(len(r_ids), len(a_ids))}) exceeds max context ({max_model_tokens})"
+                )
         if is_causal:
             def _seq_ll(ids_list: list[int]) -> float:
                 inp = torch.tensor([ids_list], dtype=torch.long, device=device)
                 with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
-                    logits = model(input_ids=inp).logits  # [1, T, V]
+                    logits = _hf_extract_logits(model(input_ids=inp))  # [1, T, V]
                 logp = F.log_softmax(logits[0, :-1].float(), dim=-1)
                 tgt = inp[0, 1:]
                 return float(logp.gather(-1, tgt.unsqueeze(-1)).squeeze(-1).sum().item())
@@ -2268,13 +2312,19 @@ def evaluate_hf_vep_suite(
                 masked[p] = mask_id
             inp = torch.tensor([masked], dtype=torch.long, device=device)
             with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
-                logits = model(input_ids=inp).logits
+                logits = _hf_extract_logits(model(input_ids=inp))
             logp = F.log_softmax(logits[0].float(), dim=-1)
             return sum(float(logp[p, ids_list[p]].item()) for p in span)
 
         return _masked_span_ll(a_ids, a_span) - _masked_span_ll(r_ids, r_span)
 
-    results: dict[str, Any] = {"hf_baseline": repo_id, "scoring_mode": "causal_lm" if is_causal else "masked_lm", "lengths": lengths, "tasks": {}}
+    results: dict[str, Any] = {
+        "hf_baseline": repo_id,
+        "scoring_mode": "causal_lm" if is_causal else "masked_lm",
+        "max_model_tokens": max_model_tokens,
+        "lengths": lengths,
+        "tasks": {},
+    }
     for tname, variants in vep_tasks:
         task_out: dict[str, Any] = {"n_variants_loaded": len(variants), "by_context_len": {}}
         for ctx_len in lengths:
@@ -2283,6 +2333,7 @@ def evaluate_hf_vep_suite(
             llrs: list[float] = []
             rc_diffs_abs: list[float] = []
             oom_hit = False
+            exceeds_max_len = False
             oom_msg = ""
             try:
                 with torch.no_grad():
@@ -2299,10 +2350,15 @@ def evaluate_hf_vep_suite(
                             llr_rc = _score_pair_llr(reverse_complement_str(ref_w), reverse_complement_str(alt_w))
                             if llr_rc is not None:
                                 rc_diffs_abs.append(abs(llr - llr_rc))
+            except _ContextLimitExceeded as exc:
+                oom_hit = True
+                exceeds_max_len = True
+                oom_msg = str(exc)
             except RuntimeError as exc:
                 msg = str(exc).lower()
-                if "out of memory" in msg or "exceeds model_max_length" in msg or "index out of range" in msg:
+                if "out of memory" in msg or "exceeds" in msg or "index out of range" in msg:
                     oom_hit = True
+                    exceeds_max_len = ("exceeds" in msg or "index out of range" in msg)
                     oom_msg = str(exc).splitlines()[0]
                     if torch.cuda.is_available():
                         torch.cuda.empty_cache()
@@ -2311,7 +2367,11 @@ def evaluate_hf_vep_suite(
                     raise
 
             if oom_hit:
-                task_out["by_context_len"][str(ctx_len)] = {"oom": True, "error": oom_msg}
+                task_out["by_context_len"][str(ctx_len)] = {
+                    "oom": True,
+                    "exceeds_max_len": exceeds_max_len,
+                    "error": oom_msg,
+                }
                 continue
 
             neg_llr = [-x for x in llrs]
@@ -2448,6 +2508,15 @@ def run_dry_run_checks() -> None:
     assert find_differing_token_spans([1, 2, 3, 4], [1, 9, 3, 4]) == ([1], [1])
     assert find_differing_token_spans([1, 2, 3, 4], [1, 8, 9, 4]) == ([1, 2], [1, 2])
     assert find_differing_token_spans([1, 2, 4], [1, 8, 9, 4]) == ([1], [1, 2])
+    # Verify Caduceus-PS RCPS channel folding algebra & max token resolver
+    h_fwd = [1.0, 2.0, 3.0, 10.0, 20.0, 30.0]
+    h_rc = list(reversed(h_fwd))  # Caduceus-PS RC flips channel axis
+    fold = lambda v: [0.5 * (a + b) for a, b in zip(v[: len(v) // 2], reversed(v[len(v) // 2 :]))]
+    assert fold(h_fwd) == fold(h_rc)
+    class _DummyObj:
+        model_max_length = 100000000000
+        max_position_embeddings = 2048
+    assert _hf_resolve_max_tokens(_DummyObj(), _DummyObj()) == 2048
 
     print(
         json.dumps(
