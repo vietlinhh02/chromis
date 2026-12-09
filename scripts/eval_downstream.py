@@ -106,6 +106,49 @@ VEP_DEFAULT_LENGTHS: list[int] = [1024, 4096, 16384, 32768]
 
 CANONICAL_BASE_IDS: tuple[int, int, int, int] = (A_ID, C_ID, G_ID, T_ID)
 
+# Published SOTA DNA Foundation Model HuggingFace baseline aliases (--hf-baseline)
+HF_BASELINE_ALIASES: dict[str, str] = {
+    "nt-v2-50m": "InstaDeepAI/nucleotide-transformer-v2-50m-multi-species",
+    "nt-v2-100m": "InstaDeepAI/nucleotide-transformer-v2-100m-multi-species",
+    "dnabert2": "zhihan1996/DNABERT-2-117M",
+    "caduceus-ps": "kuleshov-group/caduceus-ps_seqlen-131k_d_model-256_n_layer-16",
+    "caduceus-ph": "kuleshov-group/caduceus-ph_seqlen-131k_d_model-256_n_layer-16",
+    "hyenadna-small-32k": "LongSafari/hyenadna-small-32k-seqlen-hf",
+    "hyenadna-tiny-1k": "LongSafari/hyenadna-tiny-1k-seqlen-hf",
+}
+
+
+def resolve_hf_baseline_id(name_or_repo: str) -> str:
+    """Resolve short SOTA alias (e.g., `nt-v2-50m`, `dnabert2`) to full HF repo ID."""
+    key = name_or_repo.strip()
+    return HF_BASELINE_ALIASES.get(key.lower(), key)
+
+
+def find_differing_token_spans(
+    ref_ids: Sequence[int],
+    alt_ids: Sequence[int],
+) -> tuple[list[int], list[int]]:
+    """Find minimal differing token index spans `(ref_span, alt_span)` between two token sequences.
+
+    Handles both equal-length single-nucleotide tokenizers (Caduceus/HyenaDNA) and
+    variable-length multi-base/BPE tokenizers (NT-v2 6-mer, DNABERT-2 BPE).
+    """
+    n_ref = len(ref_ids)
+    n_alt = len(alt_ids)
+    prefix = 0
+    limit = min(n_ref, n_alt)
+    while prefix < limit and int(ref_ids[prefix]) == int(alt_ids[prefix]):
+        prefix += 1
+    suffix = 0
+    while (
+        suffix < (limit - prefix)
+        and int(ref_ids[n_ref - 1 - suffix]) == int(alt_ids[n_alt - 1 - suffix])
+    ):
+        suffix += 1
+    ref_span = list(range(prefix, n_ref - suffix))
+    alt_span = list(range(prefix, n_alt - suffix))
+    return ref_span, alt_span
+
 
 # ---------------------------------------------------------------------------
 # Pure-Python Exact Metrics (verified against scikit-learn formulas)
@@ -1701,6 +1744,601 @@ def evaluate_vep_suite(
 
 
 # ---------------------------------------------------------------------------
+# External Published SOTA HuggingFace DNA Baselines (--hf-baseline)
+# ---------------------------------------------------------------------------
+
+def _load_hf_tokenizer(repo_id: str, trust_remote_code: bool = True) -> Any:
+    from transformers import AutoTokenizer
+
+    tok = AutoTokenizer.from_pretrained(repo_id, trust_remote_code=trust_remote_code)
+    if tok.pad_token is None:
+        if tok.eos_token is not None:
+            tok.pad_token = tok.eos_token
+        elif tok.unk_token is not None:
+            tok.pad_token = tok.unk_token
+        else:
+            tok.add_special_tokens({"pad_token": "[PAD]"})
+    return tok
+
+
+def _hf_forward_hidden(encoder: Any, input_ids: Any, attention_mask: Any | None = None) -> Any:
+    """Call an HF DNA backbone robustly (some models like HyenaDNA/Caduceus omit attention_mask)."""
+    import inspect
+
+    sig = inspect.signature(encoder.forward)
+    kwargs: dict[str, Any] = {"input_ids": input_ids}
+    if attention_mask is not None and "attention_mask" in sig.parameters:
+        kwargs["attention_mask"] = attention_mask
+    out = encoder(**kwargs)
+    if isinstance(out, tuple):
+        return out[0]
+    if hasattr(out, "last_hidden_state"):
+        return out.last_hidden_state
+    return out[0]
+
+
+def _hf_pool_hidden(hidden: Any, attention_mask: Any | None = None) -> Any:
+    if attention_mask is not None:
+        m = attention_mask.unsqueeze(-1).to(hidden.dtype)
+        return (hidden * m).sum(dim=1) / m.sum(dim=1).clamp(min=1.0)
+    return hidden.mean(dim=1)
+
+
+def _hf_tokenize_batch(
+    tok: Any,
+    seqs: Sequence[str],
+    max_len: int | None = None,
+) -> tuple[Any, Any]:
+    trunc_seqs = [s[:max_len] if max_len else s for s in seqs]
+    tok_max = getattr(tok, "model_max_length", None)
+    if isinstance(tok_max, int) and (tok_max <= 0 or tok_max > 1_000_000):
+        tok_max = None
+    enc_kwargs: dict[str, Any] = {"padding": True, "truncation": tok_max is not None, "return_tensors": "pt"}
+    if tok_max is not None:
+        enc_kwargs["max_length"] = tok_max
+    enc = tok(trunc_seqs, **enc_kwargs)
+    ids = enc["input_ids"]
+    mask = enc.get("attention_mask")
+    if mask is None:
+        pad_id = tok.pad_token_id
+        mask = (ids != pad_id).long() if pad_id is not None else ids.new_ones(ids.shape)
+    return ids, mask
+
+
+def extract_hf_pooled_embeddings(
+    encoder: Any,
+    tok: Any,
+    sequences: Sequence[str],
+    batch_size: int,
+    device: Any,
+    use_amp: bool,
+    amp_dtype: Any,
+    max_len: int | None = None,
+) -> Any:
+    """Extract mean-pooled frozen embeddings from a HuggingFace DNA backbone with zero-pad bucketing."""
+    import torch
+
+    encoder.eval()
+    n = len(sequences)
+    if n == 0:
+        hidden_sz = getattr(encoder.config, "hidden_size", getattr(encoder.config, "d_model", 1))
+        return torch.empty((0, int(hidden_sz)), dtype=torch.float32)
+
+    out_tensor: Any = None
+    index_batches = iter_equal_length_index_batches(sequences, batch_size, max_len=max_len)
+    with torch.no_grad():
+        for idx_batch in index_batches:
+            b_seqs = [sequences[i] for i in idx_batch]
+            ids, mask = _hf_tokenize_batch(tok, b_seqs, max_len=max_len)
+            ids = ids.to(device, non_blocking=True)
+            mask = mask.to(device, non_blocking=True)
+            with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
+                hidden = _hf_forward_hidden(encoder, ids, mask)
+                pooled = _hf_pool_hidden(hidden, mask)
+            pooled_cpu = pooled.float().cpu()
+            if out_tensor is None:
+                out_tensor = torch.empty((n, pooled_cpu.shape[1]), dtype=torch.float32)
+            for local_i, orig_i in enumerate(idx_batch):
+                out_tensor[orig_i] = pooled_cpu[local_i]
+    return out_tensor
+
+
+def run_hf_finetune_seed(
+    repo_id: str,
+    tok: Any,
+    train_seqs: Sequence[str],
+    train_lbls: Sequence[int],
+    val_seqs: Sequence[str],
+    val_lbls: Sequence[int],
+    test_seqs: Sequence[str],
+    test_lbls: Sequence[int],
+    num_labels: int,
+    seed: int,
+    device: Any,
+    use_amp: bool,
+    amp_dtype: Any,
+    epochs: int = 5,
+    batch_size: int = 32,
+    lr: float = 1e-4,
+    weight_decay: float = 0.01,
+    grad_clip: float = 1.0,
+    max_len: int | None = None,
+    select_metric: str = "mcc",
+    measure_rc_flip: bool = True,
+    max_tokens_per_microbatch: int = 32768,
+    trust_remote_code: bool = True,
+    task_label: str = "",
+) -> dict[str, Any]:
+    """Full fine-tuning of a published HuggingFace DNA backbone with identical classifier head & RC check."""
+    import gc
+    import torch
+    import torch.nn as nn
+    import torch.nn.functional as F
+    from transformers import AutoModel
+
+    class _HFSeqClassifier(nn.Module):
+        def __init__(self, enc: nn.Module, d_in: int, n_cls: int) -> None:
+            super().__init__()
+            self.encoder = enc
+            self.classifier = nn.Sequential(
+                nn.Linear(d_in, d_in),
+                nn.GELU(),
+                nn.Linear(d_in, n_cls),
+            )
+
+        def forward(self, input_ids: Any, attention_mask: Any, labels: Any = None) -> dict[str, Any]:
+            h = _hf_forward_hidden(self.encoder, input_ids, attention_mask)
+            pooled = _hf_pool_hidden(h, attention_mask)
+            logits = self.classifier(pooled)
+            out: dict[str, Any] = {"logits": logits}
+            if labels is not None:
+                out["loss"] = F.cross_entropy(logits, labels)
+            return out
+
+    _set_seed_torch(seed)
+    model = None
+    optimizer = None
+    scaler = None
+    try:
+        enc = AutoModel.from_pretrained(repo_id, trust_remote_code=trust_remote_code)
+        d_in = int(getattr(enc.config, "hidden_size", getattr(enc.config, "d_model", 768)))
+        model = _HFSeqClassifier(enc, d_in, num_labels).to(device)
+        optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
+        use_scaler = device.type == "cuda" and use_amp and amp_dtype == torch.float16
+        scaler = torch.amp.GradScaler("cuda", enabled=use_scaler)
+
+        max_seq_obs = max((min(len(s), max_len) if max_len else len(s) for s in train_seqs), default=1)
+        raw_micro = max(1, min(batch_size, max_tokens_per_microbatch // max(1, max_seq_obs)))
+        n_accum = math.ceil(batch_size / raw_micro)
+        micro_bs = math.ceil(batch_size / n_accum)
+        steps_per_epoch = max(1, math.ceil(len(train_seqs) / batch_size))
+        total_steps = epochs * steps_per_epoch
+        warmup_steps = max(1, int(0.1 * total_steps))
+
+        def _lr_scale(step: int) -> float:
+            if step < warmup_steps:
+                return (step + 1) / warmup_steps
+            prog = (step - warmup_steps) / max(1, total_steps - warmup_steps)
+            return 0.1 + 0.9 * 0.5 * (1.0 + math.cos(math.pi * min(1.0, prog)))
+
+        def _predict(seqs: Sequence[str]) -> tuple[list[int], list[list[float]]]:
+            model.eval()
+            n = len(seqs)
+            preds: list[int] = [0] * n
+            probs: list[list[float]] = [[] for _ in range(n)]
+            pred_bs = max(1, min(batch_size, (max_tokens_per_microbatch * 2) // max(1, max_seq_obs)))
+            index_batches = iter_equal_length_index_batches(seqs, pred_bs, max_len=max_len)
+            with torch.no_grad():
+                for idx_batch in index_batches:
+                    b_seqs = [seqs[j] for j in idx_batch]
+                    ids, mask = _hf_tokenize_batch(tok, b_seqs, max_len=max_len)
+                    ids = ids.to(device, non_blocking=True)
+                    mask = mask.to(device, non_blocking=True)
+                    with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
+                        logits = model(ids, mask)["logits"]
+                    p_list = F.softmax(logits.float(), dim=-1).cpu().tolist()
+                    pred_list = logits.argmax(dim=-1).cpu().tolist()
+                    for local_i, orig_i in enumerate(idx_batch):
+                        probs[orig_i] = p_list[local_i]
+                        preds[orig_i] = int(pred_list[local_i])
+            return preds, probs
+
+        best_score = -1e9
+        best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+        best_epoch = 0
+        global_step = 0
+        rng = random.Random(seed)
+        order = list(range(len(train_seqs)))
+
+        for epoch in range(1, epochs + 1):
+            ep_t0 = time.time()
+            model.train()
+            rng.shuffle(order)
+            for i in range(0, len(order), batch_size):
+                batch_idx = order[i : i + batch_size]
+                cur_lr = lr * _lr_scale(global_step)
+                for pg in optimizer.param_groups:
+                    pg["lr"] = cur_lr
+
+                optimizer.zero_grad(set_to_none=True)
+                n_batch = len(batch_idx)
+                for m_start in range(0, n_batch, micro_bs):
+                    sub_idx = batch_idx[m_start : m_start + micro_bs]
+                    weight = len(sub_idx) / n_batch
+                    b_seqs = [train_seqs[j] for j in sub_idx]
+                    b_lbls = torch.tensor([train_lbls[j] for j in sub_idx], dtype=torch.long, device=device)
+                    ids, mask = _hf_tokenize_batch(tok, b_seqs, max_len=max_len)
+                    ids = ids.to(device, non_blocking=True)
+                    mask = mask.to(device, non_blocking=True)
+                    with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
+                        loss = model(ids, mask, labels=b_lbls)["loss"] * weight
+                    if use_scaler:
+                        scaler.scale(loss).backward()
+                    else:
+                        loss.backward()
+
+                if use_scaler:
+                    scaler.unscale_(optimizer)
+                    torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
+                    scaler.step(optimizer)
+                    scaler.update()
+                else:
+                    torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
+                    optimizer.step()
+                global_step += 1
+
+            val_preds, val_probs = _predict(val_seqs)
+            val_m = compute_classification_metrics(val_lbls, val_preds, val_probs)
+            score = val_m.get(select_metric, val_m["mcc"])
+            if score > best_score:
+                best_score = score
+                best_epoch = epoch
+                best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+            print(
+                f"[eval:hf_ft] {task_label} seed={seed} ep={epoch}/{epochs} "
+                f"val_{select_metric}={score:.4f} (micro_bs={micro_bs}, {time.time() - ep_t0:.1f}s)",
+                flush=True,
+            )
+
+        model.load_state_dict({k: v.to(device) for k, v in best_state.items()})
+        test_preds, test_probs = _predict(test_seqs)
+        test_m = compute_classification_metrics(test_lbls, test_preds, test_probs)
+        if measure_rc_flip:
+            test_seqs_rc = truncate_and_reverse_complement(test_seqs, max_len=max_len)
+            rc_preds, rc_probs = _predict(test_seqs_rc)
+            test_m.update(compute_rc_consistency(test_preds, rc_preds, test_probs, rc_probs))
+        return {
+            "seed": seed,
+            "best_epoch": best_epoch,
+            "best_val_score": round(best_score, 6),
+            "test_metrics": test_m,
+        }
+    finally:
+        del model, optimizer, scaler
+        gc.collect()
+        if device.type == "cuda":
+            torch.cuda.empty_cache()
+
+
+def evaluate_hf_classification_suite(
+    suite_name: str,
+    tasks: list[str],
+    loader_fn: Any,
+    repo_id: str,
+    args: argparse.Namespace,
+    device: Any,
+    use_amp: bool,
+    amp_dtype: Any,
+    on_task_complete: Any = None,
+) -> dict[str, Any]:
+    """Run linear_probe / finetune / both on a published HuggingFace DNA foundation model."""
+    import gc
+    import torch
+    from transformers import AutoModel
+
+    seeds = [int(s.strip()) for s in args.seeds.split(",") if s.strip()]
+    select_metric = "mcc" if suite_name in ("nt18", "nt3") else "accuracy"
+    tok = _load_hf_tokenizer(repo_id, trust_remote_code=args.hf_trust_remote_code)
+
+    encoder = None
+    if args.mode in ("linear_probe", "both"):
+        encoder = AutoModel.from_pretrained(repo_id, trust_remote_code=args.hf_trust_remote_code)
+
+    task_reports: dict[str, Any] = {}
+    for task in tasks:
+        t0 = time.time()
+        print(f"[eval:hf:{suite_name}] Loading task '{task}' for {repo_id}...", flush=True)
+        train_all_s, train_all_y, test_s, test_y = loader_fn(
+            task,
+            max_train_samples=args.max_train_samples,
+            max_test_samples=args.max_test_samples,
+            seed=seeds[0],
+        )
+        uniq = sorted(set(train_all_y) | set(test_y))
+        remap = {v: i for i, v in enumerate(uniq)}
+        train_all_y = [remap[v] for v in train_all_y]
+        test_y = [remap[v] for v in test_y]
+        num_labels = len(uniq)
+        max_obs = max(max((len(s) for s in train_all_s), default=0), max((len(s) for s in test_s), default=0))
+        eff_max = min(max_obs, args.max_seq_len) if args.max_seq_len else max_obs
+
+        entry: dict[str, Any] = {
+            "num_labels": num_labels,
+            "n_train_total": len(train_all_s),
+            "n_test": len(test_s),
+            "max_seq_len_obs": eff_max,
+        }
+
+        if args.mode in ("linear_probe", "both"):
+            assert encoder is not None
+            encoder = encoder.to(device)
+            encoder.eval()
+            eff_emb_bs = max(1, min(args.embed_batch_size, (args.ft_max_tokens_per_batch * 2) // max(1, eff_max)))
+            x_train_all = extract_hf_pooled_embeddings(
+                encoder, tok, train_all_s, eff_emb_bs, device, use_amp, amp_dtype, max_len=args.max_seq_len
+            )
+            x_test = extract_hf_pooled_embeddings(
+                encoder, tok, test_s, eff_emb_bs, device, use_amp, amp_dtype, max_len=args.max_seq_len
+            )
+            x_test_rc = None
+            if not args.no_rc_check:
+                test_s_rc = truncate_and_reverse_complement(test_s, max_len=args.max_seq_len)
+                x_test_rc = extract_hf_pooled_embeddings(
+                    encoder, tok, test_s_rc, eff_emb_bs, device, use_amp, amp_dtype, max_len=args.max_seq_len
+                )
+            encoder = encoder.cpu()
+            gc.collect()
+            if device.type == "cuda":
+                torch.cuda.empty_cache()
+
+            lp_runs = []
+            for seed in seeds:
+                idxs = list(range(len(train_all_s)))
+                tr_idx_str, tr_y, va_idx_str, va_y = stratified_train_val_split(
+                    [str(i) for i in idxs], train_all_y, val_ratio=args.val_ratio, seed=seed
+                )
+                tr_idx = [int(i) for i in tr_idx_str]
+                va_idx = [int(i) for i in va_idx_str]
+                res = run_linear_probe_seed(
+                    x_train_all[tr_idx],
+                    tr_y,
+                    x_train_all[va_idx],
+                    va_y,
+                    x_test,
+                    test_y,
+                    num_labels=num_labels,
+                    seed=seed,
+                    device=device,
+                    epochs=args.probe_epochs,
+                    batch_size=args.probe_batch_size,
+                    lr=args.probe_lr,
+                    weight_decay=args.weight_decay,
+                    select_metric=select_metric,
+                    x_test_rc=x_test_rc,
+                )
+                lp_runs.append(res)
+            entry["linear_probe"] = {
+                "runs": lp_runs,
+                "summary": summarize_seed_metrics([r["test_metrics"] for r in lp_runs]),
+            }
+            print(
+                f"[eval:hf:{suite_name}:lp] '{task}' mcc={entry['linear_probe']['summary'].get('mcc', {}).get('mean')} "
+                f"rc_flip={entry['linear_probe']['summary'].get('rc_flip_rate', {}).get('mean')}",
+                flush=True,
+            )
+
+        if args.mode in ("finetune", "both"):
+            ft_runs = []
+            for seed in seeds:
+                tr_s, tr_y, va_s, va_y = stratified_train_val_split(
+                    train_all_s, train_all_y, val_ratio=args.val_ratio, seed=seed
+                )
+                res = run_hf_finetune_seed(
+                    repo_id=repo_id,
+                    tok=tok,
+                    train_seqs=tr_s,
+                    train_lbls=tr_y,
+                    val_seqs=va_s,
+                    val_lbls=va_y,
+                    test_seqs=test_s,
+                    test_lbls=test_y,
+                    num_labels=num_labels,
+                    seed=seed,
+                    device=device,
+                    use_amp=use_amp,
+                    amp_dtype=amp_dtype,
+                    epochs=args.ft_epochs,
+                    batch_size=args.ft_batch_size,
+                    lr=args.ft_lr,
+                    weight_decay=args.weight_decay,
+                    grad_clip=args.grad_clip,
+                    max_len=args.max_seq_len,
+                    select_metric=select_metric,
+                    measure_rc_flip=not args.no_rc_check,
+                    max_tokens_per_microbatch=args.ft_max_tokens_per_batch,
+                    trust_remote_code=args.hf_trust_remote_code,
+                    task_label=f"hf:{suite_name}:{task}",
+                )
+                ft_runs.append(res)
+            entry["finetune"] = {
+                "runs": ft_runs,
+                "summary": summarize_seed_metrics([r["test_metrics"] for r in ft_runs]),
+            }
+
+        entry["elapsed_sec"] = round(time.time() - t0, 2)
+        task_reports[task] = entry
+        print(f"[eval:hf:{suite_name}] Finished '{task}' in {entry['elapsed_sec']}s", flush=True)
+        if on_task_complete is not None:
+            on_task_complete(suite_name, task_reports)
+
+    aggregate: dict[str, Any] = {}
+    for mode_key in ("linear_probe", "finetune"):
+        if not any(mode_key in v for v in task_reports.values()):
+            continue
+        agg_mode: dict[str, float] = {}
+        for metric_name in ("mcc", "macro_f1", "accuracy", "auroc", "rc_flip_rate"):
+            vals = [
+                v[mode_key]["summary"][metric_name]["mean"]
+                for v in task_reports.values()
+                if mode_key in v and metric_name in v[mode_key]["summary"]
+            ]
+            if vals:
+                agg_mode[f"avg_{metric_name}"] = round(sum(vals) / len(vals), 6)
+        prob_diffs = [
+            v[mode_key]["summary"]["rc_prob_max_abs_diff"]["max"]
+            for v in task_reports.values()
+            if mode_key in v and "rc_prob_max_abs_diff" in v[mode_key]["summary"]
+        ]
+        if prob_diffs:
+            agg_mode["max_rc_prob_abs_diff"] = round(max(prob_diffs), 8)
+        aggregate[mode_key] = agg_mode
+    return {"tasks": task_reports, "aggregate": aggregate}
+
+
+def evaluate_hf_vep_suite(
+    repo_id: str,
+    args: argparse.Namespace,
+    device: Any,
+    use_amp: bool,
+    amp_dtype: Any,
+) -> dict[str, Any]:
+    """Zero-shot VEP LLR for published HF DNA models (supports both Masked LM and Causal LM)."""
+    import gc
+    import torch
+    import torch.nn.functional as F
+    from transformers import AutoModelForCausalLM, AutoModelForMaskedLM
+
+    tok = _load_hf_tokenizer(repo_id, trust_remote_code=args.hf_trust_remote_code)
+    is_causal = False
+    try:
+        model = AutoModelForMaskedLM.from_pretrained(repo_id, trust_remote_code=args.hf_trust_remote_code).to(device)
+        if tok.mask_token_id is None:
+            raise ValueError("Tokenizer has no mask_token_id; switching to Causal LM scoring.")
+    except Exception:
+        model = AutoModelForCausalLM.from_pretrained(repo_id, trust_remote_code=args.hf_trust_remote_code).to(device)
+        is_causal = True
+    model.eval()
+
+    lengths = [int(x.strip()) for x in args.vep_lengths.split(",") if x.strip()]
+    max_len = max(lengths)
+
+    vep_tasks: list[tuple[str, list[dict[str, Any]]]] = []
+    if args.vep_vcf and args.vep_fasta:
+        variants = load_clinvar_vcf_variants(
+            args.vep_vcf, args.vep_fasta, max_context_len=max_len, max_samples=args.vep_max_samples or 1000, seed=42
+        )
+        vep_tasks.append(("clinvar_vcf", variants))
+    else:
+        for tname in [t.strip() for t in args.vep_tasks.split(",") if t.strip()]:
+            variants = load_vep_hf_variants(tname, sequence_length=max_len, max_samples=args.vep_max_samples, seed=42)
+            vep_tasks.append((tname, variants))
+
+    def _score_pair_llr(ref_win: str, alt_win: str) -> float | None:
+        r_ids = tok.encode(ref_win, add_special_tokens=True)
+        a_ids = tok.encode(alt_win, add_special_tokens=True)
+        tok_max = getattr(tok, "model_max_length", None)
+        if isinstance(tok_max, int) and 0 < tok_max < 1_000_000:
+            if len(r_ids) > tok_max or len(a_ids) > tok_max:
+                raise RuntimeError(f"Sequence token length ({len(r_ids)}) exceeds model_max_length ({tok_max})")
+        if is_causal:
+            def _seq_ll(ids_list: list[int]) -> float:
+                inp = torch.tensor([ids_list], dtype=torch.long, device=device)
+                with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
+                    logits = model(input_ids=inp).logits  # [1, T, V]
+                logp = F.log_softmax(logits[0, :-1].float(), dim=-1)
+                tgt = inp[0, 1:]
+                return float(logp.gather(-1, tgt.unsqueeze(-1)).squeeze(-1).sum().item())
+            return _seq_ll(a_ids) - _seq_ll(r_ids)
+
+        r_span, a_span = find_differing_token_spans(r_ids, a_ids)
+        if not r_span and not a_span:
+            return None
+        mask_id = int(tok.mask_token_id)
+
+        def _masked_span_ll(ids_list: list[int], span: list[int]) -> float:
+            if not span:
+                return 0.0
+            masked = list(ids_list)
+            for p in span:
+                masked[p] = mask_id
+            inp = torch.tensor([masked], dtype=torch.long, device=device)
+            with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
+                logits = model(input_ids=inp).logits
+            logp = F.log_softmax(logits[0].float(), dim=-1)
+            return sum(float(logp[p, ids_list[p]].item()) for p in span)
+
+        return _masked_span_ll(a_ids, a_span) - _masked_span_ll(r_ids, r_span)
+
+    results: dict[str, Any] = {"hf_baseline": repo_id, "scoring_mode": "causal_lm" if is_causal else "masked_lm", "lengths": lengths, "tasks": {}}
+    for tname, variants in vep_tasks:
+        task_out: dict[str, Any] = {"n_variants_loaded": len(variants), "by_context_len": {}}
+        for ctx_len in lengths:
+            t0 = time.time()
+            labels: list[int] = []
+            llrs: list[float] = []
+            rc_diffs_abs: list[float] = []
+            oom_hit = False
+            oom_msg = ""
+            try:
+                with torch.no_grad():
+                    for idx_v, v in enumerate(variants):
+                        ref_w, alt_w, diffs = center_crop_variant_pair(v["ref_seq"], v["alt_seq"], ctx_len)
+                        if not diffs:
+                            continue
+                        llr = _score_pair_llr(ref_w, alt_w)
+                        if llr is None:
+                            continue
+                        llrs.append(llr)
+                        labels.append(int(v["label"]))
+                        if not args.no_rc_check and len(rc_diffs_abs) < args.rc_check_vep_max:
+                            llr_rc = _score_pair_llr(reverse_complement_str(ref_w), reverse_complement_str(alt_w))
+                            if llr_rc is not None:
+                                rc_diffs_abs.append(abs(llr - llr_rc))
+            except RuntimeError as exc:
+                msg = str(exc).lower()
+                if "out of memory" in msg or "exceeds model_max_length" in msg or "index out of range" in msg:
+                    oom_hit = True
+                    oom_msg = str(exc).splitlines()[0]
+                    if torch.cuda.is_available():
+                        torch.cuda.empty_cache()
+                    gc.collect()
+                else:
+                    raise
+
+            if oom_hit:
+                task_out["by_context_len"][str(ctx_len)] = {"oom": True, "error": oom_msg}
+                continue
+
+            neg_llr = [-x for x in llrs]
+            abs_llr = [abs(x) for x in llrs]
+            primary_is_abs = "eqtl" in tname.lower()
+            primary_scores = abs_llr if primary_is_abs else neg_llr
+            task_out["by_context_len"][str(ctx_len)] = {
+                "oom": False,
+                "n_evaluated": len(labels),
+                "primary_score": "abs_llr" if primary_is_abs else "neg_llr",
+                "auroc": round(compute_binary_auroc(labels, primary_scores), 6),
+                "auprc": round(compute_binary_auprc(labels, primary_scores), 6),
+                "auroc_neg_llr": round(compute_binary_auroc(labels, neg_llr), 6),
+                "auprc_neg_llr": round(compute_binary_auprc(labels, neg_llr), 6),
+                "auroc_abs_llr": round(compute_binary_auroc(labels, abs_llr), 6),
+                "auprc_abs_llr": round(compute_binary_auprc(labels, abs_llr), 6),
+                "mean_llr": round(sum(llrs) / max(1, len(llrs)), 6),
+                "rc_checked_n": len(rc_diffs_abs),
+                "rc_llr_max_abs_diff": round(max(rc_diffs_abs), 8) if rc_diffs_abs else 0.0,
+                "rc_llr_mean_abs_diff": round(sum(rc_diffs_abs) / max(1, len(rc_diffs_abs)), 8) if rc_diffs_abs else 0.0,
+                "elapsed_sec": round(time.time() - t0, 2),
+            }
+            print(
+                f"[eval:hf:vep] {repo_id} {tname} ctx={ctx_len} n={len(labels)} "
+                f"auroc={task_out['by_context_len'][str(ctx_len)]['auroc']:.4f}",
+                flush=True,
+            )
+        results["tasks"][tname] = task_out
+    return results
+
+
+# ---------------------------------------------------------------------------
 # Pure-Python Dry-Run Verification (0 GPU, 0 Torch, 0 Fake Logs)
 # ---------------------------------------------------------------------------
 
@@ -1796,6 +2434,16 @@ def run_dry_run_checks() -> None:
     cmp = compare_eval_reports(fake_a, fake_b, suite="nt3", mode="finetune", metric="mcc", n_boot=1000, seed=42)
     assert cmp["n_common_tasks"] == 3 and cmp["paired_bootstrap"]["mean_diff"] > 0.04
 
+    # External HF SOTA baseline alias & token-span diff sanity
+    assert resolve_hf_baseline_id("nt-v2-50m") == "InstaDeepAI/nucleotide-transformer-v2-50m-multi-species"
+    assert resolve_hf_baseline_id("dnabert2") == "zhihan1996/DNABERT-2-117M"
+    assert resolve_hf_baseline_id("caduceus-ps") == "kuleshov-group/caduceus-ps_seqlen-131k_d_model-256_n_layer-16"
+    assert resolve_hf_baseline_id("hyenadna-small-32k") == "LongSafari/hyenadna-small-32k-seqlen-hf"
+    assert resolve_hf_baseline_id("custom/dna-model") == "custom/dna-model"
+    assert find_differing_token_spans([1, 2, 3, 4], [1, 9, 3, 4]) == ([1], [1])
+    assert find_differing_token_spans([1, 2, 3, 4], [1, 8, 9, 4]) == ([1, 2], [1, 2])
+    assert find_differing_token_spans([1, 2, 4], [1, 8, 9, 4]) == ([1], [1, 2])
+
     print(
         json.dumps(
             {
@@ -1846,6 +2494,21 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--cache-dir", default="/tmp/deltakmer_ckpts", help="Local cache dir for HF downloads")
     parser.add_argument("--config", default=None, help="Fallback YAML config if checkpoint omits model_cfg")
     parser.add_argument("--variant", default=None, help="Optional model variant override")
+    parser.add_argument(
+        "--hf-baseline",
+        default=None,
+        help=(
+            "Evaluate a published external HuggingFace DNA SOTA model instead of a DeltaKmer checkpoint "
+            "(aliases: nt-v2-50m, dnabert2, caduceus-ps, hyenadna-small-32k, or any HF repo ID)."
+        ),
+    )
+    parser.add_argument(
+        "--no-hf-trust-remote-code",
+        dest="hf_trust_remote_code",
+        action="store_false",
+        default=True,
+        help="Disable trust_remote_code=True when loading --hf-baseline models",
+    )
     parser.add_argument(
         "--mode",
         choices=["linear_probe", "finetune", "both"],
@@ -1988,6 +2651,55 @@ def main() -> None:
     else:
         use_amp, amp_dtype = False, torch.float32
 
+    suites_to_run = ["nt18", "gb8", "vep"] if args.suite == "all" else [args.suite]
+    task_override = [t.strip() for t in args.tasks.split(",") if t.strip()] if args.tasks else None
+    out_path = Path(args.out_json) if args.out_json else (REPO_ROOT / "experiments" / "logs" / f"eval_{args.name}.json")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    # External published SOTA HuggingFace DNA baseline mode (--hf-baseline)
+    if args.hf_baseline:
+        hf_model_id = resolve_hf_baseline_id(args.hf_baseline)
+        report = {
+            "name": args.name,
+            "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+            "hf_baseline": hf_model_id,
+            "device": str(device),
+            "gpu_name": torch.cuda.get_device_name(0) if device.type == "cuda" else "cpu",
+            "dtype": str(amp_dtype).replace("torch.", ""),
+            "mode": args.mode,
+            "seeds": [int(s.strip()) for s in args.seeds.split(",") if s.strip()],
+            "suites": {},
+        }
+
+        def _save_partial_hf(suite_key: str, partial_tasks: dict[str, Any]) -> None:
+            report["suites"][suite_key] = {"tasks": partial_tasks, "partial": True}
+            out_path.write_text(json.dumps(_sanitize_for_json(report), indent=2, allow_nan=False), encoding="utf-8")
+
+        for suite in suites_to_run:
+            if suite == "nt3":
+                tasks = task_override or NT3_TASKS
+                report["suites"]["nt3"] = evaluate_hf_classification_suite(
+                    "nt3", tasks, load_nt_task_splits, hf_model_id, args, device, use_amp, amp_dtype, on_task_complete=_save_partial_hf
+                )
+            elif suite == "nt18":
+                tasks = task_override or NT18_TASKS
+                report["suites"]["nt18"] = evaluate_hf_classification_suite(
+                    "nt18", tasks, load_nt_task_splits, hf_model_id, args, device, use_amp, amp_dtype, on_task_complete=_save_partial_hf
+                )
+            elif suite == "gb8":
+                tasks = task_override or GB8_TASKS
+                report["suites"]["gb8"] = evaluate_hf_classification_suite(
+                    "gb8", tasks, load_gb_task_splits, hf_model_id, args, device, use_amp, amp_dtype, on_task_complete=_save_partial_hf
+                )
+            elif suite == "vep":
+                report["suites"]["vep"] = evaluate_hf_vep_suite(
+                    hf_model_id, args, device, use_amp, amp_dtype
+                )
+
+        out_path.write_text(json.dumps(_sanitize_for_json(report), indent=2, allow_nan=False), encoding="utf-8")
+        print(f"[eval:hf] Saved external baseline evaluation report to {out_path}", flush=True)
+        return
+
     ckpt_path = resolve_checkpoint_path(args.ckpt, args.hf_remote_file, args.hf_repo, args.cache_dir)
     ckpt_obj: dict[str, Any] = {}
     full_sd: dict[str, Any] | None = None
@@ -2011,9 +2723,6 @@ def main() -> None:
         min_max_seq_len=args.max_seq_len,
     )
 
-    suites_to_run = ["nt18", "gb8", "vep"] if args.suite == "all" else [args.suite]
-    task_override = [t.strip() for t in args.tasks.split(",") if t.strip()] if args.tasks else None
-
     report: dict[str, Any] = {
         "name": args.name,
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
@@ -2028,9 +2737,6 @@ def main() -> None:
         "seeds": [int(s.strip()) for s in args.seeds.split(",") if s.strip()],
         "suites": {},
     }
-
-    out_path = Path(args.out_json) if args.out_json else (REPO_ROOT / "experiments" / "logs" / f"eval_{args.name}.json")
-    out_path.parent.mkdir(parents=True, exist_ok=True)
 
     def _save_partial(suite_key: str, partial_tasks: dict[str, Any]) -> None:
         report["suites"][suite_key] = {"tasks": partial_tasks, "partial": True}
