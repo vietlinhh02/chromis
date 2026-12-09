@@ -891,11 +891,24 @@ def load_vep_hf_variants(
     from datasets import load_dataset
 
     # Request at least the desired context length from the benchmark.
-    ds = load_dataset(
-        "InstaDeepAI/genomics-long-range-benchmark",
-        task_name=task_name,
-        sequence_length=sequence_length,
-    )
+    # Different `datasets` versions accept `name=...` or `task_name=...` (and may require trust_remote_code).
+    ds = None
+    last_err: Exception | None = None
+    for kw in (
+        {"name": task_name, "sequence_length": sequence_length},
+        {"name": task_name, "sequence_length": sequence_length, "trust_remote_code": True},
+        {"task_name": task_name, "sequence_length": sequence_length},
+        {"task_name": task_name, "sequence_length": sequence_length, "trust_remote_code": True},
+    ):
+        try:
+            ds = load_dataset("InstaDeepAI/genomics-long-range-benchmark", **kw)
+            break
+        except Exception as exc:
+            last_err = exc
+    if ds is None:
+        raise RuntimeError(
+            f"Failed to load InstaDeepAI/genomics-long-range-benchmark ({task_name}, L={sequence_length}): {last_err}"
+        )
     split = ds["test"] if "test" in ds else (ds["validation"] if "validation" in ds else ds["train"])
     cols = set(split.column_names)
     ref_col = next((c for c in ("ref sequence", "ref_sequence", "ref_seq", "ref") if c in cols), None)
@@ -1804,14 +1817,50 @@ def _hf_extract_logits(out: Any) -> Any:
     return out
 
 
+def _patch_hf_cached_triton_modules() -> None:
+    """Patch legacy Triton `tl.dot(..., trans_b=True)` in cached HF custom code (e.g., DNABERT-2) for Triton >= 3.0."""
+    import importlib
+
+    modules_root = Path.home() / ".cache" / "huggingface" / "modules" / "transformers_modules"
+    if not modules_root.exists():
+        return
+    patched_files: set[str] = set()
+    for fp in modules_root.rglob("flash_attn_triton.py"):
+        try:
+            txt = fp.read_text(encoding="utf-8")
+            patched = txt.replace(
+                "tl.dot(q, k, trans_b=True)", "tl.dot(q, tl.trans(k))"
+            ).replace(
+                "tl.dot(do, v, trans_b=True)", "tl.dot(do, tl.trans(v))"
+            ).replace(
+                "tl.dot(k, q, trans_b=True)", "tl.dot(k, tl.trans(q))"
+            )
+            if patched != txt:
+                fp.write_text(patched, encoding="utf-8")
+                patched_files.add(str(fp.resolve()))
+                print(f"[eval:hf] Patched Triton trans_b syntax in {fp}", flush=True)
+        except Exception:
+            pass
+    if patched_files:
+        for mod in list(sys.modules.values()):
+            mod_file = getattr(mod, "__file__", None)
+            if mod_file and str(Path(mod_file).resolve()) in patched_files:
+                try:
+                    importlib.reload(mod)
+                except Exception:
+                    pass
+
+
 def _hf_resolve_max_tokens(tok: Any, cfg: Any) -> int | None:
     """Return effective max token length across tokenizer and model config (None if unbounded)."""
     candidates: list[int] = []
-    for raw in (
-        getattr(tok, "model_max_length", None),
-        getattr(cfg, "max_position_embeddings", None),
-        getattr(cfg, "max_seq_len", None),
-    ):
+    # ALiBi models (e.g., DNABERT-2) set max_position_embeddings=512 only for BertConfig compat;
+    # they extrapolate beyond 512 without absolute positional embedding tables.
+    uses_alibi = hasattr(cfg, "alibi_starting_size")
+    raw_fields = [getattr(tok, "model_max_length", None), getattr(cfg, "max_seq_len", None)]
+    if not uses_alibi:
+        raw_fields.append(getattr(cfg, "max_position_embeddings", None))
+    for raw in raw_fields:
         if isinstance(raw, int) and 0 < raw < 1_000_000:
             candidates.append(raw)
     return min(candidates) if candidates else None
@@ -1941,6 +1990,7 @@ def run_hf_finetune_seed(
     scaler = None
     try:
         enc = AutoModel.from_pretrained(repo_id, trust_remote_code=trust_remote_code)
+        _patch_hf_cached_triton_modules()
         raw_d = int(getattr(enc.config, "hidden_size", getattr(enc.config, "d_model", 768)))
         d_in = int(getattr(enc.config, "d_model", raw_d)) if getattr(enc.config, "rcps", False) else raw_d
         model = _HFSeqClassifier(enc, d_in, num_labels).to(device)
@@ -2084,6 +2134,7 @@ def evaluate_hf_classification_suite(
     encoder = None
     if args.mode in ("linear_probe", "both"):
         encoder = AutoModel.from_pretrained(repo_id, trust_remote_code=args.hf_trust_remote_code)
+        _patch_hf_cached_triton_modules()
 
     task_reports: dict[str, Any] = {}
     for task in tasks:
@@ -2260,6 +2311,7 @@ def evaluate_hf_vep_suite(
     if model is None:
         model = AutoModelForCausalLM.from_pretrained(repo_id, trust_remote_code=args.hf_trust_remote_code)
         is_causal = True
+    _patch_hf_cached_triton_modules()
     model = model.to(device)
     model.eval()
 
@@ -2516,7 +2568,12 @@ def run_dry_run_checks() -> None:
     class _DummyObj:
         model_max_length = 100000000000
         max_position_embeddings = 2048
+    class _DummyAlibiObj:
+        model_max_length = 100000000000
+        max_position_embeddings = 512
+        alibi_starting_size = 512
     assert _hf_resolve_max_tokens(_DummyObj(), _DummyObj()) == 2048
+    assert _hf_resolve_max_tokens(_DummyAlibiObj(), _DummyAlibiObj()) is None
 
     print(
         json.dumps(
