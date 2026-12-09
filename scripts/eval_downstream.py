@@ -1833,7 +1833,7 @@ def _hf_extract_logits(out: Any) -> Any:
 
 
 def _patch_hf_cached_triton_modules() -> None:
-    """Patch legacy Triton `tl.dot(..., trans_b=True)` in cached HF custom code (e.g., DNABERT-2) for Triton >= 3.0."""
+    """Patch legacy Triton `tl.dot(..., trans_a/trans_b=True)` in cached HF custom code (e.g., DNABERT-2) for Triton >= 3.0."""
     import importlib
 
     modules_root = Path.home() / ".cache" / "huggingface" / "modules" / "transformers_modules"
@@ -1843,27 +1843,38 @@ def _patch_hf_cached_triton_modules() -> None:
     for fp in modules_root.rglob("flash_attn_triton.py"):
         try:
             txt = fp.read_text(encoding="utf-8")
-            patched = txt.replace(
-                "tl.dot(q, k, trans_b=True)", "tl.dot(q, tl.trans(k))"
-            ).replace(
-                "tl.dot(do, v, trans_b=True)", "tl.dot(do, tl.trans(v))"
-            ).replace(
-                "tl.dot(k, q, trans_b=True)", "tl.dot(k, tl.trans(q))"
+            patched = (
+                txt.replace("tl.dot(q, k, trans_b=True)", "tl.dot(q, tl.trans(k))")
+                .replace("tl.dot(do, v, trans_b=True)", "tl.dot(do, tl.trans(v))")
+                .replace("tl.dot(k, q, trans_b=True)", "tl.dot(k, tl.trans(q))")
+                .replace("tl.dot(p.to(do.dtype), do, trans_a=True)", "tl.dot(tl.trans(p.to(do.dtype)), do)")
+                .replace("tl.dot(ds, q, trans_a=True)", "tl.dot(tl.trans(ds), q)")
             )
             if patched != txt:
                 fp.write_text(patched, encoding="utf-8")
                 patched_files.add(str(fp.resolve()))
-                print(f"[eval:hf] Patched Triton trans_b syntax in {fp}", flush=True)
+                print(f"[eval:hf] Patched Triton trans_a/trans_b syntax in {fp}", flush=True)
         except Exception:
             pass
     if patched_files:
+        reloaded_dirs: dict[Path, Any] = {}
         for mod in list(sys.modules.values()):
             mod_file = getattr(mod, "__file__", None)
             if mod_file and str(Path(mod_file).resolve()) in patched_files:
                 try:
-                    importlib.reload(mod)
+                    reloaded = importlib.reload(mod)
+                    reloaded_dirs[Path(mod_file).resolve().parent] = reloaded
                 except Exception:
                     pass
+        if reloaded_dirs:
+            for mod in list(sys.modules.values()):
+                mod_file = getattr(mod, "__file__", None)
+                if not mod_file:
+                    continue
+                reloaded = reloaded_dirs.get(Path(mod_file).resolve().parent)
+                if reloaded is not None and hasattr(mod, "flash_attn_qkvpacked_func"):
+                    if getattr(mod, "flash_attn_qkvpacked_func", None) is not None and hasattr(reloaded, "flash_attn_qkvpacked_func"):
+                        setattr(mod, "flash_attn_qkvpacked_func", getattr(reloaded, "flash_attn_qkvpacked_func"))
 
 
 def _ensure_hf_mamba_shim() -> None:
@@ -2133,6 +2144,52 @@ def _prepare_hf_config(repo_id: str, tok: Any, trust_remote_code: bool) -> Any:
     return cfg
 
 
+def _hf_from_pretrained_safe(
+    auto_cls: Any,
+    auto_key: str,
+    repo_id: str,
+    cfg: Any,
+    trust_remote_code: bool,
+) -> Any:
+    """Load HF remote-code model class safely even when custom config_class != AutoConfig class (e.g., DNABERT-2)."""
+    try:
+        return auto_cls.from_pretrained(repo_id, config=cfg, trust_remote_code=trust_remote_code)
+    except ValueError as exc:
+        msg = str(exc)
+        if "`config_class`" in msg or "not consistent with the config class" in msg:
+            auto_map = getattr(cfg, "auto_map", None) or {}
+            if isinstance(auto_map, dict) and auto_key in auto_map:
+                from transformers.dynamic_module_utils import get_class_from_dynamic_module
+
+                model_cls = get_class_from_dynamic_module(auto_map[auto_key], repo_id)
+                _patch_hf_cached_triton_modules()
+                return model_cls.from_pretrained(repo_id, config=cfg, trust_remote_code=trust_remote_code)
+        raise
+
+
+def _load_hf_masked_or_causal_lm(
+    repo_id: str,
+    tok: Any,
+    cfg: Any,
+    trust_remote_code: bool,
+) -> tuple[Any, bool]:
+    """Load MaskedLM (or CausalLM if MaskedLM is unsupported) safely with Triton + Mamba patches."""
+    from transformers import AutoModelForCausalLM, AutoModelForMaskedLM
+
+    is_causal = False
+    model = None
+    if tok.mask_token_id is not None:
+        try:
+            model = _hf_from_pretrained_safe(AutoModelForMaskedLM, "AutoModelForMaskedLM", repo_id, cfg, trust_remote_code)
+        except ValueError:
+            model = None
+    if model is None:
+        model = _hf_from_pretrained_safe(AutoModelForCausalLM, "AutoModelForCausalLM", repo_id, cfg, trust_remote_code)
+        is_causal = True
+    _patch_hf_cached_triton_modules()
+    return model, is_causal
+
+
 def _load_hf_backbone_model(repo_id: str, tok: Any, trust_remote_code: bool) -> Any:
     """Load HF encoder backbone cleanly (uses AutoModelForMaskedLM.base_model when AutoModel is absent from auto_map)."""
     from transformers import AutoModel, AutoModelForMaskedLM
@@ -2142,10 +2199,10 @@ def _load_hf_backbone_model(repo_id: str, tok: Any, trust_remote_code: bool) -> 
     cfg = _prepare_hf_config(repo_id, tok, trust_remote_code)
     auto_map = getattr(cfg, "auto_map", None) or {}
     if isinstance(auto_map, dict) and "AutoModel" not in auto_map and "AutoModelForMaskedLM" in auto_map:
-        lm = AutoModelForMaskedLM.from_pretrained(repo_id, config=cfg, trust_remote_code=trust_remote_code)
+        lm = _hf_from_pretrained_safe(AutoModelForMaskedLM, "AutoModelForMaskedLM", repo_id, cfg, trust_remote_code)
         _patch_hf_cached_triton_modules()
         return getattr(lm, "base_model", lm)
-    enc = AutoModel.from_pretrained(repo_id, config=cfg, trust_remote_code=trust_remote_code)
+    enc = _hf_from_pretrained_safe(AutoModel, "AutoModel", repo_id, cfg, trust_remote_code)
     _patch_hf_cached_triton_modules()
     return enc
 
@@ -2601,18 +2658,7 @@ def evaluate_hf_vep_suite(
     _ensure_hf_mamba_shim()
     _patch_hf_cached_triton_modules()
     cfg = _prepare_hf_config(repo_id, tok, args.hf_trust_remote_code)
-    is_causal = False
-    model = None
-    if tok.mask_token_id is not None:
-        try:
-            model = AutoModelForMaskedLM.from_pretrained(repo_id, config=cfg, trust_remote_code=args.hf_trust_remote_code)
-        except ValueError:
-            # Model config only supports Causal LM (not Masked LM)
-            model = None
-    if model is None:
-        model = AutoModelForCausalLM.from_pretrained(repo_id, config=cfg, trust_remote_code=args.hf_trust_remote_code)
-        is_causal = True
-    _patch_hf_cached_triton_modules()
+    model, is_causal = _load_hf_masked_or_causal_lm(repo_id, tok, cfg, args.hf_trust_remote_code)
     model = model.to(device)
     model.eval()
 
