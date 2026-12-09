@@ -1,0 +1,359 @@
+{
+  "phase": "phase2",
+  "generated_utc": "2026-12-09T15:31:08Z",
+  "seq_len": 4096,
+  "tokens_per_model": 262144000,
+  "active_param_spread_pct": 0.82,
+  "calibration_log": "experiments/logs/train_phase2_calibration.json",
+  "runs": {
+    "ablation_deltakmer": {
+      "log_file": "experiments/logs/train_ablation_deltakmer.json",
+      "variant": "deltakmer",
+      "ple_injection_mode": "per_layer",
+      "use_rc_ple": true,
+      "gpu_name": "NVIDIA L4",
+      "amp_mode": "bf16",
+      "grad_checkpointing": false,
+      "fla_active": true,
+      "param_counts": {
+        "total": 28161120,
+        "active_backbone": 21372000,
+        "rc_ple": 6789120,
+        "lm_head": 2048,
+        "total_with_lm_head": 28163168
+      },
+      "tokens_seen": 262144000,
+      "final_step": 1000,
+      "best_val_loss": 1.03565,
+      "best_val_ppl": 2.8169,
+      "final_train_loss": 1.06116,
+      "mean_kbp_per_sec": 19.8,
+      "peak_vram_gb": 11.672,
+      "nan_detected": false,
+      "val_history": [
+        {
+          "step": 250,
+          "tokens_seen": 65536000,
+          "val_loss": 1.12366,
+          "val_ppl": 3.0761,
+          "is_best": true
+        },
+        {
+          "step": 500,
+          "tokens_seen": 131072000,
+          "val_loss": 1.06439,
+          "val_ppl": 2.8991,
+          "is_best": true
+        },
+        {
+          "step": 750,
+          "tokens_seen": 196608000,
+          "val_loss": 1.04541,
+          "val_ppl": 2.8446,
+          "is_best": true
+        },
+        {
+          "step": 1000,
+          "tokens_seen": 262144000,
+          "val_loss": 1.03565,
+          "val_ppl": 2.8169,
+          "is_best": true
+        }
+      ],
+      "hf_checkpoint": "your-hf-account/chromis-checkpoints/ablation/ablation_deltakmer_final.pt"
+    },
+    "ablation_b4_hybrid_no_ple": {
+      "log_file": "experiments/logs/train_ablation_b4_hybrid_no_ple.json",
+      "variant": "hybrid_no_ple",
+      "ple_injection_mode": "per_layer",
+      "use_rc_ple": false,
+      "gpu_name": "NVIDIA L4",
+      "amp_mode": "bf16",
+      "grad_checkpointing": false,
+      "fla_active": true,
+      "param_counts": {
+        "total": 21372000,
+        "active_backbone": 21372000,
+        "rc_ple": 0,
+        "lm_head": 2048,
+        "total_with_lm_head": 21374048
+      },
+      "tokens_seen": 262144000,
+      "final_step": 1000,
+      "best_val_loss": 1.03609,
+      "best_val_ppl": 2.8182,
+      "final_train_loss": 1.06726,
+      "mean_kbp_per_sec": 29.08,
+      "peak_vram_gb": 11.147,
+      "nan_detected": false,
+      "val_history": [
+        {
+          "step": 250,
+          "tokens_seen": 65536000,
+          "val_loss": 1.13991,
+          "val_ppl": 3.1265,
+          "is_best": true
+        },
+        {
+          "step": 500,
+          "tokens_seen": 131072000,
+          "val_loss": 1.06975,
+          "val_ppl": 2.9146,
+          "is_best": true
+        },
+        {
+          "step": 750,
+          "tokens_seen": 196608000,
+          "val_loss": 1.04808,
+          "val_ppl": 2.8522,
+          "is_best": true
+        },
+        {
+          "step": 1000,
+          "tokens_seen": 262144000,
+          "val_loss": 1.03609,
+          "val_ppl": 2.8182,
+          "is_best": true
+        }
+      ],
+      "hf_checkpoint": "your-hf-account/chromis-checkpoints/ablation/ablation_b4_hybrid_no_ple_final.pt"
+    },
+    "ablation_b3_pure_deltanet": {
+      "log_file": "experiments/logs/train_ablation_b3_pure_deltanet.json",
+      "variant": "pure_deltanet",
+      "ple_injection_mode": "per_layer",
+      "use_rc_ple": false,
+      "gpu_name": "NVIDIA L4",
+      "amp_mode": "bf16",
+      "grad_checkpointing": false,
+      "fla_active": true,
+      "param_counts": {
+        "total": 21415296,
+        "active_backbone": 21415296,
+        "rc_ple": 0,
+        "lm_head": 2048,
+        "total_with_lm_head": 21417344
+      },
+      "tokens_seen": 262144000,
+      "final_step": 1000,
+      "best_val_loss": 1.0367,
+      "best_val_ppl": 2.8199,
+      "final_train_loss": 1.0651,
+      "mean_kbp_per_sec": 29.95,
+      "peak_vram_gb": 11.364,
+      "nan_detected": false,
+      "val_history": [
+        {
+          "step": 250,
+          "tokens_seen": 65536000,
+          "val_loss": 1.13099,
+          "val_ppl": 3.0987,
+          "is_best": true
+        },
+        {
+          "step": 500,
+          "tokens_seen": 131072000,
+          "val_loss": 1.06776,
+          "val_ppl": 2.9089,
+          "is_best": true
+        },
+        {
+          "step": 750,
+          "tokens_seen": 196608000,
+          "val_loss": 1.04604,
+          "val_ppl": 2.8464,
+          "is_best": true
+        },
+        {
+          "step": 1000,
+          "tokens_seen": 262144000,
+          "val_loss": 1.0367,
+          "val_ppl": 2.8199,
+          "is_best": true
+        }
+      ],
+      "hf_checkpoint": "your-hf-account/chromis-checkpoints/ablation/ablation_b3_pure_deltanet_final.pt"
+    },
+    "ablation_b4plus_input_ple": {
+      "log_file": "experiments/logs/train_ablation_b4plus_input_ple.json",
+      "variant": "deltakmer",
+      "ple_injection_mode": "input_only",
+      "use_rc_ple": true,
+      "gpu_name": "NVIDIA A100-SXM4-40GB",
+      "amp_mode": "bf16",
+      "grad_checkpointing": true,
+      "fla_active": true,
+      "param_counts": {
+        "total": 21937760,
+        "active_backbone": 21372000,
+        "rc_ple": 565760,
+        "lm_head": 2048,
+        "total_with_lm_head": 21939808
+      },
+      "tokens_seen": 262144000,
+      "final_step": 1000,
+      "best_val_loss": 1.03708,
+      "best_val_ppl": 2.821,
+      "final_train_loss": 1.06449,
+      "mean_kbp_per_sec": 52.76,
+      "peak_vram_gb": 3.108,
+      "nan_detected": false,
+      "val_history": [
+        {
+          "step": 250,
+          "tokens_seen": 65536000,
+          "val_loss": 1.12371,
+          "val_ppl": 3.0762,
+          "is_best": true
+        },
+        {
+          "step": 500,
+          "tokens_seen": 131072000,
+          "val_loss": 1.06679,
+          "val_ppl": 2.906,
+          "is_best": true
+        },
+        {
+          "step": 750,
+          "tokens_seen": 196608000,
+          "val_loss": 1.04539,
+          "val_ppl": 2.8445,
+          "is_best": true
+        },
+        {
+          "step": 1000,
+          "tokens_seen": 262144000,
+          "val_loss": 1.03708,
+          "val_ppl": 2.821,
+          "is_best": true
+        }
+      ],
+      "hf_checkpoint": "your-hf-account/chromis-checkpoints/ablation/ablation_b4plus_input_ple_final.pt"
+    },
+    "ablation_b1_transformer": {
+      "log_file": "experiments/logs/train_ablation_b1_transformer.json",
+      "variant": "transformer",
+      "ple_injection_mode": "per_layer",
+      "use_rc_ple": false,
+      "gpu_name": "NVIDIA L4",
+      "amp_mode": "bf16",
+      "grad_checkpointing": false,
+      "fla_active": false,
+      "param_counts": {
+        "total": 21242112,
+        "active_backbone": 21242112,
+        "rc_ple": 0,
+        "lm_head": 2048,
+        "total_with_lm_head": 21244160
+      },
+      "tokens_seen": 262144000,
+      "final_step": 1000,
+      "best_val_loss": 1.05501,
+      "best_val_ppl": 2.872,
+      "final_train_loss": 1.08653,
+      "mean_kbp_per_sec": 33.14,
+      "peak_vram_gb": 13.833,
+      "nan_detected": false,
+      "val_history": [
+        {
+          "step": 250,
+          "tokens_seen": 65536000,
+          "val_loss": 1.21515,
+          "val_ppl": 3.3708,
+          "is_best": true
+        },
+        {
+          "step": 500,
+          "tokens_seen": 131072000,
+          "val_loss": 1.12935,
+          "val_ppl": 3.0937,
+          "is_best": true
+        },
+        {
+          "step": 750,
+          "tokens_seen": 196608000,
+          "val_loss": 1.07076,
+          "val_ppl": 2.9176,
+          "is_best": true
+        },
+        {
+          "step": 1000,
+          "tokens_seen": 262144000,
+          "val_loss": 1.05501,
+          "val_ppl": 2.872,
+          "is_best": true
+        }
+      ],
+      "hf_checkpoint": "your-hf-account/chromis-checkpoints/ablation/ablation_b1_transformer_final.pt"
+    },
+    "ablation_b2_bi_ssm": {
+      "log_file": "experiments/logs/train_ablation_b2_bi_ssm.json",
+      "variant": "bi_ssm",
+      "ple_injection_mode": "per_layer",
+      "use_rc_ple": false,
+      "gpu_name": "NVIDIA L4",
+      "amp_mode": "bf16",
+      "grad_checkpointing": false,
+      "fla_active": false,
+      "param_counts": {
+        "total": 21380928,
+        "active_backbone": 21380928,
+        "rc_ple": 0,
+        "lm_head": 2048,
+        "total_with_lm_head": 21382976
+      },
+      "tokens_seen": 262144000,
+      "final_step": 1000,
+      "best_val_loss": 1.03191,
+      "best_val_ppl": 2.8064,
+      "final_train_loss": 1.0622,
+      "mean_kbp_per_sec": 7.02,
+      "peak_vram_gb": 14.374,
+      "nan_detected": false,
+      "val_history": [
+        {
+          "step": 250,
+          "tokens_seen": 65536000,
+          "val_loss": 1.13119,
+          "val_ppl": 3.0993,
+          "is_best": true
+        },
+        {
+          "step": 500,
+          "tokens_seen": 131072000,
+          "val_loss": 1.06202,
+          "val_ppl": 2.8922,
+          "is_best": true
+        },
+        {
+          "step": 750,
+          "tokens_seen": 196608000,
+          "val_loss": 1.04112,
+          "val_ppl": 2.8324,
+          "is_best": true
+        },
+        {
+          "step": 1000,
+          "tokens_seen": 262144000,
+          "val_loss": 1.03191,
+          "val_ppl": 2.8064,
+          "is_best": true
+        }
+      ],
+      "hf_checkpoint": "your-hf-account/chromis-checkpoints/ablation/ablation_b2_bi_ssm_final.pt"
+    }
+  },
+  "comparisons_on_identical_val_batches_32": {
+    "deltakmer_vs_b1_transformer_ppl_delta": -0.0551,
+    "deltakmer_vs_b3_pure_deltanet_ppl_delta": -0.003,
+    "deltakmer_vs_b4_hybrid_no_ple_ppl_delta": -0.0013,
+    "deltakmer_vs_b4plus_input_ple_ppl_delta": -0.0041,
+    "note_b2_bi_ssm": "ablation_b2_bi_ssm used val_batches=128 (vs 32 on the other 5 runs); all 6 checkpoints will be evaluated identically on held-out chr22 + NT-18 in Phase 4."
+  },
+  "budget": {
+    "phase2_ledger_units": 143.76,
+    "phase2_cap_units": 750.0,
+    "total_ledger_units": 168.16,
+    "live_colab_balance_units": 334.92
+  }
+}
