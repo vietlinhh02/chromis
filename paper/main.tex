@@ -517,12 +517,12 @@ To evaluate whether periodic block-sparse global attention and delta-rule memory
 \subsection{Systems Efficiency Scaling ($1\text{k} \to 131\text{k}$\,bp)}
 \label{sec:efficiency_results}
 
-Table~\ref{tab:efficiency} and Figure~\ref{fig:efficiency} measure forward+backward throughput ($\text{kbp/s}$) and peak CUDA memory ($\text{GB}$) on a single NVIDIA A100 GPU across sequence lengths from $1{,}024$\,bp to $131{,}072$\,bp, verifying the linear-dominant complexity established in Proposition~\ref{prop:complexity}.
+Table~\ref{tab:efficiency} and Figure~\ref{fig:efficiency} measure forward+backward throughput ($\text{kbp/s}$) and peak CUDA memory ($\text{GB}$) on a single NVIDIA L4 GPU ($22$\,GB VRAM, native BF16, FLA Triton kernels, gradient checkpointing, $\text{batch\_size}=1$) across sequence lengths from $1{,}024$\,bp to $131{,}072$\,bp (\texttt{experiments/logs/bench\_efficiency\_gc.json}), verifying the linear-dominant complexity established in Proposition~\ref{prop:complexity}. At $131{,}072$\,bp, \ModelName{} achieves $16.25$\,kbp/s ($8.06$\,s/step, $11.86$\,GB VRAM) versus $3.30$\,kbp/s ($39.66$\,s/step) for \texttt{Dense-BiTransformer}---a \textbf{$4.92\times$ speedup} ($2.78\times$ at $65$\,kbp, $1.81\times$ at $32$\,kbp, $1.32\times$ at $16$\,kbp)---with exact linear $O(L)$ VRAM scaling ($1.60 \to 3.06 \to 6.00 \to 11.86$\,GB from $16$\,kbp to $131$\,kbp). Comparing B4 (\texttt{Hybrid-BiDeltaNet-SA}, $17.39$\,kbp/s, $11.14$\,GB) against B3 (\texttt{Pure-BiDeltaNet}, $16.41$\,kbp/s, $11.26$\,GB) and \ModelName{} confirms that 3:1 $\BiBSA$ is $6.0\%$ faster than pure DeltaNet while $\RCPLE$ adds only $6.5\%$ latency and $6.5\%$ VRAM overhead at $131$\,kbp. Without gradient checkpointing (\texttt{experiments/logs/bench\_efficiency.json}), \texttt{Bi-SSM} hits OOM at $16$\,kbp, DeltaNet/Hybrid variants at $32$\,kbp, and \texttt{Dense-BiTransformer} at $65$\,kbp on $22$\,GB VRAM, demonstrating that activation checkpointing unlocks an $8\times$ longer context horizon ($16\text{k} \to 131\text{k}$\,bp) for \ModelName{}.
 
 \begin{table}[t]
   \centering
   \small
-  \caption{\textbf{Systems efficiency scaling on NVIDIA A100 (Phase 4).} Each cell reports \emph{Throughput (kbp/s) / Peak VRAM (GB)} during forward+backward execution across $1\text{k}$--$131\text{k}$\,bp; \textsc{OOM} denotes CUDA out-of-memory.}
+  \caption{\textbf{Systems efficiency scaling on NVIDIA L4 ($22$\,GB, native BF16, gradient checkpointing, $\text{batch\_size}=1$).} Each cell reports \emph{Throughput (kbp/s) / Peak VRAM (GB)} during forward+backward execution across $1\text{k}$--$131\text{k}$\,bp (\texttt{bench\_efficiency\_gc.json}); \textsc{OOM} denotes CUDA out-of-memory.}
   \label{tab:efficiency}
   \resizebox{\textwidth}{!}{%
   \begin{tabular}{@{}lcccccc@{}}
@@ -549,7 +549,7 @@ Table~\ref{tab:efficiency} and Figure~\ref{fig:efficiency} measure forward+backw
     Auto-generated from \texttt{experiments/logs/bench\_efficiency.json} via \texttt{scripts/make\_figures.py}.
     \vspace{0.9em}}}%
   }
-  \caption{\textbf{Systems efficiency scaling across $1\text{k}$--$131\text{k}$\,bp on A100.} (a)~Training throughput ($\text{kbp/s}$) and (b)~peak CUDA VRAM ($\text{GB}$), highlighting where dense Transformers hit out-of-memory while \ModelName{} scales smoothly to $131$\,kbp.}
+  \caption{\textbf{Systems efficiency scaling across $1\text{k}$--$131\text{k}$\,bp on NVIDIA L4.} (a)~Training throughput ($\text{kbp/s}$) and (b)~peak CUDA VRAM ($\text{GB}$) with gradient checkpointing, showing \ModelName{} achieving a $4.92\times$ speedup over dense Transformers at $131$\,kbp with linear $O(L)$ memory scaling.}
   \label{fig:efficiency}
 \end{figure}
 

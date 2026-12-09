@@ -3,8 +3,8 @@
 > **Scientific Integrity Rule**: Every numerical metric recorded here MUST originate strictly from an actual verified JSON run log in `experiments/logs/*.json`. Never fabricate, guess, or placeholder-fill fake experimental numbers. Not-yet-run metrics are marked explicitly as `TBD (pending Phase X)`.
 
 ## Current Status
-- **Active Phase**: Phase 2 (6-Way Iso-Active 25M Ablation on Colab A100 — **Phase 1 Exit Gate PASSED**)
-- **Colab Units Spent**: `21.41 / 2500.0` (`0.86%`; `0.63 / 30.0` Phase 0 + `20.78 / 150.0` Phase 1 [`3.94` pretrain + `16.84` eval]; source of truth: `experiments/BUDGET_LEDGER.csv`)
+- **Active Phase**: Phase 2 (6-Way Iso-Active 25M Ablation on Colab L4 — Run 1/6 `ablation_deltakmer` **COMPLETE**, Run 2/6 `ablation_b2_bi_ssm` running, Runs 3–6 queued) + Phase 4 Efficiency Scaling **COMPLETE**
+- **Colab Units Spent**: `60.38 / 2500.0` (`2.42%`; Phase 0 `0.63` + Phase 1 `20.78` + Phase 2 `35.98` + Phase 4 `2.99`; source of truth: `experiments/BUDGET_LEDGER.csv`)
 - **Paper & Figures Sync**: Run `python3 scripts/make_figures.py` after each completed phase to regenerate `paper/generated_tables.tex` and `paper/figures/` strictly from `experiments/logs/*.json`.
 
 ---
@@ -70,18 +70,20 @@ Source logs: `experiments/logs/train_phase1_summary.json`, `train_pilot_deltakme
 
 ---
 
-## Phase 2: Controlled Iso-Active Architecture Ablation (A100, <=0.65% Active Param Spread, Cap: 750 units)
-Expected logs: `experiments/logs/train_ablation_<variant>.json`
-*(Iso-active FFN matching verified in `2147981`: 21.24M–21.38M active params across B1–B4 & DeltaKmer; 0.65% spread, 0.84% with FLA.)*
+## Phase 2: Controlled Iso-Active Architecture Ablation (L4, 0.82% Active Param Spread, In Progress — 35.98 / 750.0 units)
+Source logs: `experiments/logs/train_phase2_calibration.json`, `experiments/logs/train_ablation_deltakmer.json`, `experiments/BUDGET_LEDGER.csv`.
+*(Locked 6-way calibration verified on NVIDIA L4 native `bf16`: `21.24M`–`21.42M` active backbone params [`0.82%` spread across all 6 variants], `4,096` bp, `262,144` bp/step, `1,000` steps = `262.14M` bp each, `seed=42`, full GRCh38 `train=chr1-19+X+Y`, `val=chr20-21`, `test=chr22` held out.)*
 
-| ID | Model Variant | Active Params | RC-PLE Params | Tokens (bp) | Val PPL (4k) | NT-18 Avg MCC | GB-8 Avg Acc | Throughput (kbp/s) |
-|----|---------------|---------------|---------------|-------------|--------------|---------------|--------------|--------------------|
-| B1 | `Dense-BiTransformer` | TBD (pending Phase 2) | 0 | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2/4) | TBD (pending Phase 4) | TBD (pending Phase 2/4) |
-| B2 | `Bi-SSM (Caduceus-like)` | TBD (pending Phase 2) | 0 | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2/4) | TBD (pending Phase 4) | TBD (pending Phase 2/4) |
-| B3 | `Pure-BiDeltaNet` | TBD (pending Phase 2) | 0 | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2/4) | TBD (pending Phase 4) | TBD (pending Phase 2/4) |
-| B4 | `Hybrid-BiDeltaNet-SA (3:1)` | TBD (pending Phase 2) | 0 | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2/4) | TBD (pending Phase 4) | TBD (pending Phase 2/4) |
-| B4+ | `DeltaKmer (input_only PLE)` | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2/4) | TBD (pending Phase 4) | TBD (pending Phase 2/4) |
-| **Ours** | **`DeltaKmer` (3:1 + per-layer RC-PLE)** | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2/4) | TBD (pending Phase 4) | TBD (pending Phase 2/4) |
+| ID | Model Variant | Active Params | RC-PLE Params | Tokens (bp) | Val Loss / Val PPL (4k) | NT-18 Avg MCC | GB-8 Avg Acc | Throughput (kbp/s) |
+|----|---------------|---------------|---------------|-------------|-------------------------|---------------|--------------|--------------------|
+| B1 | `Dense-BiTransformer` | TBD (pending Phase 2) | 0 | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2/4) | TBD (pending Phase 4) | TBD (pending Phase 2) |
+| B2 | `Bi-SSM (Caduceus-like)` | TBD (pending Phase 2) | 0 | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2/4) | TBD (pending Phase 4) | TBD (pending Phase 2) |
+| B3 | `Pure-BiDeltaNet` | TBD (pending Phase 2) | 0 | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2/4) | TBD (pending Phase 4) | TBD (pending Phase 2) |
+| B4 | `Hybrid-BiDeltaNet-SA (3:1)` | TBD (pending Phase 2) | 0 | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2/4) | TBD (pending Phase 4) | TBD (pending Phase 2) |
+| B4+ | `DeltaKmer (input_only PLE)` | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2/4) | TBD (pending Phase 4) | TBD (pending Phase 2) |
+| **Ours** | **`DeltaKmer` (3:1 + per-layer RC-PLE, FLA 9/9)** | **`21.37M`** (`28.16M` tot) | **`6.79M`** | **`262.14M`** | **`1.03565` / `2.8169`** | TBD (pending Phase 4) | TBD (pending Phase 4) | `19.8` mean (`27.08` step-1000, `11.672 GB` VRAM) |
+
+- **`ablation_deltakmer` Val Trajectory (`experiments/logs/train_ablation_deltakmer.json`, zero NaNs)**: step 250 `1.12366` (`3.0761`) → step 500 `1.06439` (`2.8991`) → step 750 `1.04541` (`2.8446`) → **step 1,000 `1.03565` (`val_ppl = 2.8169`)**; HF backup: `your-hf-account/chromis-checkpoints/ablation/ablation_deltakmer_final.pt`.
 
 ---
 
@@ -120,16 +122,23 @@ Expected logs: `experiments/logs/eval_vep_*.json`
 | B4: `Hybrid-BiDeltaNet-SA` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
 | **`DeltaKmer`** | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
 
-### 4.3 Systems Efficiency Scaling (`1k -> 131k` bp, NVIDIA A100)
-Expected log: `experiments/logs/bench_efficiency.json` — format: `Throughput (kbp/s) / Peak VRAM (GB)`
+### 4.3 Systems Efficiency Scaling (`1k -> 131k` bp, NVIDIA L4 22 GB, COMPLETED — 2.99 units)
+Source logs: `experiments/logs/bench_efficiency_gc.json` (`--grad-checkpoint`, primary Table 4) and `experiments/logs/bench_efficiency.json` (no gradient checkpointing), `configs/ablation_25m.yaml` (~21.3M active params), `batch_size=1`, native `bf16`, FLA `0.6.1` active, `warmup=2`, `iters=6`. Format: **`Throughput (kbp/s) / Peak VRAM (GB)`**.
 
 | Model Variant | 1k bp | 4k bp | 16k bp | 32k bp | 64k bp | 131k bp |
 |---------------|-------|-------|--------|--------|--------|---------|
-| B1: `Dense-BiTransformer` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
-| B2: `Bi-SSM` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
-| B3: `Pure-BiDeltaNet` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
-| B4: `Hybrid-BiDeltaNet-SA` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
-| **`DeltaKmer`** | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
+| B1: `Dense-BiTransformer` | `4.73 / 0.22` | `18.69 / 0.36` | `16.50 / 1.14` | `10.20 / 2.19` | `6.00 / 4.28` | `3.30 / 8.45` (`39,659.9 ms`) |
+| B2: `Bi-SSM` (chunked SSD) | `1.14 / 0.33` | `2.28 / 0.81` | `3.13 / 2.91` | `1.81 / 5.72` | `0.94 / 11.35` | `OOM` |
+| B3: `Pure-BiDeltaNet` | `1.63 / 0.24` | `6.49 / 0.45` | `21.64 / 1.49` | `18.43 / 2.89` | `16.69 / 5.68` | `16.41 / 11.26` (`7,985.8 ms`) |
+| B4: `Hybrid-BiDeltaNet-SA` | `1.92 / 0.24` | `7.55 / 0.45` | `22.83 / 1.48` | `19.44 / 2.86` | `17.69 / 5.62` | `17.39 / 11.14` (`7,536.3 ms`) |
+| **`DeltaKmer` (Ours)** | **`1.81 / 0.29`** | **`7.07 / 0.51`** | **`21.77 / 1.60`** | **`18.43 / 3.06`** | **`16.69 / 6.00`** | **`16.25 / 11.86`** (`8,064.0 ms`) |
+
+- **Key Scaling Findings (`bench_efficiency_gc.json`)**:
+  - **`DeltaKmer` vs. `Dense-BiTransformer`**: **`4.92×` faster at 131k bp** (`16.25` vs. `3.30 kbp/s`; `8,064.0 ms` vs. `39,659.9 ms`), `2.78×` at 65k bp, `1.81×` at 32k bp, `1.32×` at 16k bp.
+  - **Exact Linear $O(L)$ VRAM Scaling**: `DeltaKmer` peak VRAM scales cleanly `1.60 -> 3.06 -> 6.00 -> 11.86 GB` as context doubles `16k -> 32k -> 65k -> 131k` bp.
+  - **3:1 Sparse Attention & RC-PLE Overhead**: At 131k bp, `Hybrid-no-PLE` (`17.39 kbp/s`, `11.14 GB`) is `6.0%` faster than `Pure-BiDeltaNet` (`16.41 kbp/s`), and adding full `k={3,6}` RC-PLE (`DeltaKmer`) adds only **`6.5%` latency** and **`6.5%` VRAM** overhead.
+- **No-Gradient-Checkpointing OOM Thresholds (`bench_efficiency.json`, 22 GB L4)**:
+  - `Bi-SSM` OOMs at `16k` bp; `Pure-BiDeltaNet`, `Hybrid-no-PLE`, and `DeltaKmer` (`28.35 kbp/s`, `11.26 GB` at `16k` vs. Transformer `22.19 kbp/s` = `1.28×` faster) OOM at `32k` bp; `Dense-BiTransformer` (`13.45 kbp/s`, `13.68 GB` at `32k`) OOMs at `65k` bp. Gradient checkpointing thus unlocks an **`8×` context extension (`16k -> 131k` bp)** for `DeltaKmer`.
 
 ### 4.4 RC-PLE Biological Motif Enrichment & Causal Layer-Knockout Attribution
 Expected log: `experiments/logs/motif_ple.json` (`analyze_kmer_ple.py --knockout-eval`)

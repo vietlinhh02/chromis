@@ -206,8 +206,10 @@ def _fmt_tokens_b(val: Any, default: str = r"\tbd{Phase 2}") -> str:
         return default
     try:
         f = float(val)
-        if f > 1e6:
+        if f >= 1e9:
             return f"{f / 1e9:.2f}B"
+        if f >= 1e6:
+            return f"{f / 1e6:.1f}M"
         return f"{f:.2f}B"
     except (TypeError, ValueError):
         return default
@@ -768,9 +770,9 @@ def make_fig3(logs_dir: Path, figures_dir: Path, formats: list[str]) -> list[Pat
     if not HAS_MATPLOTLIB:
         print("[make_figures] Fig 3 skipped (matplotlib not installed).")
         return []
-    raw = _read_json(logs_dir / "bench_efficiency.json")
+    raw = _read_json(logs_dir / "bench_efficiency_gc.json") or _read_json(logs_dir / "bench_efficiency.json")
     if not raw:
-        print("[make_figures] Fig 3 skipped (experiments/logs/bench_efficiency.json missing).")
+        print("[make_figures] Fig 3 skipped (experiments/logs/bench_efficiency[_gc].json missing).")
         return []
     parsed = _parse_efficiency_log(raw)
     if not parsed:
@@ -1069,41 +1071,44 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
         "deltakmer": "Deltakmer",
     }
 
-    eff_raw = _read_json(logs_dir / "bench_efficiency.json")
+    eff_raw = _read_json(logs_dir / "bench_efficiency_gc.json") or _read_json(logs_dir / "bench_efficiency.json")
     eff_parsed = _parse_efficiency_log(eff_raw) if eff_raw else {}
+
+    ablation_log_names: dict[str, list[str]] = {
+        "transformer": ["train_ablation_b1_transformer.json", "train_ablation_transformer.json"],
+        "bi_ssm": ["train_ablation_b2_bi_ssm.json", "train_ablation_bi_ssm.json"],
+        "pure_deltanet": ["train_ablation_b3_pure_deltanet.json", "train_ablation_pure_deltanet.json"],
+        "hybrid_no_ple": ["train_ablation_b4_hybrid_no_ple.json", "train_ablation_hybrid_no_ple.json"],
+        "deltakmer_input_only": ["train_ablation_b4plus_input_ple.json", "train_ablation_deltakmer_input_only.json"],
+        "deltakmer": ["train_ablation_deltakmer.json"],
+    }
+    ablation_eval_names: dict[str, list[str]] = {
+        "transformer": ["eval_ablation_b1_transformer.json", "eval_transformer.json", "eval_nt18_transformer.json"],
+        "bi_ssm": ["eval_ablation_b2_bi_ssm.json", "eval_bi_ssm.json", "eval_nt18_bi_ssm.json"],
+        "pure_deltanet": ["eval_ablation_b3_pure_deltanet.json", "eval_pure_deltanet.json", "eval_nt18_pure_deltanet.json"],
+        "hybrid_no_ple": ["eval_ablation_b4_hybrid_no_ple.json", "eval_hybrid_no_ple.json", "eval_nt18_hybrid_no_ple.json"],
+        "deltakmer_input_only": ["eval_ablation_b4plus_input_ple.json", "eval_deltakmer_input_only.json"],
+        "deltakmer": ["eval_ablation_deltakmer.json", "eval_deltakmer.json", "eval_nt18_deltakmer.json"],
+    }
 
     # --- Table 1: Controlled Iso-Active Ablation (Phase 2) ---
     lines.append("% --- Table 1: Controlled Iso-Active Architecture Ablation (Phase 2) ---")
     for var in ABLATION_ORDER:
         sfx = var_macro_suffix[var]
-        tlog = _find_first_json(
-            logs_dir,
-            [f"train_ablation_{var}.json", f"ablation_{var}.json", f"train_ablation_25m_{var}.json"],
-        )
-        eval_log = _find_first_json(
-            logs_dir,
-            [f"eval_{var}.json", f"eval_ablation_{var}.json", f"eval_nt18_{var}.json"],
-        )
-        gb_log = _find_first_json(
-            logs_dir,
-            [f"eval_gb8_{var}.json", f"eval_{var}.json", f"eval_ablation_{var}.json"],
-        )
+        tlog = _find_first_json(logs_dir, ablation_log_names[var])
+        eval_log = _find_first_json(logs_dir, ablation_eval_names[var])
+        gb_log = _find_first_json(logs_dir, [f"eval_gb8_{var}.json"] + ablation_eval_names[var])
         pcounts = (tlog or {}).get("param_counts") or {}
         is_ple_variant = var in ("deltakmer", "deltakmer_input_only")
 
         active_p = _fmt_params_m(pcounts.get("active_backbone"), r"\tbd{Phase 2}")
         ple_p = "0" if not is_ple_variant else _fmt_params_m(pcounts.get("rc_ple"), r"\tbd{Phase 2}")
         tokens_b = _fmt_tokens_b(_extract_tokens_seen(tlog), r"\tbd{Phase 2}")
-        val_ppl = _fmt_float(_extract_last_val_ppl(tlog), 3, r"\tbd{Phase 2}")
+        val_ppl = _fmt_float(_extract_last_val_ppl(tlog), 4, r"\tbd{Phase 2}")
         nt_mcc = _fmt_float(_extract_classification_avg(eval_log, "nt18", "mcc"), 3, r"\tbd{Phase 2/4}")
         gb_acc = _fmt_float(_extract_classification_avg(gb_log, "gb8", "accuracy"), 3, r"\tbd{Phase 4}")
-
-        thr_val = None
-        if var in eff_parsed and 4096 in eff_parsed[var] and not eff_parsed[var][4096].get("oom"):
-            thr_val = _get_eff_kbp(eff_parsed[var][4096])
-        if thr_val is None:
-            thr_val = _extract_throughput_kbp(tlog)
-        thr_str = _fmt_float(thr_val, 1, r"\tbd{Phase 2/4}")
+        # Strictly use training throughput from Phase 2 log (never mix bs=1 bench into unrun Phase 2 rows)
+        thr_str = _fmt_float(_extract_throughput_kbp(tlog), 1, r"\tbd{Phase 2}")
 
         lines.append(_macro_cmd(f"tabOneActive{sfx}", active_p))
         lines.append(_macro_cmd(f"tabOnePle{sfx}", ple_p))
@@ -1174,9 +1179,9 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
             lines.append(_macro_cmd(f"tabThreeVep{sfx}{len_tag[slen]}", val_str))
         lines.append(_macro_cmd(f"tabThreeVepRcDiff{sfx}", _fmt_sci(_extract_vep_max_rc_diff(vep_log), r"\tbd{Phase 4}")))
 
-    # --- Table 4: Systems Efficiency Scaling (Phase 4) ---
+    # --- Table 4: Systems Efficiency Scaling (1k-131k bp, L4 BF16 grad-checkpoint, Phase 4) ---
     lines.append("")
-    lines.append("% --- Table 4: Systems Efficiency Scaling (1k-131k bp, A100, Phase 4) ---")
+    lines.append("% --- Table 4: Systems Efficiency Scaling (1k-131k bp, NVIDIA L4, Phase 4) ---")
     for var in VARIANT_ORDER:
         sfx = var_macro_suffix[var]
         vmap = eff_parsed.get(var, {})
@@ -1189,7 +1194,7 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
             else:
                 kbp = _get_eff_kbp(rec)
                 vram = rec.get("peak_vram_gb") or rec.get("peak_memory_gb")
-                cell = f"{kbp:.1f} / {float(vram):.1f}" if (kbp is not None and vram is not None) else r"\tbd{Phase 4}"
+                cell = f"{kbp:.2f} / {float(vram):.2f}" if (kbp is not None and vram is not None) else r"\tbd{Phase 4}"
             lines.append(_macro_cmd(f"tabFourEff{sfx}{len_tag[slen]}", cell))
 
     # --- Table 5: RC-PLE Biological Motif Enrichment (Phase 4) ---
