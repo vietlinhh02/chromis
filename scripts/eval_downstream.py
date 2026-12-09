@@ -888,17 +888,28 @@ def load_vep_hf_variants(
     seed: int = 42,
 ) -> list[dict[str, Any]]:
     """Load real SNP variants from `InstaDeepAI/genomics-long-range-benchmark`."""
+    import datasets
     from datasets import load_dataset
 
+    # Ensure `downloads/` exists inside HF datasets cache (LRB script calls urlretrieve directly without mkdir).
+    cache_roots = [
+        getattr(datasets.config, "HF_DATASETS_CACHE", None),
+        os.environ.get("HF_DATASETS_CACHE"),
+        os.path.expanduser("~/.cache/huggingface/datasets"),
+    ]
+    for root in cache_roots:
+        if root:
+            (Path(str(root)) / "downloads").mkdir(parents=True, exist_ok=True)
+
     # Request at least the desired context length from the benchmark.
-    # Different `datasets` versions accept `name=...` or `task_name=...` (and may require trust_remote_code).
+    # Different `datasets` versions accept `name=...` or `task_name=...`; try trust_remote_code=True first.
     ds = None
     last_err: Exception | None = None
     for kw in (
-        {"name": task_name, "sequence_length": sequence_length},
         {"name": task_name, "sequence_length": sequence_length, "trust_remote_code": True},
-        {"task_name": task_name, "sequence_length": sequence_length},
         {"task_name": task_name, "sequence_length": sequence_length, "trust_remote_code": True},
+        {"name": task_name, "sequence_length": sequence_length},
+        {"task_name": task_name, "sequence_length": sequence_length},
     ):
         try:
             ds = load_dataset("InstaDeepAI/genomics-long-range-benchmark", **kw)
