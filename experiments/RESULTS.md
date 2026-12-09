@@ -3,7 +3,7 @@
 > **Scientific Integrity Rule**: Every numerical metric recorded here MUST originate strictly from an actual verified JSON run log in `experiments/logs/*.json`. Never fabricate, guess, or placeholder-fill fake experimental numbers. Not-yet-run metrics are marked explicitly as `TBD (pending Phase X)`.
 
 ## Current Status
-- **Active Phase**: Phase 2 (6-Way Iso-Active 25M Ablation on Colab L4 — Run 1/6 `ablation_deltakmer` **COMPLETE**, Run 2/6 `ablation_b2_bi_ssm` running, Runs 3–6 queued) + Phase 4 Efficiency Scaling **COMPLETE**
+- **Active Phase**: Phase 2 (6-Way Iso-Active 25M Ablation on Colab L4 — 2/6 **COMPLETE**: `ablation_deltakmer` & `ablation_b1_transformer`; `ablation_b2_bi_ssm` & `ablation_b4_hybrid_no_ple` running, 2 queued) + Phase 4 Efficiency Scaling **COMPLETE**
 - **Colab Units Spent**: `60.38 / 2500.0` (`2.42%`; Phase 0 `0.63` + Phase 1 `20.78` + Phase 2 `35.98` + Phase 4 `2.99`; source of truth: `experiments/BUDGET_LEDGER.csv`)
 - **Paper & Figures Sync**: Run `python3 scripts/make_figures.py` after each completed phase to regenerate `paper/generated_tables.tex` and `paper/figures/` strictly from `experiments/logs/*.json`.
 
@@ -70,20 +70,21 @@ Source logs: `experiments/logs/train_phase1_summary.json`, `train_pilot_deltakme
 
 ---
 
-## Phase 2: Controlled Iso-Active Architecture Ablation (L4, 0.82% Active Param Spread, In Progress — 35.98 / 750.0 units)
-Source logs: `experiments/logs/train_phase2_calibration.json`, `experiments/logs/train_ablation_deltakmer.json`, `experiments/BUDGET_LEDGER.csv`.
+## Phase 2: Controlled Iso-Active Architecture Ablation (L4, 0.82% Active Param Spread, 2/6 Complete — 35.98 / 750.0 units logged)
+Source logs: `experiments/logs/train_phase2_calibration.json`, `experiments/logs/train_ablation_deltakmer.json`, `experiments/logs/train_ablation_b1_transformer.json`, `experiments/BUDGET_LEDGER.csv`.
 *(Locked 6-way calibration verified on NVIDIA L4 native `bf16`: `21.24M`–`21.42M` active backbone params [`0.82%` spread across all 6 variants], `4,096` bp, `262,144` bp/step, `1,000` steps = `262.14M` bp each, `seed=42`, full GRCh38 `train=chr1-19+X+Y`, `val=chr20-21`, `test=chr22` held out.)*
 
 | ID | Model Variant | Active Params | RC-PLE Params | Tokens (bp) | Val Loss / Val PPL (4k) | NT-18 Avg MCC | GB-8 Avg Acc | Throughput (kbp/s) |
 |----|---------------|---------------|---------------|-------------|-------------------------|---------------|--------------|--------------------|
-| B1 | `Dense-BiTransformer` | TBD (pending Phase 2) | 0 | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2/4) | TBD (pending Phase 4) | TBD (pending Phase 2) |
+| B1 | `Dense-BiTransformer` | `21.24M` | 0 | `262.14M` | `1.05501` / `2.8720` | TBD (pending Phase 4) | TBD (pending Phase 4) | `33.14` (`13.833 GB` VRAM) |
 | B2 | `Bi-SSM (Caduceus-like)` | TBD (pending Phase 2) | 0 | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2/4) | TBD (pending Phase 4) | TBD (pending Phase 2) |
 | B3 | `Pure-BiDeltaNet` | TBD (pending Phase 2) | 0 | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2/4) | TBD (pending Phase 4) | TBD (pending Phase 2) |
 | B4 | `Hybrid-BiDeltaNet-SA (3:1)` | TBD (pending Phase 2) | 0 | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2/4) | TBD (pending Phase 4) | TBD (pending Phase 2) |
 | B4+ | `DeltaKmer (input_only PLE)` | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2) | TBD (pending Phase 2/4) | TBD (pending Phase 4) | TBD (pending Phase 2) |
 | **Ours** | **`DeltaKmer` (3:1 + per-layer RC-PLE, FLA 9/9)** | **`21.37M`** (`28.16M` tot) | **`6.79M`** | **`262.14M`** | **`1.03565` / `2.8169`** | TBD (pending Phase 4) | TBD (pending Phase 4) | `19.8` mean (`27.08` step-1000, `11.672 GB` VRAM) |
 
-- **`ablation_deltakmer` Val Trajectory (`experiments/logs/train_ablation_deltakmer.json`, zero NaNs)**: step 250 `1.12366` (`3.0761`) → step 500 `1.06439` (`2.8991`) → step 750 `1.04541` (`2.8446`) → **step 1,000 `1.03565` (`val_ppl = 2.8169`)**; HF backup: `your-hf-account/chromis-checkpoints/ablation/ablation_deltakmer_final.pt`.
+- **`ablation_deltakmer` Val Trajectory (`train_ablation_deltakmer.json`, zero NaNs)**: step 250 `1.12366` (`3.0761`) → step 500 `1.06439` (`2.8991`) → step 750 `1.04541` (`2.8446`) → **step 1,000 `1.03565` (`val_ppl = 2.8169`)**; HF: `your-hf-account/chromis-checkpoints/ablation/ablation_deltakmer_final.pt`.
+- **`ablation_b1_transformer` Val Trajectory (`train_ablation_b1_transformer.json`, zero NaNs)**: step 250 `1.21515` (`3.3708`) → step 500 `1.12935` (`3.0937`) → step 750 `1.07076` (`2.9176`) → **step 1,000 `1.05501` (`val_ppl = 2.8720`)** (`DeltaKmer` leads by **`-0.01936` val loss / `-0.0551` val PPL** at 262.14M bp and beats Transformer's final 1,000-step PPL by step 750); HF: `your-hf-account/chromis-checkpoints/ablation/ablation_b1_transformer_final.pt`.
 
 ---
 
