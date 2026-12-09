@@ -3,6 +3,8 @@
 [![Status](https://img.shields.io/badge/status-active%20research-blue)]()
 [![Budget](https://img.shields.io/badge/compute%20budget-2500%20Colab%20units-green)]()
 
+> **Cold-Start Handoff & Autonomous Execution Playbook:** See [`HANDOFF_MASTER_GUIDE.md`](HANDOFF_MASTER_GUIDE.md) for the complete architectural invariants, live experimental snapshot, hard-won Colab/FLA gotchas, verified CLI commands for Phases 0–5, and ready-to-paste AI resume prompt.
+
 **DeltaKmer** adapts the core architectural innovations of Qwen 4 — **3:1 Hybrid Gated DeltaNet + Sparse Attention** and **Per-Layer N-gram Embeddings (PLE)** — into a **bidirectional, reverse-complement (RC) equivariant DNA foundation model** trained from scratch.
 
 ## Key Scientific Ideas
