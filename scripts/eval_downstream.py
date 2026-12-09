@@ -1916,6 +1916,8 @@ def _ensure_hf_mamba_shim() -> None:
     def _chunked_ssm_scan(u: Any, dt: Any, A: Any, B: Any, C: Any, D: Any, chunk_size: int = 256) -> Any:
         # Exact Mamba-1 scan: h_t = exp(dt_t * A) * h_{t-1} + dt_t * B_t * u_t
         bsz, seq_len, d_in = u.shape
+        if seq_len == 0:
+            return u.float() * D.float()
         d_state = A.shape[1]
         u_f = u.float()
         dt_f = dt.float()
@@ -1923,33 +1925,56 @@ def _ensure_hf_mamba_shim() -> None:
         B_f = B.float()
         C_f = C.float()
         h_prev = torch.zeros((bsz, d_in, d_state), dtype=torch.float32, device=u.device)
+
+        # Process bounded token windows per call so peak [B, K, chunk, d_in, N] VRAM stays < ~0.6 GB
+        max_win = max(chunk_size, ((16384 // max(1, bsz)) // chunk_size) * chunk_size)
         ys: list[Any] = []
+        for w0 in range(0, seq_len, max_win):
+            w1 = min(seq_len, w0 + max_win)
+            w_len = w1 - w0
+            n_chunks = (w_len + chunk_size - 1) // chunk_size
+            pad = n_chunks * chunk_size - w_len
 
-        for s in range(0, seq_len, chunk_size):
-            e = min(seq_len, s + chunk_size)
-            c_len = e - s
-            dt_c = dt_f[:, s:e]  # [B, c, d_in]
-            a_c = torch.exp(dt_c.unsqueeze(-1) * A_f)  # [B, c, d_in, N]
-            b_c = (dt_c * u_f[:, s:e]).unsqueeze(-1) * B_f[:, s:e].unsqueeze(2)  # [B, c, d_in, N]
+            u_w = F.pad(u_f[:, w0:w1], (0, 0, 0, pad)) if pad else u_f[:, w0:w1]
+            dt_w = F.pad(dt_f[:, w0:w1], (0, 0, 0, pad)) if pad else dt_f[:, w0:w1]
+            B_w = F.pad(B_f[:, w0:w1], (0, 0, 0, pad)) if pad else B_f[:, w0:w1]
+            C_w = F.pad(C_f[:, w0:w1], (0, 0, 0, pad)) if pad else C_f[:, w0:w1]
 
-            # Exact Hillis-Steele parallel prefix scan over c_len (<= 8 steps for c=256)
-            a_p = a_c
-            b_p = b_c
+            u_k = u_w.view(bsz, n_chunks, chunk_size, d_in)
+            dt_k = dt_w.view(bsz, n_chunks, chunk_size, d_in)
+            B_k = B_w.view(bsz, n_chunks, chunk_size, d_state)
+            C_k = C_w.view(bsz, n_chunks, chunk_size, d_state)
+
+            a_p = torch.exp(dt_k.unsqueeze(-1) * A_f)  # [B, K, c, d_in, N]
+            b_p = (dt_k * u_k).unsqueeze(-1) * B_k.unsqueeze(3)  # [B, K, c, d_in, N]
+
+            # Parallel intra-chunk Hillis-Steele prefix scan across all K chunks at once
             stride = 1
-            while stride < c_len:
-                b_next = b_p.clone()
+            while stride < chunk_size:
                 a_next = a_p.clone()
-                b_next[:, stride:] = a_p[:, stride:] * b_p[:, :-stride] + b_p[:, stride:]
-                a_next[:, stride:] = a_p[:, stride:] * a_p[:, :-stride]
+                b_next = b_p.clone()
+                b_next[:, :, stride:] = a_p[:, :, stride:] * b_p[:, :, :-stride] + b_p[:, :, stride:]
+                a_next[:, :, stride:] = a_p[:, :, stride:] * a_p[:, :, :-stride]
                 a_p, b_p = a_next, b_next
                 stride <<= 1
 
-            h_c = b_p + a_p * h_prev.unsqueeze(1)
-            h_prev = h_c[:, -1]
-            y_c = (h_c * C_f[:, s:e].unsqueeze(2)).sum(dim=-1)  # [B, c, d_in]
-            ys.append(y_c)
+            # Inter-chunk carry propagation over only K steps of [B, d_in, N]
+            a_end = a_p[:, :, -1]
+            b_end = b_p[:, :, -1]
+            carries = [h_prev]
+            cur = h_prev
+            for k in range(n_chunks):
+                cur = a_end[:, k] * cur + b_end[:, k]
+                if k + 1 < n_chunks:
+                    carries.append(cur)
+            h_prev = cur
+            h_start = torch.stack(carries, dim=1)  # [B, K, d_in, N]
 
-        y = torch.cat(ys, dim=1) if ys else torch.empty_like(u_f)
+            h_k = b_p + a_p * h_start.unsqueeze(2)
+            y_k = (h_k * C_k.unsqueeze(3)).sum(dim=-1).reshape(bsz, n_chunks * chunk_size, d_in)
+            ys.append(y_k[:, :w_len])
+
+        y = torch.cat(ys, dim=1)
         return y + u_f * D.float()
 
     class _ShimMamba(nn.Module):
