@@ -1,0 +1,130 @@
+{
+  "phase": "phase3a_calibration",
+  "started_utc": "2026-12-09T15:36:51Z",
+  "environment": {
+    "gpu_name": "NVIDIA A100-SXM4-40GB",
+    "gpu_vram_gb": 39.49,
+    "compute_capability": "8.0",
+    "bf16_native_supported": true,
+    "torch_version": "2.14.1+cu130",
+    "cuda_version": "13.0",
+    "triton_version": "3.8.0",
+    "fla_version": "0.6.1"
+  },
+  "grch38_prep_sec": 120.71,
+  "probes": {
+    "stage1_4k": {
+      "ok": true,
+      "stage": "stage1_4k",
+      "seq_len": 4096,
+      "batch_size": 16,
+      "grad_accum_steps": 4,
+      "grad_checkpoint": true,
+      "sec_per_step": 7.83,
+      "steady_kbp_per_sec": 33.48,
+      "peak_vram_gb": 10.925,
+      "amp_mode": "bf16",
+      "fla_active": true,
+      "param_counts": {
+        "total": 79200960,
+        "active_backbone": 65229504,
+        "rc_ple": 13971456,
+        "lm_head": 3072,
+        "total_with_lm_head": 79204032
+      },
+      "nan_detected": false
+    },
+    "stage2_16k": {
+      "ok": true,
+      "stage": "stage2_16k",
+      "seq_len": 16384,
+      "batch_size": 4,
+      "grad_accum_steps": 4,
+      "grad_checkpoint": true,
+      "sec_per_step": 7.838,
+      "steady_kbp_per_sec": 33.44,
+      "peak_vram_gb": 10.927,
+      "amp_mode": "bf16",
+      "fla_active": true,
+      "param_counts": {
+        "total": 79200960,
+        "active_backbone": 65229504,
+        "rc_ple": 13971456,
+        "lm_head": 3072,
+        "total_with_lm_head": 79204032
+      },
+      "nan_detected": false
+    },
+    "stage3_32k": {
+      "ok": true,
+      "stage": "stage3_32k",
+      "seq_len": 32768,
+      "batch_size": 2,
+      "grad_accum_steps": 4,
+      "grad_checkpoint": true,
+      "sec_per_step": 8.058,
+      "steady_kbp_per_sec": 32.53,
+      "peak_vram_gb": 10.929,
+      "amp_mode": "bf16",
+      "fla_active": true,
+      "param_counts": {
+        "total": 79200960,
+        "active_backbone": 65229504,
+        "rc_ple": 13971456,
+        "lm_head": 3072,
+        "total_with_lm_head": 79204032
+      },
+      "nan_detected": false
+    }
+  },
+  "locked_schedule": {
+    "stage1_4k": {
+      "seq_len": 4096,
+      "batch_size": 16,
+      "grad_accum_steps": 4,
+      "max_steps": 2250,
+      "tokens": 589824000,
+      "lr": 0.0004,
+      "min_lr": 4e-05,
+      "warmup_steps": 225,
+      "eval_every": 500,
+      "save_every": 250,
+      "val_batches": 32,
+      "est_hours": 5.29
+    },
+    "stage2_16k": {
+      "seq_len": 16384,
+      "batch_size": 4,
+      "grad_accum_steps": 4,
+      "max_steps": 1250,
+      "tokens": 327680000,
+      "lr": 0.0002,
+      "min_lr": 2e-05,
+      "warmup_steps": 125,
+      "eval_every": 250,
+      "save_every": 250,
+      "val_batches": 16,
+      "est_hours": 2.94
+    },
+    "stage3_32k": {
+      "seq_len": 32768,
+      "batch_size": 2,
+      "grad_accum_steps": 4,
+      "max_steps": 800,
+      "tokens": 209715200,
+      "lr": 0.0001,
+      "min_lr": 1e-05,
+      "warmup_steps": 80,
+      "eval_every": 200,
+      "save_every": 200,
+      "val_batches": 8,
+      "est_hours": 1.93
+    },
+    "total_tokens": 1127219200,
+    "est_total_hours": 10.16,
+    "est_real_units": 97.4,
+    "est_ledger_units": 132.1
+  },
+  "total_elapsed_sec": 558.55,
+  "completed_utc": "2026-12-09T15:46:10Z"
+}
