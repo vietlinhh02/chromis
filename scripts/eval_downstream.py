@@ -109,11 +109,16 @@ CANONICAL_BASE_IDS: tuple[int, int, int, int] = (A_ID, C_ID, G_ID, T_ID)
 # Published SOTA DNA Foundation Model HuggingFace baseline aliases (--hf-baseline)
 HF_BASELINE_ALIASES: dict[str, str] = {
     "nt-v2-50m": "InstaDeepAI/nucleotide-transformer-v2-50m-multi-species",
+    "ntv2_50m": "InstaDeepAI/nucleotide-transformer-v2-50m-multi-species",
     "nt-v2-100m": "InstaDeepAI/nucleotide-transformer-v2-100m-multi-species",
+    "ntv2_100m": "InstaDeepAI/nucleotide-transformer-v2-100m-multi-species",
     "dnabert2": "zhihan1996/DNABERT-2-117M",
+    "dnabert2_117m": "zhihan1996/DNABERT-2-117M",
     "caduceus-ps": "kuleshov-group/caduceus-ps_seqlen-131k_d_model-256_n_layer-16",
+    "caduceus_ps_131k": "kuleshov-group/caduceus-ps_seqlen-131k_d_model-256_n_layer-16",
     "caduceus-ph": "kuleshov-group/caduceus-ph_seqlen-131k_d_model-256_n_layer-16",
     "hyenadna-small-32k": "LongSafari/hyenadna-small-32k-seqlen-hf",
+    "hyenadna_32k": "LongSafari/hyenadna-small-32k-seqlen-hf",
     "hyenadna-tiny-1k": "LongSafari/hyenadna-tiny-1k-seqlen-hf",
 }
 
