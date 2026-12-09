@@ -922,8 +922,12 @@ def load_vep_hf_variants(
         )
     split = ds["test"] if "test" in ds else (ds["validation"] if "validation" in ds else ds["train"])
     cols = set(split.column_names)
-    ref_col = next((c for c in ("ref sequence", "ref_sequence", "ref_seq", "ref") if c in cols), None)
-    alt_col = next((c for c in ("alt sequence", "alt_sequence", "alt_seq", "alt") if c in cols), None)
+    ref_col = next(
+        (c for c in ("ref_forward_sequence", "ref sequence", "ref_sequence", "ref_seq", "ref") if c in cols), None
+    )
+    alt_col = next(
+        (c for c in ("alt_forward_sequence", "alt sequence", "alt_sequence", "alt_seq", "alt") if c in cols), None
+    )
     lbl_col = "label" if "label" in cols else "target"
     if ref_col is None or alt_col is None:
         raise KeyError(f"Could not locate ref/alt sequence columns in {sorted(cols)}")
