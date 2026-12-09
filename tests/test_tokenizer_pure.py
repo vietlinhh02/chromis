@@ -150,7 +150,13 @@ class TestDNATokenizerAndKmers(unittest.TestCase):
     def test_yaml_configs_load_cleanly(self) -> None:
         if importlib.util.find_spec("yaml") is None:
             self.skipTest("PyYAML not installed in local CPU environment")
-        for name in ("tiny_smoke.yaml", "pilot_8m.yaml", "ablation_25m.yaml", "main_60m_long.yaml"):
+        for name in (
+            "tiny_smoke.yaml",
+            "pilot_8m.yaml",
+            "ablation_25m.yaml",
+            "main_60m_long.yaml",
+            "flagship_100m_long.yaml",
+        ):
             path = REPO_ROOT / "configs" / name
             self.assertTrue(path.exists(), f"Missing config: {path}")
             exp_name, seed, model_cfg, train_cfg = load_yaml_config(path)
@@ -163,6 +169,20 @@ class TestDNATokenizerAndKmers(unittest.TestCase):
                 self.assertEqual(model_cfg.d_model, 192)
             if name == "main_60m_long.yaml":
                 self.assertTrue(model_cfg.gradient_checkpointing)
+            if name == "flagship_100m_long.yaml":
+                self.assertEqual(model_cfg.variant, "deltakmer")
+                self.assertEqual(model_cfg.n_layers % 4, 0)
+                self.assertEqual(model_cfg.d_model // model_cfg.n_heads, 64)
+                self.assertEqual(model_cfg.sparse_block_size, 128)
+                self.assertEqual(model_cfg.sparse_top_k_blocks, 8)
+                self.assertEqual(model_cfg.ple_k_values, [3, 6])
+                self.assertEqual(model_cfg.max_seq_len, 32768)
+                self.assertTrue(model_cfg.gradient_checkpointing)
+                self.assertTrue(train_cfg.bf16)
+                for use_fla in (False, True):
+                    est = model_cfg.estimate_parameters(use_fla_deltanet=use_fla)
+                    self.assertGreaterEqual(est["active_backbone"], 95_000_000)
+                    self.assertLessEqual(est["active_backbone"], 105_000_000)
 
 
 if __name__ == "__main__":

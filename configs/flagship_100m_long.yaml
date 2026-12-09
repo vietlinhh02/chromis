@@ -1,0 +1,45 @@
+# Phase 3B Flagship Scaling Tier: DeltaKmer-100M with Progressive Long-Context Extension (A100 GPU)
+# Active backbone: ~97.69M params (FLA) / ~97.58M (ref); RC-PLE: ~27.94M; Total: ~125.63M
+# Run after Phase 3A (DeltaKmer-60M) whenever remaining Colab budget leaves >= 400 units headroom inside the 2,500-unit cap.
+experiment_name: "deltakmer_100m_flagship"
+seed: 42
+
+model:
+  variant: "deltakmer"
+  vocab_size: 8
+  d_model: 384                  # per-strand dim (paired RC hidden = 768; head_dim = 64)
+  n_layers: 24                  # 6 macro-blocks of (3x Bi-DeltaNet + 1x SparseAttn)
+  n_heads: 6                    # head_dim = 64 per strand (12 paired heads across both strands)
+  sparse_interval: 4            # layers 4, 8, 12, 16, 20, 24 use O(L*K*d) Block-Sparse Attention
+  sparse_block_size: 128
+  sparse_top_k_blocks: 8
+  use_rc_equivariance: true
+  use_rc_ple: true
+  ple_injection_mode: "per_layer"
+  ple_k_values: [3, 6]          # exact 3-mer (64) + 6-mer (4096) tables
+  ple_dim: 256
+  mlp_ratio: 2.667
+  iso_active_params: true
+  dropout: 0.0
+  max_seq_len: 32768
+  gradient_checkpointing: true
+
+# Progressive long-context curriculum (override --seq-len / --max-steps / --resume-weights-only):
+# Stage 1: seq_len=4096  (native bf16, FLA Triton)
+# Stage 2: seq_len=16384 (context extension)
+# Stage 3: seq_len=32768 (long-range extension)
+training:
+  seq_len: 4096
+  batch_size: 8
+  grad_accum_steps: 8           # 64 seqs * 4096 = 262,144 bp / step (fits A100 40GB cleanly)
+  max_steps: 30000
+  lr: 3.0e-4
+  min_lr: 3.0e-5
+  warmup_steps: 1000
+  weight_decay: 0.1
+  grad_clip: 1.0
+  mask_prob: 0.15
+  bf16: true
+  log_every: 50
+  eval_every: 1000
+  save_every: 1000
