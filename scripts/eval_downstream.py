@@ -1851,6 +1851,245 @@ def _patch_hf_cached_triton_modules() -> None:
                     pass
 
 
+def _ensure_hf_mamba_shim() -> None:
+    """Register a pure-PyTorch `mamba_ssm` compatibility shim ONLY if native `mamba_ssm` is missing.
+
+    Enables loading published Caduceus-PS checkpoints (`kuleshov-group/caduceus-ps_*`) on
+    environments without prebuilt `mamba_ssm`/`causal_conv1d` CUDA wheels (e.g. PyTorch 2.14 + CUDA 13).
+    """
+    import importlib.util
+    import types
+
+    if importlib.util.find_spec("mamba_ssm") is not None:
+        return
+
+    import torch
+    import torch.nn as nn
+    import torch.nn.functional as F
+
+    def _norm_core(
+        x: Any,
+        weight: Any,
+        bias: Any,
+        residual: Any = None,
+        prenorm: bool = False,
+        residual_in_fp32: bool = False,
+        eps: float = 1e-5,
+        is_rms: bool = True,
+    ) -> Any:
+        if residual is not None:
+            x = x + residual
+        out_res = x.float() if residual_in_fp32 else x
+        if is_rms:
+            xf = x.float()
+            normed = xf * torch.rsqrt(xf.pow(2).mean(dim=-1, keepdim=True) + eps)
+            normed = normed * weight.float()
+            if bias is not None:
+                normed = normed + bias.float()
+            normed = normed.to(weight.dtype)
+        else:
+            normed = F.layer_norm(x.to(weight.dtype), (x.shape[-1],), weight, bias, eps=eps)
+        return (normed, out_res) if prenorm else normed
+
+    class _ShimRMSNorm(nn.Module):
+        def __init__(self, hidden_size: int, eps: float = 1e-5, device: Any = None, dtype: Any = None) -> None:
+            super().__init__()
+            self.eps = eps
+            self.weight = nn.Parameter(torch.ones(hidden_size, device=device, dtype=dtype))
+            self.register_parameter("bias", None)
+
+        def forward(self, x: Any, residual: Any = None, prenorm: bool = False, residual_in_fp32: bool = False) -> Any:
+            return _norm_core(
+                x, self.weight, self.bias, residual=residual, prenorm=prenorm, residual_in_fp32=residual_in_fp32, eps=self.eps, is_rms=True
+            )
+
+    def rms_norm_fn(
+        x: Any, weight: Any, bias: Any, residual: Any = None, prenorm: bool = False, residual_in_fp32: bool = False, eps: float = 1e-5
+    ) -> Any:
+        return _norm_core(x, weight, bias, residual=residual, prenorm=prenorm, residual_in_fp32=residual_in_fp32, eps=eps, is_rms=True)
+
+    def layer_norm_fn(
+        x: Any, weight: Any, bias: Any, residual: Any = None, prenorm: bool = False, residual_in_fp32: bool = False, eps: float = 1e-5
+    ) -> Any:
+        return _norm_core(x, weight, bias, residual=residual, prenorm=prenorm, residual_in_fp32=residual_in_fp32, eps=eps, is_rms=False)
+
+    def _chunked_ssm_scan(u: Any, dt: Any, A: Any, B: Any, C: Any, D: Any, chunk_size: int = 256) -> Any:
+        # Exact Mamba-1 scan: h_t = exp(dt_t * A) * h_{t-1} + dt_t * B_t * u_t
+        bsz, seq_len, d_in = u.shape
+        d_state = A.shape[1]
+        u_f = u.float()
+        dt_f = dt.float()
+        A_f = A.float()
+        B_f = B.float()
+        C_f = C.float()
+        h_prev = torch.zeros((bsz, d_in, d_state), dtype=torch.float32, device=u.device)
+        ys: list[Any] = []
+
+        for s in range(0, seq_len, chunk_size):
+            e = min(seq_len, s + chunk_size)
+            c_len = e - s
+            dt_c = dt_f[:, s:e]  # [B, c, d_in]
+            a_c = torch.exp(dt_c.unsqueeze(-1) * A_f)  # [B, c, d_in, N]
+            b_c = (dt_c * u_f[:, s:e]).unsqueeze(-1) * B_f[:, s:e].unsqueeze(2)  # [B, c, d_in, N]
+
+            # Exact Hillis-Steele parallel prefix scan over c_len (<= 8 steps for c=256)
+            a_p = a_c
+            b_p = b_c
+            stride = 1
+            while stride < c_len:
+                b_next = b_p.clone()
+                a_next = a_p.clone()
+                b_next[:, stride:] = a_p[:, stride:] * b_p[:, :-stride] + b_p[:, stride:]
+                a_next[:, stride:] = a_p[:, stride:] * a_p[:, :-stride]
+                a_p, b_p = a_next, b_next
+                stride <<= 1
+
+            h_c = b_p + a_p * h_prev.unsqueeze(1)
+            h_prev = h_c[:, -1]
+            y_c = (h_c * C_f[:, s:e].unsqueeze(2)).sum(dim=-1)  # [B, c, d_in]
+            ys.append(y_c)
+
+        y = torch.cat(ys, dim=1) if ys else torch.empty_like(u_f)
+        return y + u_f * D.float()
+
+    class _ShimMamba(nn.Module):
+        def __init__(
+            self,
+            d_model: int,
+            d_state: int = 16,
+            d_conv: int = 4,
+            expand: int = 2,
+            dt_rank: Any = "auto",
+            bias: bool = False,
+            conv_bias: bool = True,
+            layer_idx: Any = None,
+            device: Any = None,
+            dtype: Any = None,
+            **kwargs: Any,
+        ) -> None:
+            super().__init__()
+            self.d_model = d_model
+            self.d_state = d_state
+            self.d_conv = d_conv
+            self.expand = expand
+            self.d_inner = int(expand * d_model)
+            self.dt_rank = math.ceil(d_model / 16) if dt_rank == "auto" else int(dt_rank)
+            self.layer_idx = layer_idx
+            fk = {"device": device, "dtype": dtype}
+
+            self.in_proj = nn.Linear(d_model, self.d_inner * 2, bias=bias, **fk)
+            self.conv1d = nn.Conv1d(
+                self.d_inner, self.d_inner, bias=conv_bias, kernel_size=d_conv, groups=self.d_inner, padding=d_conv - 1, **fk
+            )
+            self.x_proj = nn.Linear(self.d_inner, self.dt_rank + self.d_state * 2, bias=False, **fk)
+            self.dt_proj = nn.Linear(self.dt_rank, self.d_inner, bias=True, **fk)
+            A = torch.arange(1, d_state + 1, dtype=torch.float32, device=device).unsqueeze(0).expand(self.d_inner, -1).contiguous()
+            self.A_log = nn.Parameter(torch.log(A))
+            self.D = nn.Parameter(torch.ones(self.d_inner, device=device, dtype=torch.float32))
+            self.out_proj = nn.Linear(self.d_inner, d_model, bias=bias, **fk)
+
+        def forward(self, hidden_states: Any, inference_params: Any = None) -> Any:
+            seq_len = hidden_states.shape[1]
+            xz = self.in_proj(hidden_states)
+            x, z = xz.chunk(2, dim=-1)
+            x = F.silu(self.conv1d(x.transpose(1, 2))[..., :seq_len].transpose(1, 2))
+            x_dbl = self.x_proj(x)
+            dt_raw, B, C = torch.split(x_dbl, [self.dt_rank, self.d_state, self.d_state], dim=-1)
+            dt = F.softplus(self.dt_proj(dt_raw))
+            A = -torch.exp(self.A_log.float())
+            y = _chunked_ssm_scan(x, dt, A, B, C, self.D)
+            out = y.to(hidden_states.dtype) * F.silu(z)
+            return self.out_proj(out)
+
+    class _ShimBlock(nn.Module):
+        def __init__(
+            self,
+            dim: int,
+            mixer_cls: Any,
+            norm_cls: Any = nn.LayerNorm,
+            fused_add_norm: bool = False,
+            residual_in_fp32: bool = False,
+            **kwargs: Any,
+        ) -> None:
+            super().__init__()
+            self.residual_in_fp32 = residual_in_fp32
+            self.fused_add_norm = fused_add_norm
+            self.mixer = mixer_cls(dim)
+            self.norm = norm_cls(dim)
+
+        def forward(self, hidden_states: Any, residual: Any = None, inference_params: Any = None) -> tuple[Any, Any]:
+            if not self.fused_add_norm:
+                residual = (hidden_states + residual) if residual is not None else hidden_states
+                hidden_states = self.norm(residual.to(dtype=self.norm.weight.dtype))
+                if self.residual_in_fp32:
+                    residual = residual.to(torch.float32)
+            else:
+                fn = rms_norm_fn if isinstance(self.norm, _ShimRMSNorm) else layer_norm_fn
+                hidden_states, residual = fn(
+                    hidden_states, self.norm.weight, self.norm.bias, residual=residual, prenorm=True, residual_in_fp32=self.residual_in_fp32, eps=self.norm.eps
+                )
+            hidden_states = self.mixer(hidden_states, inference_params=inference_params)
+            return hidden_states, residual
+
+    pkg = types.ModuleType("mamba_ssm")
+    mod_modules = types.ModuleType("mamba_ssm.modules")
+    mod_mamba_simple = types.ModuleType("mamba_ssm.modules.mamba_simple")
+    mod_mamba_simple.Mamba = _ShimMamba
+    mod_mamba_simple.Block = _ShimBlock
+    mod_block = types.ModuleType("mamba_ssm.modules.block")
+    mod_block.Block = _ShimBlock
+    mod_ops = types.ModuleType("mamba_ssm.ops")
+    mod_triton = types.ModuleType("mamba_ssm.ops.triton")
+    mod_ln1 = types.ModuleType("mamba_ssm.ops.triton.layernorm")
+    mod_ln1.RMSNorm = _ShimRMSNorm
+    mod_ln1.rms_norm_fn = rms_norm_fn
+    mod_ln1.layer_norm_fn = layer_norm_fn
+    mod_ln2 = types.ModuleType("mamba_ssm.ops.triton.layer_norm")
+    mod_ln2.RMSNorm = _ShimRMSNorm
+    mod_ln2.rms_norm_fn = rms_norm_fn
+    mod_ln2.layer_norm_fn = layer_norm_fn
+
+    sys.modules["mamba_ssm"] = pkg
+    sys.modules["mamba_ssm.modules"] = mod_modules
+    sys.modules["mamba_ssm.modules.mamba_simple"] = mod_mamba_simple
+    sys.modules["mamba_ssm.modules.block"] = mod_block
+    sys.modules["mamba_ssm.ops"] = mod_ops
+    sys.modules["mamba_ssm.ops.triton"] = mod_triton
+    sys.modules["mamba_ssm.ops.triton.layernorm"] = mod_ln1
+    sys.modules["mamba_ssm.ops.triton.layer_norm"] = mod_ln2
+    print("[eval:hf] Registered pure-PyTorch `mamba_ssm` shim (chunked Hillis-Steele scan).", flush=True)
+
+
+def _prepare_hf_config(repo_id: str, tok: Any, trust_remote_code: bool) -> Any:
+    from transformers import AutoConfig
+
+    cfg = AutoConfig.from_pretrained(repo_id, trust_remote_code=trust_remote_code)
+    if not hasattr(cfg, "pad_token_id") or cfg.pad_token_id is None:
+        cfg.pad_token_id = tok.pad_token_id if tok.pad_token_id is not None else 0
+    if not hasattr(cfg, "is_decoder"):
+        cfg.is_decoder = False
+    if not hasattr(cfg, "rope_theta"):
+        cfg.rope_theta = 10000.0
+    return cfg
+
+
+def _load_hf_backbone_model(repo_id: str, tok: Any, trust_remote_code: bool) -> Any:
+    """Load HF encoder backbone cleanly (uses AutoModelForMaskedLM.base_model when AutoModel is absent from auto_map)."""
+    from transformers import AutoModel, AutoModelForMaskedLM
+
+    _ensure_hf_mamba_shim()
+    _patch_hf_cached_triton_modules()
+    cfg = _prepare_hf_config(repo_id, tok, trust_remote_code)
+    auto_map = getattr(cfg, "auto_map", None) or {}
+    if isinstance(auto_map, dict) and "AutoModel" not in auto_map and "AutoModelForMaskedLM" in auto_map:
+        lm = AutoModelForMaskedLM.from_pretrained(repo_id, config=cfg, trust_remote_code=trust_remote_code)
+        _patch_hf_cached_triton_modules()
+        return getattr(lm, "base_model", lm)
+    enc = AutoModel.from_pretrained(repo_id, config=cfg, trust_remote_code=trust_remote_code)
+    _patch_hf_cached_triton_modules()
+    return enc
+
+
 def _hf_resolve_max_tokens(tok: Any, cfg: Any) -> int | None:
     """Return effective max token length across tokenizer and model config (None if unbounded)."""
     candidates: list[int] = []
@@ -1989,9 +2228,7 @@ def run_hf_finetune_seed(
     optimizer = None
     scaler = None
     try:
-        _patch_hf_cached_triton_modules()
-        enc = AutoModel.from_pretrained(repo_id, trust_remote_code=trust_remote_code)
-        _patch_hf_cached_triton_modules()
+        enc = _load_hf_backbone_model(repo_id, tok, trust_remote_code)
         raw_d = int(getattr(enc.config, "hidden_size", getattr(enc.config, "d_model", 768)))
         d_in = int(getattr(enc.config, "d_model", raw_d)) if getattr(enc.config, "rcps", False) else raw_d
         model = _HFSeqClassifier(enc, d_in, num_labels).to(device)
@@ -2134,9 +2371,7 @@ def evaluate_hf_classification_suite(
 
     encoder = None
     if args.mode in ("linear_probe", "both"):
-        _patch_hf_cached_triton_modules()
-        encoder = AutoModel.from_pretrained(repo_id, trust_remote_code=args.hf_trust_remote_code)
-        _patch_hf_cached_triton_modules()
+        encoder = _load_hf_backbone_model(repo_id, tok, args.hf_trust_remote_code)
 
     task_reports: dict[str, Any] = {}
     for task in tasks:
@@ -2303,16 +2538,19 @@ def evaluate_hf_vep_suite(
     from transformers import AutoModelForCausalLM, AutoModelForMaskedLM
 
     tok = _load_hf_tokenizer(repo_id, trust_remote_code=args.hf_trust_remote_code)
+    _ensure_hf_mamba_shim()
+    _patch_hf_cached_triton_modules()
+    cfg = _prepare_hf_config(repo_id, tok, args.hf_trust_remote_code)
     is_causal = False
     model = None
-    _patch_hf_cached_triton_modules()
     if tok.mask_token_id is not None:
         try:
-            model = AutoModelForMaskedLM.from_pretrained(repo_id, trust_remote_code=args.hf_trust_remote_code)
-        except Exception:
+            model = AutoModelForMaskedLM.from_pretrained(repo_id, config=cfg, trust_remote_code=args.hf_trust_remote_code)
+        except ValueError:
+            # Model config only supports Causal LM (not Masked LM)
             model = None
     if model is None:
-        model = AutoModelForCausalLM.from_pretrained(repo_id, trust_remote_code=args.hf_trust_remote_code)
+        model = AutoModelForCausalLM.from_pretrained(repo_id, config=cfg, trust_remote_code=args.hf_trust_remote_code)
         is_causal = True
     _patch_hf_cached_triton_modules()
     model = model.to(device)
