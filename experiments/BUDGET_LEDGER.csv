@@ -14,3 +14,4 @@ timestamp_utc,phase,run_id,gpu,minutes,rate_units_per_hr,estimated_units,status,
 2026-12-09T16:06:38Z,phase4,phase4_eval_sota_probe_l4,L4,25.7,5.00,2.14,stopped,Phase 4 SOTA eval probe L4 (evaluator; 1.17u real at 2.73u/hr): dropped at ~25.7m during hyenadna_32k NT-18 7/18; fixed in 4dd3f60
 2026-12-09T16:20:04Z,phase4,phase4_eval_sota_att2_l4,L4,0.9,5.00,0.08,failed,Phase 4 SOTA eval attempt 2 L4 (evaluator): failed preflight at hg38 cache dir (fixed in 5d63675)
 2026-12-09T16:20:04Z,phase4,phase4_eval_sota_orphan_l4,L4,6.1,5.00,0.51,stopped,Phase 4 SOTA eval orphan L4 from refused colab new (evaluator; stopped cleanly)
+2026-12-09T18:20:36Z,phase4,phase4_eval_sota_att3_l4,L4,1.7,5.00,0.14,failed,"Phase 4 SOTA eval attempt 3 L4 (evaluator; 0.08u real): caught LRB ref_forward_sequence & mamba shim ModuleSpec in 1.7m preflight (fixed in f84e7a3, eac0aeb)"
