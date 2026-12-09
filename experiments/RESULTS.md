@@ -136,7 +136,7 @@ Source logs: `experiments/logs/bench_efficiency_gc.json` (`--grad-checkpoint`, p
 - **Key Scaling Findings (`bench_efficiency_gc.json`)**:
   - **`DeltaKmer` vs. `Dense-BiTransformer`**: **`4.92×` faster at 131k bp** (`16.25` vs. `3.30 kbp/s`; `8,064.0 ms` vs. `39,659.9 ms`), `2.78×` at 65k bp, `1.81×` at 32k bp, `1.32×` at 16k bp.
   - **Exact Linear $O(L)$ VRAM Scaling**: `DeltaKmer` peak VRAM scales cleanly `1.60 -> 3.06 -> 6.00 -> 11.86 GB` as context doubles `16k -> 32k -> 65k -> 131k` bp.
-  - **3:1 Sparse Attention & RC-PLE Overhead**: At 131k bp, `Hybrid-no-PLE` (`17.39 kbp/s`, `11.14 GB`) is `6.0%` faster than `Pure-BiDeltaNet` (`16.41 kbp/s`), and adding full `k={3,6}` RC-PLE (`DeltaKmer`) adds only **`6.5%` latency** and **`6.5%` VRAM** overhead.
+  - **3:1 Sparse Attention & RC-PLE Overhead**: At 131k bp, `Hybrid-no-PLE` (`17.39 kbp/s`, `11.14 GB`) is `6.0%` faster than `Pure-BiDeltaNet` (`16.41 kbp/s`), and adding full `k={3,6}` RC-PLE (`DeltaKmer`) adds only **`7.0%` latency** (`6.6%` throughput) and **`6.5%` VRAM** overhead.
 - **No-Gradient-Checkpointing OOM Thresholds (`bench_efficiency.json`, 22 GB L4)**:
   - `Bi-SSM` OOMs at `16k` bp; `Pure-BiDeltaNet`, `Hybrid-no-PLE`, and `DeltaKmer` (`28.35 kbp/s`, `11.26 GB` at `16k` vs. Transformer `22.19 kbp/s` = `1.28×` faster) OOM at `32k` bp; `Dense-BiTransformer` (`13.45 kbp/s`, `13.68 GB` at `32k`) OOMs at `65k` bp. Gradient checkpointing thus unlocks an **`8×` context extension (`16k -> 131k` bp)** for `DeltaKmer`.
 
