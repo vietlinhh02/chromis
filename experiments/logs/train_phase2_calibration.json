@@ -1,0 +1,213 @@
+{
+  "phase": "phase2_calibration",
+  "started_utc": "2026-12-08T23:04:30Z",
+  "pip_install_sec": 3.57,
+  "mamba_ssm_wheel_installed": false,
+  "environment": {
+    "gpu_name": "NVIDIA L4",
+    "gpu_vram_gb": 22.03,
+    "compute_capability": "8.9",
+    "bf16_native_supported": true,
+    "torch_version": "2.14.1+cu130",
+    "cuda_version": "13.0",
+    "triton_version": "3.8.0",
+    "fla_version": "0.6.1",
+    "mamba_ssm_installed": false
+  },
+  "grch38": {
+    "elapsed_sec": 125.03,
+    "splits": {
+      "train": {
+        "total_bp": 2926297214,
+        "non_n_bp": 2794446460,
+        "gc_frac": 0.40714,
+        "num_chroms": 21
+      },
+      "val": {
+        "total_bp": 111154150,
+        "non_n_bp": 104032876,
+        "gc_frac": 0.427,
+        "num_chroms": 2
+      },
+      "test": {
+        "total_bp": 50818468,
+        "non_n_bp": 39159777,
+        "gc_frac": 0.47004,
+        "num_chroms": 1
+      }
+    }
+  },
+  "probes": {
+    "ablation_deltakmer": {
+      "ok": true,
+      "variant": "deltakmer",
+      "ple_injection_mode": "per_layer",
+      "batch_size": 8,
+      "grad_accum_steps": 8,
+      "sec_per_step": 13.922,
+      "steady_kbp_per_sec": 18.83,
+      "peak_vram_gb": 3.373,
+      "amp_mode": "bf16",
+      "fla_active": true,
+      "param_counts": {
+        "total": 28161120,
+        "active_backbone": 21372000,
+        "rc_ple": 6789120,
+        "lm_head": 2048,
+        "total_with_lm_head": 28163168
+      },
+      "step20_loss": 1.25837,
+      "nan_detected": false
+    },
+    "ablation_b1_transformer": {
+      "ok": true,
+      "variant": "transformer",
+      "ple_injection_mode": "per_layer",
+      "batch_size": 8,
+      "grad_accum_steps": 8,
+      "sec_per_step": 10.0913,
+      "steady_kbp_per_sec": 25.98,
+      "peak_vram_gb": 2.419,
+      "amp_mode": "bf16",
+      "fla_active": false,
+      "param_counts": {
+        "total": 21242112,
+        "active_backbone": 21242112,
+        "rc_ple": 0,
+        "lm_head": 2048,
+        "total_with_lm_head": 21244160
+      },
+      "step20_loss": 1.35861,
+      "nan_detected": false
+    },
+    "ablation_b4_hybrid_no_ple": {
+      "ok": true,
+      "variant": "hybrid_no_ple",
+      "ple_injection_mode": "per_layer",
+      "batch_size": 8,
+      "grad_accum_steps": 8,
+      "sec_per_step": 13.0987,
+      "steady_kbp_per_sec": 20.01,
+      "peak_vram_gb": 3.098,
+      "amp_mode": "bf16",
+      "fla_active": true,
+      "param_counts": {
+        "total": 21372000,
+        "active_backbone": 21372000,
+        "rc_ple": 0,
+        "lm_head": 2048,
+        "total_with_lm_head": 21374048
+      },
+      "step20_loss": 1.22572,
+      "nan_detected": false
+    },
+    "ablation_b4plus_input_ple": {
+      "ok": true,
+      "variant": "deltakmer",
+      "ple_injection_mode": "input_only",
+      "batch_size": 8,
+      "grad_accum_steps": 8,
+      "sec_per_step": 13.1793,
+      "steady_kbp_per_sec": 19.89,
+      "peak_vram_gb": 3.107,
+      "amp_mode": "bf16",
+      "fla_active": true,
+      "param_counts": {
+        "total": 21937760,
+        "active_backbone": 21372000,
+        "rc_ple": 565760,
+        "lm_head": 2048,
+        "total_with_lm_head": 21939808
+      },
+      "step20_loss": 1.25011,
+      "nan_detected": false
+    },
+    "ablation_b3_pure_deltanet": {
+      "ok": true,
+      "variant": "pure_deltanet",
+      "ple_injection_mode": "per_layer",
+      "batch_size": 8,
+      "grad_accum_steps": 8,
+      "sec_per_step": 12.9493,
+      "steady_kbp_per_sec": 20.24,
+      "peak_vram_gb": 3.13,
+      "amp_mode": "bf16",
+      "fla_active": true,
+      "param_counts": {
+        "total": 21415296,
+        "active_backbone": 21415296,
+        "rc_ple": 0,
+        "lm_head": 2048,
+        "total_with_lm_head": 21417344
+      },
+      "step20_loss": 1.21672,
+      "nan_detected": false
+    },
+    "ablation_b2_bi_ssm": {
+      "ok": true,
+      "variant": "bi_ssm",
+      "ple_injection_mode": "per_layer",
+      "batch_size": 8,
+      "grad_accum_steps": 8,
+      "sec_per_step": 47.884,
+      "steady_kbp_per_sec": 5.47,
+      "peak_vram_gb": 5.962,
+      "amp_mode": "bf16",
+      "fla_active": false,
+      "param_counts": {
+        "total": 21380928,
+        "active_backbone": 21380928,
+        "rc_ple": 0,
+        "lm_head": 2048,
+        "total_with_lm_head": 21382976
+      },
+      "step20_loss": 1.2352,
+      "nan_detected": false
+    }
+  },
+  "active_param_spread_pct": 0.82,
+  "projections": {
+    "4000": {
+      "tokens_per_model": 1048576000,
+      "est_total_hours": 133.35,
+      "est_total_units": 666.7
+    },
+    "3000": {
+      "tokens_per_model": 786432000,
+      "est_total_hours": 100.01,
+      "est_total_units": 500.1
+    },
+    "2000": {
+      "tokens_per_model": 524288000,
+      "est_total_hours": 66.67,
+      "est_total_units": 333.4
+    },
+    "1500": {
+      "tokens_per_model": 393216000,
+      "est_total_hours": 50.01,
+      "est_total_units": 250.0
+    },
+    "1000": {
+      "tokens_per_model": 262144000,
+      "est_total_hours": 33.34,
+      "est_total_units": 166.7
+    }
+  },
+  "locked_schedule": {
+    "batch_size": 8,
+    "grad_accum_steps": 8,
+    "grad_checkpoint": true,
+    "tokens_per_step": 262144,
+    "max_steps": 1000,
+    "tokens_per_model": 262144000,
+    "warmup_steps": 100,
+    "log_every": 50,
+    "eval_every": 250,
+    "save_every": 500,
+    "val_batches": 32,
+    "est_total_hours": 33.34,
+    "est_total_units": 166.7
+  },
+  "total_elapsed_sec": 2665.31,
+  "completed_utc": "2026-12-08T23:48:56Z"
+}
