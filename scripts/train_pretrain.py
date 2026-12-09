@@ -543,7 +543,7 @@ def main() -> None:
         metric_paths.append(log_json_path)
 
     model = DeltaKmerForMaskedLM(model_cfg, prefer_fla=(not args.no_fla)).to(device)
-    grad_ckpt_enabled = False
+    grad_ckpt_enabled = bool(getattr(model_cfg, "gradient_checkpointing", False))
     if args.grad_checkpoint:
         grad_ckpt_enabled = enable_grad_checkpointing(model)
         if not grad_ckpt_enabled:
