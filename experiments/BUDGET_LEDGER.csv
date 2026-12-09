@@ -12,3 +12,5 @@ timestamp_utc,phase,run_id,gpu,minutes,rate_units_per_hr,estimated_units,status,
 2026-12-09T15:30:53Z,phase2,phase2_l4_t3_b1_b4_b3,L4,439.5,5.00,36.62,completed,"Phase 2 trainer-3 single L4 session (20.00u real at 2.73u/hr): b1_transformer (val PPL 2.8720), b4_hybrid_no_ple (val PPL 2.8182), b3_pure_deltanet (val PPL 2.8199)"
 2026-12-09T15:46:38Z,phase3,phase3a_a100_cal,A100,9.5,13.00,2.06,completed,"Phase 3A 60M A100 calibration (4k/16k/32k; real 1.83u -> live balance [redacted]): 32.5-33.5 kbp/s, flat 10.93 GB VRAM across 4k->16k->32k"
 2026-12-09T16:06:38Z,phase4,phase4_eval_sota_probe_l4,L4,25.7,5.00,2.14,stopped,Phase 4 SOTA eval probe L4 (evaluator; 1.17u real at 2.73u/hr): dropped at ~25.7m during hyenadna_32k NT-18 7/18; fixed in 4dd3f60
+2026-12-09T16:20:04Z,phase4,phase4_eval_sota_att2_l4,L4,0.9,5.00,0.08,failed,Phase 4 SOTA eval attempt 2 L4 (evaluator): failed preflight at hg38 cache dir (fixed in 5d63675)
+2026-12-09T16:20:04Z,phase4,phase4_eval_sota_orphan_l4,L4,6.1,5.00,0.51,stopped,Phase 4 SOTA eval orphan L4 from refused colab new (evaluator; stopped cleanly)
