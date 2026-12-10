@@ -43,3 +43,4 @@ timestamp_utc,phase,run_id,gpu,minutes,rate_units_per_hr,estimated_units,status,
 2026-12-10T21:22:19Z,phase4,eval_phase4_p2_l4_batch4,L4,240.2,5.00,20.02,completed,Evaluator L4 ~4h auto-stop: ablation_b2_bi_ssm_nt18 15/18 tasks saved cleanly for --resume
 2026-12-10T22:21:26Z,phase3,phase3a_ext_s4a_p2,A100,171.2,13.00,37.09,completed,"compute-account: trainer-2 DeltaKmer-60M-ext Stage 4A Session 2 (1250->2500, 4k bp, val_ppl=2.6091; compute-account real delta 27.32u, balance [redacted])"
 2026-12-10T22:40:48Z,phase4,eval_phase4_p2_l4_batch5,L4,44.3,5.00,3.69,completed,Evaluator final L4 session: completed ablation_b2_bi_ssm_nt18 15/18->18/18 (6/6 Phase 2 NT-18 complete; compute-account balance [redacted])
+2026-12-10T23:41:52Z,phase4,p4_vep_probe_cad_l4_abort,L4,60.5,5.00,5.04,failed,"Stopped L4 after measuring exact 44.0 kbp/s linear scaling (1k=326s, 4k=1303s -> 1-task 1k-32k = 4.8h > 4h Colab cap before JSON save; real delta 2.50u)"
