@@ -4,7 +4,7 @@
 
 ## Current Status
 - **Active Phase**: Phase 3A (`DeltaKmer-60M` Stage 1 `4k` & Stage 2 `16k` **COMPLETE**, Stage 3 `32k` running on A100) + Phase 4 SOTA Baselines (**7/8 COMPLETE**: 4/4 SOTA VEP + 3/4 SOTA NT-18 LP; `Caduceus-PS` NT-18 & 6× Phase 2 `chr22`/NT-18 launching on L4)
-- **Colab Units Spent**: `283.39 / 2500.0` ledger (`11.34%`; Phase 0 `0.63` + Phase 1 `20.78` + Phase 2 `143.76` + Phase 3A `109.61` + Phase 4 `8.61`; live `colab usage` remaining balance at Stage 2 end: `248.61u`; source of truth: `experiments/BUDGET_LEDGER.csv`)
+- **Colab Units Spent**: `283.74 / 2500.0` ledger (`11.35%`; Phase 0 `0.63` + Phase 1 `20.78` + Phase 2 `143.76` + Phase 3A `109.61` + Phase 4 `8.96`; live `colab usage` remaining balance at Stage 2 end: `248.61u`; source of truth: `experiments/BUDGET_LEDGER.csv`)
 - **Paper & Figures Sync**: Run `python3 scripts/make_figures.py` after each completed phase to regenerate `paper/generated_tables.tex` and `paper/figures/` strictly from `experiments/logs/*.json`.
 
 ---
@@ -128,9 +128,9 @@ Source logs: `experiments/logs/eval_sota_*_vep.json` (LRB `variant_effect_pathog
 
 | Model Variant | 1,024 bp | 4,096 bp | 16,384 bp | 32,768 bp | Max `|Delta LLR_RC|` |
 |---------------|----------|----------|-----------|-----------|----------------------|
-| `NTv2-50M` (`eval_sota_ntv2_50m_vep.json`) | `0.511` (`0.492` ClinVar / `0.530` eQTL) | `0.528` (`0.504` / `0.551`) | `MAXLEN` (`>2048` tok) | `MAXLEN` (`>2048` tok) | `5.278` nats |
-| `DNABERT-2-117M` (`eval_sota_dnabert2_117m_vep.json`) | `0.513` (`0.486` / `0.540`) | `0.504` (`0.461` / `0.546`) | `0.523` (`0.475` / `0.571`) | `OOM` (`0.476` ClinVar; eQTL OOM) | `23.538` nats |
-| `HyenaDNA-32k` (`eval_sota_hyenadna_32k_vep.json`) | `0.517` (`0.515` / `0.518`) | `0.520` (`0.523` / `0.518`) | `0.526` (`0.538` / `0.514`) | `0.510` (`0.509` / `0.511`) | `7.029` nats |
+| `NTv2-50M` (`eval_sota_ntv2_50m_vep.json`) | `0.511` (`0.492` ClinVar / `0.529` eQTL) | `0.528` (`0.504` / `0.551`) | `MAXLEN` (`>2048` tok) | `MAXLEN` (`>2048` tok) | `5.278` nats |
+| `DNABERT-2-117M` (`eval_sota_dnabert2_117m_vep.json`) | `0.513` (`0.486` / `0.540`) | `0.504` (`0.461` / `0.546`) | `0.523` (`0.475` / `0.571`) | `0.476*` (`0.476` ClinVar; eQTL OOM) | `23.538` nats |
+| `HyenaDNA-32k` (`eval_sota_hyenadna_32k_vep.json`) | `0.517` (`0.515` / `0.518`) | `0.520` (`0.522` / `0.518`) | `0.526` (`0.538` / `0.514`) | `0.510` (`0.509` / `0.510`) | `7.029` nats |
 | `Caduceus-PS-131k` (`eval_sota_caduceus_ps_131k_vep.json`) | `0.513` (`0.505` / `0.521`) | `0.514` (`0.505` / `0.522`) | `0.516` (`0.507` / `0.524`) | `0.517` (`0.509` / `0.524`) | `0.125` (`bf16`) |
 | B1: `Dense-BiTransformer` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
 | B2: `Bi-SSM` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |

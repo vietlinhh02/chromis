@@ -491,7 +491,7 @@ To evaluate whether periodic block-sparse global attention and delta-rule memory
 \begin{table}[t]
   \centering
   \small
-  \caption{\textbf{Long-Range Variant Effect Prediction (Phase 4).} Zero-shot masked log-likelihood ratio (LLR) AUROC ($\uparrow$) across expanding genomic context lengths ($1\text{k} \to 32\text{k}$\,bp) and empirical maximum RC-flip LLR discrepancy ($\downarrow$).}
+  \caption{\textbf{Long-Range Variant Effect Prediction (Phase 4).} Zero-shot masked log-likelihood ratio (LLR) AUROC ($\uparrow$) across expanding genomic context lengths ($1\text{k} \to 32\text{k}$\,bp) and empirical maximum RC-flip LLR discrepancy ($\downarrow$). $^\dagger$\texttt{DNABERT-2-117M} at $32\text{k}$\,bp succeeded only on ClinVar ($0.476$) and hit CUDA \textsc{OOM} on eQTL due to longer BPE sequences.}
   \label{tab:vep}
   \begin{tabular}{@{}lccccc@{}}
     \toprule

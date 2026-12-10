@@ -363,7 +363,12 @@ def _extract_vep_by_length(eval_log: dict[str, Any] | None) -> dict[int, dict[st
     out: dict[int, dict[str, Any]] = {}
     for slen in set(acc.keys()) | oom_lens | max_len_exceeded:
         if slen in acc:
-            entry: dict[str, Any] = {"auroc": sum(acc[slen]) / len(acc[slen]), "oom": False}
+            entry: dict[str, Any] = {
+                "auroc": sum(acc[slen]) / len(acc[slen]),
+                "oom": False,
+                "partial_oom": slen in oom_lens,
+                "partial_max_len": slen in max_len_exceeded,
+            }
             if slen in rc_diffs:
                 entry["rc_llr_max_abs_diff"] = max(rc_diffs[slen])
             out[slen] = entry
@@ -1213,6 +1218,8 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
                 val_str = r"\textsc{OOM}"
             else:
                 val_str = _fmt_float(rec.get("auroc"), 3, r"\tbd{Phase 4}")
+                if rec.get("partial_oom") or rec.get("partial_max_len"):
+                    val_str = f"{val_str}$^\\dagger$"
             lines.append(_macro_cmd(f"tabThreeVepSota{stag}{len_tag[slen]}", val_str))
         lines.append(_macro_cmd(f"tabThreeVepRcDiffSota{stag}", _fmt_float(_extract_vep_max_rc_diff(vep_log), 3, r"\tbd{Phase 4}")))
 
