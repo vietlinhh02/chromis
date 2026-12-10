@@ -432,6 +432,11 @@ def main() -> None:
         help="Enable activation/gradient checkpointing in DeltaKmerBackbone",
     )
     parser.add_argument(
+        "--no-grad-checkpoint",
+        action="store_true",
+        help="Explicitly disable activation/gradient checkpointing (overrides YAML config)",
+    )
+    parser.add_argument(
         "--amp",
         default="auto",
         choices=["auto", "bf16", "fp16", "none"],
@@ -521,7 +526,9 @@ def main() -> None:
         train_cfg.eval_every = args.eval_every
     if args.save_every is not None:
         train_cfg.save_every = args.save_every
-    if args.grad_checkpoint and hasattr(model_cfg, "gradient_checkpointing"):
+    if args.no_grad_checkpoint and hasattr(model_cfg, "gradient_checkpointing"):
+        model_cfg.gradient_checkpointing = False
+    elif args.grad_checkpoint and hasattr(model_cfg, "gradient_checkpointing"):
         model_cfg.gradient_checkpointing = True
 
     run_name = args.run_name or f"{exp_name}_{model_cfg.variant}"
