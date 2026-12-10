@@ -954,6 +954,81 @@ def load_vep_hf_variants(
     return variants
 
 
+def load_splice_donor_positive_control(
+    max_samples: int = 200,
+    seed: int = 42,
+) -> list[dict[str, Any]]:
+    """Construct balanced canonical splice-donor GT->AT vs. decoy GT->AT control SNVs from `splice_sites_donors`."""
+    _, _, test_seqs, test_lbls = load_nt_task_splits("splice_sites_donors", seed=seed)
+    by_cls: dict[int, list[dict[str, Any]]] = {0: [], 1: []}
+    for seq, lbl in zip(test_seqs, test_lbls):
+        s_u = seq.upper()
+        mid = len(s_u) // 2
+        best_pos = None
+        for d in range(0, 16):
+            for cand in ((mid,) if d == 0 else (mid + d, mid - d)):
+                if 0 <= cand and cand + 2 <= len(s_u) and s_u[cand : cand + 2] == "GT":
+                    best_pos = cand
+                    break
+            if best_pos is not None:
+                break
+        if best_pos is None:
+            continue
+        alt_seq = s_u[:best_pos] + "A" + s_u[best_pos + 1 :]
+        by_cls.setdefault(int(lbl), []).append(
+            {
+                "ref_seq": s_u,
+                "alt_seq": alt_seq,
+                "label": int(lbl),
+                "chrom": "splice_sites_donors",
+                "pos": best_pos,
+            }
+        )
+    per_cls = max(1, max_samples // 2)
+    rng = random.Random(seed)
+    out: list[dict[str, Any]] = []
+    for cls in (1, 0):
+        pool = by_cls.get(cls, [])
+        if len(pool) > per_cls:
+            idxs = sorted(rng.sample(range(len(pool)), per_cls))
+            pool = [pool[i] for i in idxs]
+        out.extend(pool)
+    return out
+
+
+def _summarize_vep_context_metrics(
+    tname: str,
+    labels: Sequence[int],
+    llrs: Sequence[float],
+    rc_llr_stats: dict[str, Any],
+    elapsed_sec: float,
+) -> dict[str, Any]:
+    neg_llr = [-x for x in llrs]
+    abs_llr = [abs(x) for x in llrs]
+    primary_is_abs = "eqtl" in tname.lower()
+    primary_scores = abs_llr if primary_is_abs else neg_llr
+    pos_llrs = [x for x, y in zip(llrs, labels) if y == 1]
+    neg_cls_llrs = [x for x, y in zip(llrs, labels) if y == 0]
+    return {
+        "oom": False,
+        "n_evaluated": len(labels),
+        "n_pos": len(pos_llrs),
+        "n_neg": len(neg_cls_llrs),
+        "primary_score": "abs_llr" if primary_is_abs else "neg_llr",
+        "auroc": round(compute_binary_auroc(labels, primary_scores), 6),
+        "auprc": round(compute_binary_auprc(labels, primary_scores), 6),
+        "auroc_neg_llr": round(compute_binary_auroc(labels, neg_llr), 6),
+        "auprc_neg_llr": round(compute_binary_auprc(labels, neg_llr), 6),
+        "auroc_abs_llr": round(compute_binary_auroc(labels, abs_llr), 6),
+        "auprc_abs_llr": round(compute_binary_auprc(labels, abs_llr), 6),
+        "mean_llr": round(sum(llrs) / max(1, len(llrs)), 6),
+        "mean_llr_pos": round(sum(pos_llrs) / len(pos_llrs), 6) if pos_llrs else None,
+        "mean_llr_neg": round(sum(neg_cls_llrs) / len(neg_cls_llrs), 6) if neg_cls_llrs else None,
+        **rc_llr_stats,
+        "elapsed_sec": round(elapsed_sec, 2),
+    }
+
+
 def load_clinvar_vcf_variants(
     vcf_path: str | Path,
     fasta_path: str | Path,
@@ -1037,6 +1112,81 @@ def load_clinvar_vcf_variants(
     variants = matched_path[:per_class] + matched_benign[:per_class]
     rng.shuffle(variants)
     return variants
+
+
+def load_splice_donor_positive_control(
+    max_samples: int = 200,
+    seed: int = 42,
+) -> list[dict[str, Any]]:
+    """Construct balanced canonical splice-donor GT->AT vs. decoy GT->AT control SNVs from `splice_sites_donors`."""
+    _, _, test_seqs, test_lbls = load_nt_task_splits("splice_sites_donors", seed=seed)
+    by_cls: dict[int, list[dict[str, Any]]] = {0: [], 1: []}
+    for seq, lbl in zip(test_seqs, test_lbls):
+        s_u = seq.upper()
+        mid = len(s_u) // 2
+        best_pos = None
+        for d in range(0, 16):
+            for cand in ((mid,) if d == 0 else (mid + d, mid - d)):
+                if 0 <= cand and cand + 2 <= len(s_u) and s_u[cand : cand + 2] == "GT":
+                    best_pos = cand
+                    break
+            if best_pos is not None:
+                break
+        if best_pos is None:
+            continue
+        alt_seq = s_u[:best_pos] + "A" + s_u[best_pos + 1 :]
+        by_cls.setdefault(int(lbl), []).append(
+            {
+                "ref_seq": s_u,
+                "alt_seq": alt_seq,
+                "label": int(lbl),
+                "chrom": "splice_sites_donors",
+                "pos": best_pos,
+            }
+        )
+    per_cls = max(1, max_samples // 2)
+    rng = random.Random(seed)
+    out: list[dict[str, Any]] = []
+    for cls in (1, 0):
+        pool = by_cls.get(cls, [])
+        if len(pool) > per_cls:
+            idxs = sorted(rng.sample(range(len(pool)), per_cls))
+            pool = [pool[i] for i in idxs]
+        out.extend(pool)
+    return out
+
+
+def _summarize_vep_context_metrics(
+    tname: str,
+    labels: Sequence[int],
+    llrs: Sequence[float],
+    rc_llr_stats: dict[str, Any],
+    elapsed_sec: float,
+) -> dict[str, Any]:
+    neg_llr = [-x for x in llrs]
+    abs_llr = [abs(x) for x in llrs]
+    primary_is_abs = "eqtl" in tname.lower()
+    primary_scores = abs_llr if primary_is_abs else neg_llr
+    pos_llrs = [x for x, y in zip(llrs, labels) if y == 1]
+    neg_cls_llrs = [x for x, y in zip(llrs, labels) if y == 0]
+    return {
+        "oom": False,
+        "n_evaluated": len(labels),
+        "n_pos": len(pos_llrs),
+        "n_neg": len(neg_cls_llrs),
+        "primary_score": "abs_llr" if primary_is_abs else "neg_llr",
+        "auroc": round(compute_binary_auroc(labels, primary_scores), 6),
+        "auprc": round(compute_binary_auprc(labels, primary_scores), 6),
+        "auroc_neg_llr": round(compute_binary_auroc(labels, neg_llr), 6),
+        "auprc_neg_llr": round(compute_binary_auprc(labels, neg_llr), 6),
+        "auroc_abs_llr": round(compute_binary_auroc(labels, abs_llr), 6),
+        "auprc_abs_llr": round(compute_binary_auprc(labels, abs_llr), 6),
+        "mean_llr": round(sum(llrs) / max(1, len(llrs)), 6),
+        "mean_llr_pos": round(sum(pos_llrs) / len(pos_llrs), 6) if pos_llrs else None,
+        "mean_llr_neg": round(sum(neg_cls_llrs) / len(neg_cls_llrs), 6) if neg_cls_llrs else None,
+        **rc_llr_stats,
+        "elapsed_sec": round(elapsed_sec, 2),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -1815,8 +1965,15 @@ def evaluate_vep_suite(
     else:
         task_names = [t.strip() for t in args.vep_tasks.split(",") if t.strip()]
         for tname in task_names:
-            print(f"[eval:vep] Loading HF benchmark '{tname}' at max length {max_len}...")
-            variants = load_vep_hf_variants(
+            if tname == "splice_donor_pos_ctrl":
+                print("[eval:vep] Loading 100+100 canonical splice-donor GT->AT positive control...")
+                variants = load_splice_donor_positive_control(
+                    max_samples=args.vep_max_samples or 200,
+                    seed=42,
+                )
+            else:
+                print(f"[eval:vep] Loading HF benchmark '{tname}' at max length {max_len}...")
+                variants = load_vep_hf_variants(
                 tname,
                 sequence_length=max_len,
                 max_samples=args.vep_max_samples,
@@ -1920,25 +2077,9 @@ def evaluate_vep_suite(
                     "rc_llr_mean_abs_diff": round(sum(rc_diffs_abs) / max(1, len(rc_diffs_abs)), 8),
                 }
 
-            neg_llr = [-x for x in llrs]
-            abs_llr = [abs(x) for x in llrs]
-            primary_is_abs = "eqtl" in tname.lower()
-            primary_scores = abs_llr if primary_is_abs else neg_llr
-
-            task_out["by_context_len"][str(ctx_len)] = {
-                "oom": False,
-                "n_evaluated": len(labels),
-                "primary_score": "abs_llr" if primary_is_abs else "neg_llr",
-                "auroc": round(compute_binary_auroc(labels, primary_scores), 6),
-                "auprc": round(compute_binary_auprc(labels, primary_scores), 6),
-                "auroc_neg_llr": round(compute_binary_auroc(labels, neg_llr), 6),
-                "auprc_neg_llr": round(compute_binary_auprc(labels, neg_llr), 6),
-                "auroc_abs_llr": round(compute_binary_auroc(labels, abs_llr), 6),
-                "auprc_abs_llr": round(compute_binary_auprc(labels, abs_llr), 6),
-                "mean_llr": round(sum(llrs) / max(1, len(llrs)), 6),
-                **rc_llr_stats,
-                "elapsed_sec": round(time.time() - t0, 2),
-            }
+            task_out["by_context_len"][str(ctx_len)] = _summarize_vep_context_metrics(
+                tname, labels, llrs, rc_llr_stats, time.time() - t0
+            )
             print(
                 f"[eval:vep] {tname} ctx={ctx_len} n={len(labels)} "
                 f"auroc={task_out['by_context_len'][str(ctx_len)]['auroc']:.4f}"
@@ -2921,7 +3062,12 @@ def evaluate_hf_vep_suite(
         vep_tasks.append(("clinvar_vcf", variants))
     else:
         for tname in [t.strip() for t in args.vep_tasks.split(",") if t.strip()]:
-            variants = load_vep_hf_variants(tname, sequence_length=max_len, max_samples=args.vep_max_samples, seed=42)
+            if tname == "splice_donor_pos_ctrl":
+                variants = load_splice_donor_positive_control(
+                    max_samples=args.vep_max_samples or 200, seed=42
+                )
+            else:
+                variants = load_vep_hf_variants(tname, sequence_length=max_len, max_samples=args.vep_max_samples, seed=42)
             vep_tasks.append((tname, variants))
 
     class _ContextLimitExceeded(RuntimeError):
@@ -3140,26 +3286,14 @@ def evaluate_hf_vep_suite(
                 }
                 continue
 
-            neg_llr = [-x for x in llrs]
-            abs_llr = [abs(x) for x in llrs]
-            primary_is_abs = "eqtl" in tname.lower()
-            primary_scores = abs_llr if primary_is_abs else neg_llr
-            task_out["by_context_len"][str(ctx_len)] = {
-                "oom": False,
-                "n_evaluated": len(labels),
-                "primary_score": "abs_llr" if primary_is_abs else "neg_llr",
-                "auroc": round(compute_binary_auroc(labels, primary_scores), 6),
-                "auprc": round(compute_binary_auprc(labels, primary_scores), 6),
-                "auroc_neg_llr": round(compute_binary_auroc(labels, neg_llr), 6),
-                "auprc_neg_llr": round(compute_binary_auprc(labels, neg_llr), 6),
-                "auroc_abs_llr": round(compute_binary_auroc(labels, abs_llr), 6),
-                "auprc_abs_llr": round(compute_binary_auprc(labels, abs_llr), 6),
-                "mean_llr": round(sum(llrs) / max(1, len(llrs)), 6),
+            rc_stats_hf = {
                 "rc_checked_n": len(rc_diffs_abs),
                 "rc_llr_max_abs_diff": round(max(rc_diffs_abs), 8) if rc_diffs_abs else 0.0,
                 "rc_llr_mean_abs_diff": round(sum(rc_diffs_abs) / max(1, len(rc_diffs_abs)), 8) if rc_diffs_abs else 0.0,
-                "elapsed_sec": round(time.time() - t0, 2),
             }
+            task_out["by_context_len"][str(ctx_len)] = _summarize_vep_context_metrics(
+                tname, labels, llrs, rc_stats_hf, time.time() - t0
+            )
             print(
                 f"[eval:hf:vep] {repo_id} {tname} ctx={ctx_len} n={len(labels)} "
                 f"auroc={task_out['by_context_len'][str(ctx_len)]['auroc']:.4f}",
