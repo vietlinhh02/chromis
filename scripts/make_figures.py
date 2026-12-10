@@ -1221,11 +1221,11 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
 
     nt_main = _find_first_json(
         logs_dir,
-        ["eval_60m_nt18.json", "eval_deltakmer_60m.json", "eval_nt18_deltakmer_60m.json", "eval_nt18_deltakmer.json"],
+        ["eval_60m_nt18_lp.json", "eval_60m_nt18.json", "eval_deltakmer_60m.json", "eval_nt18_deltakmer_60m.json", "eval_nt18_deltakmer.json"],
     )
     gb_main = _find_first_json(
         logs_dir,
-        ["eval_60m_gb8.json", "eval_deltakmer_60m.json", "eval_gb8_deltakmer_60m.json", "eval_gb8_deltakmer.json"],
+        ["eval_60m_gb8_lp.json", "eval_60m_gb8.json", "eval_deltakmer_60m.json", "eval_gb8_deltakmer_60m.json", "eval_gb8_deltakmer.json"],
     )
     cmp_nt = _find_first_json(logs_dir, ["compare_nt18_deltakmer_vs_best.json", "compare_nt18.json"])
     cmp_gb = _find_first_json(logs_dir, ["compare_gb8_deltakmer_vs_best.json", "compare_gb8.json"])

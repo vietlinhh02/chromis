@@ -3,8 +3,8 @@
 > **Scientific Integrity Rule**: Every numerical metric recorded here MUST originate strictly from an actual verified JSON run log in `experiments/logs/*.json`. Never fabricate, guess, or placeholder-fill fake experimental numbers. Not-yet-run metrics are marked explicitly as `TBD (pending Phase X)`.
 
 ## Current Status
-- **Active Phase**: Phase 3A **COMPLETE (`DeltaKmer-60M` `4k -> 16k -> 32k` bp, `val_ppl=2.4377`)**; Phase 4 Partially Complete (SOTA 4/4 VEP & 4/4 NT-18 LP, 6-way identical `chr22` test MLM, `60M` `chr22` 4k/16k/32k MLM, `512`-bp `pos_ctrl`, `1k-131k` efficiency scaling, and `60M` RC-PLE motif + causal knockout COMPLETE; `60M` VEP/NT-18/GB-8 and 6x Phase 2 NT-18 running in parallel)
-- **Colab Units Spent**: `331.26 / 2500.0` ledger (`13.25%`; Phase 0 `0.63` + Phase 1 `20.78` + Phase 2 `143.76` + Phase 3 `134.55` + Phase 4 `31.54`; source of truth: `experiments/BUDGET_LEDGER.csv`)
+- **Active Phase**: Phase 3A **COMPLETE (`DeltaKmer-60M` `4k -> 16k -> 32k` bp, `val_ppl=2.4377`)**; Phase 4 Partially Complete (SOTA 4/4 VEP & 4/4 NT-18 LP, 6-way identical `chr22` test MLM, `DeltaKmer-60M` `chr22` 4k/16k/32k MLM, `pos_ctrl`, `motif_60m_chr22`, `GB-8` LP, `NT-18` LP, `DeltaKmer-25M` `NT-18` LP, and `1k-131k` efficiency scaling COMPLETE; `60M` VEP/FT and remaining 5x Phase 2 NT-18 running in parallel)
+- **Colab Units Spent**: `394.49 / 2500.0` ledger (`15.78%`; Phase 0 `0.63` + Phase 1 `20.78` + Phase 2 `143.76` + Phase 3 `134.55` + Phase 4 `94.77`; source of truth: `experiments/BUDGET_LEDGER.csv`)
 - **Paper & Figures Sync**: Run `python3 scripts/make_figures.py` after each completed phase to regenerate `paper/generated_tables.tex` and `paper/figures/` strictly from `experiments/logs/*.json`.
 
 ---
@@ -81,7 +81,7 @@ Source logs: `experiments/logs/train_phase2_calibration.json`, `train_ablation_d
 | B3 | `Pure-BiDeltaNet` | `21.42M` | 0 | `262.14M` | `1.03670` / `2.8199` | `2.3591` (`64.20%`) | TBD (pending Phase 4) | TBD (pending Phase 4) | `20.24` (`3.130 GB`) | `29.95` (L4, no-GC, `11.364 GB`) |
 | B4 | `Hybrid-BiDeltaNet-SA (3:1)` | `21.37M` | 0 | `262.14M` | `1.03609` / `2.8182` | `2.3591` (`64.17%`) | TBD (pending Phase 4) | TBD (pending Phase 4) | `20.01` (`3.098 GB`) | `29.08` (L4, no-GC, `11.147 GB`) |
 | B4+ | `DeltaKmer (input_only PLE)` | `21.37M` | `0.57M` (`565.8k`) | `262.14M` | `1.03708` / `2.8210` | `2.3563` (`64.24%`) | TBD (pending Phase 4) | TBD (pending Phase 4) | `19.89` (`3.107 GB`) | `52.76` (A100, GC, `3.108 GB`) |
-| **Ours** | **`DeltaKmer` (3:1 + per-layer RC-PLE, FLA 9/9)** | **`21.37M`** (`28.16M` tot) | **`6.79M`** | **`262.14M`** | **`1.03565` / `2.8169`** | **`2.3378` (`64.59%`)** | TBD (pending Phase 4) | TBD (pending Phase 4) | **`18.83`** (`3.373 GB`) | `19.80` mean / `27.08` no-GC (L4, `11.672 GB`) |
+| **Ours** | **`DeltaKmer` (3:1 + per-layer RC-PLE, FLA 9/9)** | **`21.37M`** (`28.16M` tot) | **`6.79M`** | **`262.14M`** | **`1.03565` / `2.8169`** | **`2.3378` (`64.59%`)** | **`0.4776`** (`0.8121` AUROC, `0.00%` RC-flip) | TBD (pending Phase 4) | **`18.83`** (`3.373 GB`) | `19.80` mean / `27.08` no-GC (L4, `11.672 GB`) |
 
 - **Locked Identical Held-Out `chr22` Test MLM (`eval_ablation_*_chr22.json`, `L=4,096 bp`, `512` chunks / `314,749` masked tokens, `sha256=eaa712d11a102f00`, `rc_prob_max_abs_diff <= 2.4e-7`)**:
   - **#1 `DeltaKmer` (`per_layer` RC-PLE)**: `0.849198` loss / **`2.337771` PPL** / **`64.59%` acc** (`rc_loss_abs_diff=0.0`, beats B2 Bi-SSM by `-0.0132` PPL, beats B4+ Input-Only PLE by `-0.0185` PPL, beats B4 Hybrid-no-PLE by `-0.0214` PPL, beats B1 Transformer by `-0.1054` PPL).
@@ -126,7 +126,13 @@ Expected logs: `experiments/logs/eval_sota_*_nt18.json`, `eval_nt18_*.json`, `ev
 | `DNABERT-2-117M` (3-seed LP) | `0.4743` | `0.6952` | `0.4579` | `0.5253` | `0.5178` | `15.90%` (`max_pdiff=0.9496`) | — | — | — |
 | `HyenaDNA-32k` (3-seed LP) | `0.4655` | `0.7213` | `0.4540` | `0.3934` | `0.4949` | `19.13%` (`max_pdiff=0.9953`) | — | — | — |
 | `Caduceus-PS-131k` (3-seed LP) | `0.4631` | `0.7313` | `0.4501` | `0.5649` | `0.5233` (`0.8345` AUROC) | `0.38%` (`max_pdiff=0.0469`) | — | — | — |
-| `DeltaKmer-60M` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
+| `DeltaKmer-25M` (`eval_ablation_deltakmer_nt18.json`, 3-seed LP) | `0.4408` | `0.6971` | `0.4382` | `0.4072` | `0.4776` (`0.8121` AUROC, `72.73%` Acc) | **`0.00%`** (`max_pdiff=1e-6`) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
+| **`DeltaKmer-60M` (3-seed LP)** | `0.4548` | `0.7118` | `0.4587` | `0.4263` | **`0.4933`** (`0.8197` AUROC, `73.56%` Acc) | **`0.00%`** (`max_pdiff=1e-6`) | **`77.45%`** (`0.5740` MCC, `0.8552` AUROC) | **`0.7738`** | **`0.00%`** (`max_pdiff=2e-6`) |
+
+- **Key Downstream LP Findings (`eval_60m_nt18_lp.json`, `eval_60m_gb8_lp.json`, `eval_ablation_deltakmer_nt18.json`)**:
+  - **Strict Exact RC Consistency**: Both `DeltaKmer-25M` and `DeltaKmer-60M` achieve **`0.00%` empirical RC-flip** across all 18 NT-18 tasks (`max_rc_prob_abs_diff = 1e-6`) and all 8 GB-8 tasks (`2e-6`), strictly outperforming non-RC baselines (`NTv2-50M` `20.95%`, `DNABERT-2-117M` `15.90%`, `HyenaDNA-32k` `19.13%`) and eliminating even `Caduceus-PS-131k`'s residual `0.38%` (`0.0469` prob diff) flip rate.
+  - **Clean Scaling `25M -> 60M`**: Scaling active backbone `21.4M -> 65.2M` and GRCh38 training `262.1M -> 1.13B` bp improves NT-18 LP across every category (`Histone 0.4408 -> 0.4548`, `Promoter 0.6971 -> 0.7118`, `Enhancer 0.4382 -> 0.4587`, `Splice 0.4072 -> 0.4263`, overall `0.4776 -> 0.4933` MCC), matching `HyenaDNA-32k` (`0.4949` MCC) overall and beating `HyenaDNA-32k` on Enhancer (`0.4587` vs `0.4540`) and Splice (`0.4263` vs `0.3934`) despite human-only `1.13B` bp pretraining.
+  - **GB-8 (`8/8` tasks, 3-seed LP)**: `DeltaKmer-60M` achieves `77.45%` accuracy (`0.7738` Macro-F1, `0.5740` MCC, `0.8552` AUROC, `0.00%` RC-flip).
 
 - **Paired Statistical Significance vs. Strongest Baseline** (`eval_downstream.py --compare-json`):
   - NT-18 Paired Bootstrap 95% CI: `TBD (pending Phase 4)` | Exact Wilcoxon $p$: `TBD (pending Phase 4)`
