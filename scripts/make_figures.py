@@ -344,25 +344,31 @@ def _extract_vep_by_length(eval_log: dict[str, Any] | None) -> dict[int, dict[st
     acc: dict[int, list[float]] = {}
     rc_diffs: dict[int, list[float]] = {}
     oom_lens: set[int] = set()
+    max_len_exceeded: set[int] = set()
     for tentry in tasks.values():
         if not isinstance(tentry, dict):
             continue
         by_len = tentry.get("by_context_len") or {}
         for k, rec in by_len.items():
             slen = int(k)
-            if isinstance(rec, dict) and rec.get("oom"):
-                oom_lens.add(slen)
+            if isinstance(rec, dict) and (rec.get("oom") or rec.get("exceeds_max_len")):
+                if rec.get("exceeds_max_len"):
+                    max_len_exceeded.add(slen)
+                else:
+                    oom_lens.add(slen)
             elif isinstance(rec, dict) and rec.get("auroc") is not None:
                 acc.setdefault(slen, []).append(float(rec["auroc"]))
                 if rec.get("rc_llr_max_abs_diff") is not None:
                     rc_diffs.setdefault(slen, []).append(float(rec["rc_llr_max_abs_diff"]))
     out: dict[int, dict[str, Any]] = {}
-    for slen in set(acc.keys()) | oom_lens:
+    for slen in set(acc.keys()) | oom_lens | max_len_exceeded:
         if slen in acc:
             entry: dict[str, Any] = {"auroc": sum(acc[slen]) / len(acc[slen]), "oom": False}
             if slen in rc_diffs:
                 entry["rc_llr_max_abs_diff"] = max(rc_diffs[slen])
             out[slen] = entry
+        elif slen in max_len_exceeded:
+            out[slen] = {"oom": True, "exceeds_max_len": True}
         else:
             out[slen] = {"oom": True}
     return out
@@ -1135,9 +1141,25 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
         lines.append(_macro_cmd(f"tabOneGbAcc{sfx}", gb_acc))
         lines.append(_macro_cmd(f"tabOneThr{sfx}", thr_str))
 
-    # --- Table 2: NT-18 & GB-8 Downstream Benchmarks + RC-Flip & Significance (Phase 4) ---
+    # --- Table 2: NT-18 & GB-8 Downstream Benchmarks + SOTA Baselines + RC-Flip & Significance (Phase 4) ---
     lines.append("")
     lines.append("% --- Table 2: Downstream Regulatory Genomics, RC-Flip & Significance (Phase 4) ---")
+    sota_specs = [
+        ("Ntvtwo", "eval_sota_ntv2_50m_nt18.json", "eval_sota_ntv2_50m_vep.json"),
+        ("Dnaberttwo", "eval_sota_dnabert2_117m_nt18.json", "eval_sota_dnabert2_117m_vep.json"),
+        ("Hyenadna", "eval_sota_hyenadna_32k_nt18.json", "eval_sota_hyenadna_32k_vep.json"),
+        ("Caduceus", "eval_sota_caduceus_ps_131k_nt18.json", "eval_sota_caduceus_ps_131k_vep.json"),
+    ]
+    for stag, nt_fn, _ in sota_specs:
+        slog = _read_json(logs_dir / nt_fn)
+        scats = _extract_nt18_category_means(slog)
+        lines.append(_macro_cmd(f"tabTwoSota{stag}Histone", _fmt_float(scats.get("histone"), 3, r"\tbd{Phase 4}")))
+        lines.append(_macro_cmd(f"tabTwoSota{stag}Promoter", _fmt_float(scats.get("promoter"), 3, r"\tbd{Phase 4}")))
+        lines.append(_macro_cmd(f"tabTwoSota{stag}Enhancer", _fmt_float(scats.get("enhancer"), 3, r"\tbd{Phase 4}")))
+        lines.append(_macro_cmd(f"tabTwoSota{stag}Splice", _fmt_float(scats.get("splice"), 3, r"\tbd{Phase 4}")))
+        lines.append(_macro_cmd(f"tabTwoSota{stag}Avg", _fmt_float(_extract_classification_avg(slog, "nt18", "mcc"), 3, r"\tbd{Phase 4}")))
+        lines.append(_macro_cmd(f"tabTwoSota{stag}RcFlip", _fmt_pct(_extract_classification_avg(slog, "nt18", "rc_flip_rate"), 2, True, r"\tbd{Phase 4}")))
+
     nt_main = _find_first_json(
         logs_dir,
         ["eval_deltakmer_60m.json", "eval_nt18_deltakmer_60m.json", "eval_nt18_deltakmer.json"],
@@ -1178,6 +1200,22 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
         65536: "SixtyFourK",
         131072: "OneThirtyOneK",
     }
+    for stag, _, vep_fn in sota_specs:
+        vep_log = _read_json(logs_dir / vep_fn)
+        by_len = _extract_vep_by_length(vep_log)
+        for slen in VEP_LENGTHS:
+            rec = by_len.get(slen)
+            if rec is None:
+                val_str = r"\tbd{Phase 4}"
+            elif rec.get("exceeds_max_len"):
+                val_str = r"\textsc{MaxLen}"
+            elif rec.get("oom"):
+                val_str = r"\textsc{OOM}"
+            else:
+                val_str = _fmt_float(rec.get("auroc"), 3, r"\tbd{Phase 4}")
+            lines.append(_macro_cmd(f"tabThreeVepSota{stag}{len_tag[slen]}", val_str))
+        lines.append(_macro_cmd(f"tabThreeVepRcDiffSota{stag}", _fmt_float(_extract_vep_max_rc_diff(vep_log), 3, r"\tbd{Phase 4}")))
+
     for var in VARIANT_ORDER:
         sfx = var_macro_suffix[var]
         vep_candidates = [f"eval_vep_{var}.json", f"eval_{var}.json"]
@@ -1189,6 +1227,8 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
             rec = by_len.get(slen)
             if rec is None:
                 val_str = r"\tbd{Phase 4}"
+            elif rec.get("exceeds_max_len"):
+                val_str = r"\textsc{MaxLen}"
             elif rec.get("oom"):
                 val_str = r"\textsc{OOM}"
             else:

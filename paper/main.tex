@@ -460,6 +460,12 @@ Table~\ref{tab:downstream} summarizes downstream fine-tuning performance across 
     \cmidrule(lr){2-7} \cmidrule(lr){8-10}
     Model & Histone (10) & Promoter (3) & Enhancer (2) & Splice (3) & \textbf{NT-18 Avg} & RC-Flip $\downarrow$ & Top-1 Acc $\uparrow$ & Macro-F1 $\uparrow$ & RC-Flip $\downarrow$ \\
     \midrule
+    \multicolumn{10}{l}{\textit{Published SOTA Baselines (3-Seed Linear Probe, Re-Evaluated on Identical Splits)}} \\
+    \texttt{NTv2-50M} \citep{dallatorre2025nt} & \tabTwoSotaNtvtwoHistone{} & \tabTwoSotaNtvtwoPromoter{} & \tabTwoSotaNtvtwoEnhancer{} & \tabTwoSotaNtvtwoSplice{} & \tabTwoSotaNtvtwoAvg{} & \tabTwoSotaNtvtwoRcFlip{} & --- & --- & --- \\
+    \texttt{DNABERT-2-117M} \citep{zhou2024dnabert2} & \tabTwoSotaDnaberttwoHistone{} & \tabTwoSotaDnaberttwoPromoter{} & \tabTwoSotaDnaberttwoEnhancer{} & \tabTwoSotaDnaberttwoSplice{} & \tabTwoSotaDnaberttwoAvg{} & \tabTwoSotaDnaberttwoRcFlip{} & --- & --- & --- \\
+    \texttt{HyenaDNA-32k} \citep{nguyen2023hyenadna} & \tabTwoSotaHyenadnaHistone{} & \tabTwoSotaHyenadnaPromoter{} & \tabTwoSotaHyenadnaEnhancer{} & \tabTwoSotaHyenadnaSplice{} & \tabTwoSotaHyenadnaAvg{} & \tabTwoSotaHyenadnaRcFlip{} & --- & --- & --- \\
+    \texttt{Caduceus-PS-131k} \citep{schiff2024caduceus} & \tabTwoSotaCaduceusHistone{} & \tabTwoSotaCaduceusPromoter{} & \tabTwoSotaCaduceusEnhancer{} & \tabTwoSotaCaduceusSplice{} & \tabTwoSotaCaduceusAvg{} & \tabTwoSotaCaduceusRcFlip{} & --- & --- & --- \\
+    \midrule
     \multicolumn{10}{l}{\textit{Internal Iso-Active Baselines ($21.3\text{M}$, Phase 2/4)}} \\
     B1: \texttt{Dense-BiTransformer} & \tbd{Phase 4} & \tbd{Phase 4} & \tbd{Phase 4} & \tbd{Phase 4} & \tabOneNtMccBone{} & \tbd{Phase 4} & \tabOneGbAccBone{} & \tbd{Phase 4} & \tbd{Phase 4} \\
     B2: \texttt{Bi-SSM (Caduceus-like)} & \tbd{Phase 4} & \tbd{Phase 4} & \tbd{Phase 4} & \tbd{Phase 4} & \tabOneNtMccBtwo{} & \tbd{Phase 4} & \tabOneGbAccBtwo{} & \tbd{Phase 4} & \tbd{Phase 4} \\
@@ -491,6 +497,13 @@ To evaluate whether periodic block-sparse global attention and delta-rule memory
     \toprule
     Model Variant & 1{,}024\,bp & 4{,}096\,bp & 16{,}384\,bp & 32{,}768\,bp & Max $|\Delta\mathrm{LLR}_{\mathrm{RC}}|$ $\downarrow$ \\
     \midrule
+    \multicolumn{6}{l}{\textit{Published SOTA Baselines (Re-Evaluated on Identical LRB Splits)}} \\
+    \texttt{NTv2-50M} \citep{dallatorre2025nt} & \tabThreeVepSotaNtvtwoOneK{} & \tabThreeVepSotaNtvtwoFourK{} & \tabThreeVepSotaNtvtwoSixteenK{} & \tabThreeVepSotaNtvtwoThirtyTwoK{} & \tabThreeVepRcDiffSotaNtvtwo{} \\
+    \texttt{DNABERT-2-117M} \citep{zhou2024dnabert2} & \tabThreeVepSotaDnaberttwoOneK{} & \tabThreeVepSotaDnaberttwoFourK{} & \tabThreeVepSotaDnaberttwoSixteenK{} & \tabThreeVepSotaDnaberttwoThirtyTwoK{} & \tabThreeVepRcDiffSotaDnaberttwo{} \\
+    \texttt{HyenaDNA-32k} \citep{nguyen2023hyenadna} & \tabThreeVepSotaHyenadnaOneK{} & \tabThreeVepSotaHyenadnaFourK{} & \tabThreeVepSotaHyenadnaSixteenK{} & \tabThreeVepSotaHyenadnaThirtyTwoK{} & \tabThreeVepRcDiffSotaHyenadna{} \\
+    \texttt{Caduceus-PS-131k} \citep{schiff2024caduceus} & \tabThreeVepSotaCaduceusOneK{} & \tabThreeVepSotaCaduceusFourK{} & \tabThreeVepSotaCaduceusSixteenK{} & \tabThreeVepSotaCaduceusThirtyTwoK{} & \tabThreeVepRcDiffSotaCaduceus{} \\
+    \midrule
+    \multicolumn{6}{l}{\textit{Internal Iso-Active Baselines \& \ModelName{}}} \\
     B1: \texttt{Dense-BiTransformer} & \tabThreeVepBoneOneK{} & \tabThreeVepBoneFourK{} & \tabThreeVepBoneSixteenK{} & \tabThreeVepBoneThirtyTwoK{} & \tabThreeVepRcDiffBone{} \\
     B2: \texttt{Bi-SSM (Caduceus-like)} & \tabThreeVepBtwoOneK{} & \tabThreeVepBtwoFourK{} & \tabThreeVepBtwoSixteenK{} & \tabThreeVepBtwoThirtyTwoK{} & \tabThreeVepRcDiffBtwo{} \\
     B3: \texttt{Pure-BiDeltaNet} & \tabThreeVepBthreeOneK{} & \tabThreeVepBthreeFourK{} & \tabThreeVepBthreeSixteenK{} & \tabThreeVepBthreeThirtyTwoK{} & \tabThreeVepRcDiffBthree{} \\

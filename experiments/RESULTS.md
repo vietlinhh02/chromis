@@ -3,8 +3,8 @@
 > **Scientific Integrity Rule**: Every numerical metric recorded here MUST originate strictly from an actual verified JSON run log in `experiments/logs/*.json`. Never fabricate, guess, or placeholder-fill fake experimental numbers. Not-yet-run metrics are marked explicitly as `TBD (pending Phase X)`.
 
 ## Current Status
-- **Active Phase**: Phase 2 **COMPLETE (6/6)** & Phase 2 Exit Gate **PASSED**; Phase 3A (`DeltaKmer-60M` progressive `4k -> 16k -> 32k` bp on A100) + Phase 4 SOTA baselines (`L4`) Approved
-- **Colab Units Spent**: `168.16 / 2500.0` ledger (`6.73%`; Phase 0 `0.63` + Phase 1 `20.78` + Phase 2 `143.76` + Phase 4 `2.99`; live `colab usage` remaining balance: `334.92u`; source of truth: `experiments/BUDGET_LEDGER.csv`)
+- **Active Phase**: Phase 3A (`DeltaKmer-60M` Stage 1 `4k` & Stage 2 `16k` **COMPLETE**, Stage 3 `32k` running on A100) + Phase 4 SOTA Baselines (**7/8 COMPLETE**: 4/4 SOTA VEP + 3/4 SOTA NT-18 LP; `Caduceus-PS` NT-18 & 6× Phase 2 `chr22`/NT-18 launching on L4)
+- **Colab Units Spent**: `283.39 / 2500.0` ledger (`11.34%`; Phase 0 `0.63` + Phase 1 `20.78` + Phase 2 `143.76` + Phase 3A `109.61` + Phase 4 `8.61`; live `colab usage` remaining balance at Stage 2 end: `248.61u`; source of truth: `experiments/BUDGET_LEDGER.csv`)
 - **Paper & Figures Sync**: Run `python3 scripts/make_figures.py` after each completed phase to regenerate `paper/generated_tables.tex` and `paper/figures/` strictly from `experiments/logs/*.json`.
 
 ---
@@ -92,25 +92,31 @@ Source logs: `experiments/logs/train_phase2_calibration.json`, `train_ablation_d
 
 ---
 
-## Phase 3: Main Model (`DeltaKmer-60M`, Progressive Long-Context on A100 — Calibration Locked, Stage 1 Running)
-Source log: `experiments/logs/train_phase3a_calibration.json` (NVIDIA A100-SXM4-40GB, `bf16`, FLA `12/12`, `--grad-checkpoint`, `65.23M` active / `13.97M` RC-PLE = `79.20M` total, `262,144 bp/step`, calibration spent `9.5m` = `2.06u` ledger / `1.83u` real).
-- **A100 $O(L)$ Calibration**: `4,096 bp` -> `33.48 kbp/s` (`10.925 GB`); `16,384 bp` -> `33.44 kbp/s` (`10.927 GB`); `32,768 bp` -> `32.53 kbp/s` (`10.929 GB`) — flat `10.93 GB` VRAM across an `8×` context increase!
+## Phase 3: Main Model (`DeltaKmer-60M`, Progressive Long-Context on A100 — Stages 1–2 Complete, Stage 3 Running)
+Source logs: `experiments/logs/train_phase3a_calibration.json`, `train_deltakmer_60m_stage1.json`, `train_deltakmer_60m_stage2.json`, `experiments/BUDGET_LEDGER.csv` (NVIDIA A100-SXM4-40GB, `bf16`, FLA `12/12`, `--grad-checkpoint`, `65.23M` active / `13.97M` RC-PLE = `79.20M` total, `262,144 bp/step`).
+- **A100 $O(L)$ Calibration**: `4,096 bp` -> `33.48 kbp/s` (`10.925 GB`); `16,384 bp` -> `33.44 kbp/s` (`10.927 GB`); `32,768 bp` -> `32.53 kbp/s` (`10.929 GB`).
+- **Stage 1 Val Trajectory (`4,096 bp`, `589.82M bp`, zero NaNs)**: `3.0968 (250) -> 2.9000 (500) -> 2.8297 (750) -> 2.7949 (1000) -> 2.7588 (1250) -> 2.7315 (1500) -> 2.7136 (1750) -> 2.6997 (2000) -> 2.6913 (2250)`.
+- **Stage 2 Val Trajectory (`16,384 bp`, `327.68M bp`, zero NaNs, zero shock from Stage 1)**: `2.6730 (250) -> 2.6568 (500) -> 2.6361 (750) -> 2.6263 (1000) -> 2.6179 (1250)`.
 
-| Stage | Seq Len (bp) | Locked Steps / Tokens (bp) | Peak / Min LR | Calib. A100 Speed / VRAM | Val Loss | Val PPL | Checkpoint Backup |
-|-------|--------------|----------------------------|---------------|--------------------------|----------|---------|-------------------|
-| Stage 1 | 4,096 | `2,250` / `589.82M` | `4e-4` / `4e-5` | `33.48 kbp/s` / `10.925 GB` | TBD (pending Phase 3) | TBD (pending Phase 3) | TBD (pending Phase 3) |
-| Stage 2 | 16,384 | `1,250` / `327.68M` | `2e-4` / `2e-5` | `33.44 kbp/s` / `10.927 GB` | TBD (pending Phase 3) | TBD (pending Phase 3) | TBD (pending Phase 3) |
-| Stage 3 | 32,768 | `800` / `209.72M` | `1e-4` / `1e-5` | `32.53 kbp/s` / `10.929 GB` | TBD (pending Phase 3) | TBD (pending Phase 3) | TBD (pending Phase 3) |
+| Stage | Seq Len (bp) | Steps / Tokens (bp) | Peak / Min LR | Mean Thr. / Peak VRAM | Val Loss | Val PPL | Checkpoint Backup |
+|-------|--------------|---------------------|---------------|-----------------------|----------|---------|-------------------|
+| Stage 1 | 4,096 | `2,250` / `589.82M` | `4e-4` / `4e-5` | `30.15 kbp/s` / `11.218 GB` | `0.99003` | `2.6913` | `main_60m/stage1_4k_best.pt` |
+| Stage 2 | 16,384 | `1,250` / `327.68M` | `2e-4` / `2e-5` | `30.33 kbp/s` / `11.821 GB` | `0.96236` | `2.6179` | `main_60m/stage2_16k_best.pt` |
+| Stage 3 | 32,768 | `800` / `209.72M` (locked) | `1e-4` / `1e-5` | TBD (pending Phase 3) | TBD (pending Phase 3) | TBD (pending Phase 3) | TBD (pending Phase 3) |
 
 ---
 
 ## Phase 4: Full Downstream Benchmarks, Efficiency & Interpretability (Cap: 450 units)
 
 ### 4.1 Nucleotide Transformer (18 Tasks, MCC), Genomic Benchmarks (8 Tasks), RC-Flip & Significance
-Expected logs: `experiments/logs/eval_nt18_*.json`, `experiments/logs/eval_gb8_*.json`, `experiments/logs/compare_*.json`
+Expected logs: `experiments/logs/eval_sota_*_nt18.json`, `eval_nt18_*.json`, `eval_gb8_*.json`, `compare_*.json`
 
 | Model | NT Histone (10) | NT Promoter (3) | NT Enhancer (2) | NT Splice (3) | NT-18 Avg MCC | NT RC-Flip (%) | GB-8 Avg Acc | GB-8 Macro-F1 | GB RC-Flip (%) |
 |-------|-----------------|-----------------|-----------------|---------------|---------------|----------------|--------------|---------------|----------------|
+| `NTv2-50M` (3-seed LP) | `0.4670` | `0.7125` | `0.4604` | `0.4482` | `0.5041` | `20.95%` (`max_pdiff=0.8640`) | — | — | — |
+| `DNABERT-2-117M` (3-seed LP) | `0.4743` | `0.6952` | `0.4579` | `0.5253` | `0.5178` | `15.90%` (`max_pdiff=0.9496`) | — | — | — |
+| `HyenaDNA-32k` (3-seed LP) | `0.4655` | `0.7213` | `0.4540` | `0.3934` | `0.4949` | `19.13%` (`max_pdiff=0.9953`) | — | — | — |
+| `Caduceus-PS-131k` (3-seed LP) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | — | — | — |
 | `DeltaKmer-60M` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
 
 - **Paired Statistical Significance vs. Strongest Baseline** (`eval_downstream.py --compare-json`):
@@ -118,10 +124,14 @@ Expected logs: `experiments/logs/eval_nt18_*.json`, `experiments/logs/eval_gb8_*
   - GB-8 Paired Bootstrap 95% CI: `TBD (pending Phase 4)` | Exact Wilcoxon $p$: `TBD (pending Phase 4)`
 
 ### 4.2 Long-Range Variant Effect Prediction (Zero-Shot Masked LLR AUROC)
-Expected logs: `experiments/logs/eval_vep_*.json`
+Source logs: `experiments/logs/eval_sota_*_vep.json` (LRB `variant_effect_pathogenic_clinvar` & `variant_effect_causal_eqtl`, 500 variants/task, mean AUROC across tasks reported below; `Max |Delta LLR_RC|` across evaluated contexts).
 
 | Model Variant | 1,024 bp | 4,096 bp | 16,384 bp | 32,768 bp | Max `|Delta LLR_RC|` |
 |---------------|----------|----------|-----------|-----------|----------------------|
+| `NTv2-50M` (`eval_sota_ntv2_50m_vep.json`) | `0.511` (`0.492` ClinVar / `0.530` eQTL) | `0.528` (`0.504` / `0.551`) | `MAXLEN` (`>2048` tok) | `MAXLEN` (`>2048` tok) | `5.278` nats |
+| `DNABERT-2-117M` (`eval_sota_dnabert2_117m_vep.json`) | `0.513` (`0.486` / `0.540`) | `0.504` (`0.461` / `0.546`) | `0.523` (`0.475` / `0.571`) | `OOM` (`0.476` ClinVar; eQTL OOM) | `23.538` nats |
+| `HyenaDNA-32k` (`eval_sota_hyenadna_32k_vep.json`) | `0.517` (`0.515` / `0.518`) | `0.520` (`0.523` / `0.518`) | `0.526` (`0.538` / `0.514`) | `0.510` (`0.509` / `0.511`) | `7.029` nats |
+| `Caduceus-PS-131k` (`eval_sota_caduceus_ps_131k_vep.json`) | `0.513` (`0.505` / `0.521`) | `0.514` (`0.505` / `0.522`) | `0.516` (`0.507` / `0.524`) | `0.517` (`0.509` / `0.524`) | `0.125` (`bf16`) |
 | B1: `Dense-BiTransformer` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
 | B2: `Bi-SSM` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
 | B3: `Pure-BiDeltaNet` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
