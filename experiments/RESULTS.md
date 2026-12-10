@@ -3,8 +3,8 @@
 > **Scientific Integrity Rule**: Every numerical metric recorded here MUST originate strictly from an actual verified JSON run log in `experiments/logs/*.json`. Never fabricate, guess, or placeholder-fill fake experimental numbers. Not-yet-run metrics are marked explicitly as `TBD (pending Phase X)`.
 
 ## Current Status
-- **Active Phase**: Phase 3A **COMPLETE (`DeltaKmer-60M` `4k -> 16k -> 32k` bp, `val_ppl=2.4377`)** & Phase 3A Exit Gate **PASSED**; Phase 4 Best-Paper Eval running in parallel (`60M` on A100 + SOTA/Ablations on L4)
-- **Colab Units Spent**: `329.40 / 2500.0` ledger (`13.18%`; Phase 0 `0.63` + Phase 1 `20.78` + Phase 2 `143.76` + Phase 3 `134.55` + Phase 4 `29.68`; live `colab usage` remaining balance after Phase 3A: `225.35u`; source of truth: `experiments/BUDGET_LEDGER.csv`)
+- **Active Phase**: Phase 3A **COMPLETE (`DeltaKmer-60M` `4k -> 16k -> 32k` bp, `val_ppl=2.4377`)**; Phase 4 Partially Complete (SOTA 4/4 VEP & 4/4 NT-18 LP, 6-way identical `chr22` test MLM, `60M` `chr22` 4k/16k/32k MLM, `512`-bp `pos_ctrl`, `1k-131k` efficiency scaling, and `60M` RC-PLE motif + causal knockout COMPLETE; `60M` VEP/NT-18/GB-8 and 6x Phase 2 NT-18 running in parallel)
+- **Colab Units Spent**: `331.26 / 2500.0` ledger (`13.25%`; Phase 0 `0.63` + Phase 1 `20.78` + Phase 2 `143.76` + Phase 3 `134.55` + Phase 4 `31.54`; source of truth: `experiments/BUDGET_LEDGER.csv`)
 - **Paper & Figures Sync**: Run `python3 scripts/make_figures.py` after each completed phase to regenerate `paper/generated_tables.tex` and `paper/figures/` strictly from `experiments/logs/*.json`.
 
 ---
@@ -71,17 +71,25 @@ Source logs: `experiments/logs/train_phase1_summary.json`, `train_pilot_deltakme
 ---
 
 ## Phase 2: Controlled Iso-Active Architecture Ablation (PASSED — 6/6 Complete, 143.76 / 750.0 units ledger)
-Source logs: `experiments/logs/train_phase2_calibration.json`, `train_ablation_deltakmer.json`, `train_ablation_b1_transformer.json`, `train_ablation_b2_bi_ssm.json`, `train_ablation_b3_pure_deltanet.json`, `train_ablation_b4_hybrid_no_ple.json`, `train_ablation_b4plus_input_ple.json`, `experiments/BUDGET_LEDGER.csv`.
-*(Locked 6-way calibration verified in native `bf16`: `21.24M`–`21.42M` active backbone params [`0.82%` spread across all 6 variants], `4,096` bp, `262,144` bp/step, `1,000` steps = `262.14M` bp each, `seed=42`, full GRCh38 `train=chr1-19+X+Y`, `val=chr20-21`, `test=chr22` held out. Note: `b2_bi_ssm` logged `val_batches=128` vs `32`; all 6 checkpoints will be evaluated identically on held-out `chr22` test + NT-18 in Phase 4.)*
+Source logs: `experiments/logs/train_phase2_calibration.json`, `train_ablation_deltakmer.json`, `train_ablation_b1_transformer.json`, `train_ablation_b2_bi_ssm.json`, `train_ablation_b3_pure_deltanet.json`, `train_ablation_b4_hybrid_no_ple.json`, `train_ablation_b4plus_input_ple.json`, `eval_ablation_*_chr22.json`, `experiments/BUDGET_LEDGER.csv`.
+*(Locked 6-way calibration verified in native `bf16`: `21.24M`–`21.42M` active backbone params [`0.82%` spread across all 6 variants], `4,096` bp, `262,144` bp/step, `1,000` steps = `262.14M` bp each, `seed=42`, full GRCh38 `train=chr1-19+X+Y`, `val=chr20-21`, `test=chr22` held out. Identical held-out `chr22` test suite `sha256=eaa712d11a102f00`, `314,749` masked tokens across `512` chunks resolves B2's `val_batches=128 vs 32` training-log discrepancy: **`DeltaKmer` ranks strictly #1 at `2.3378` PPL (`64.59%` acc)**.)*
 
-| ID | Model Variant | Active Params | RC-PLE Params | Tokens (bp) | Val Loss / Val PPL (4k) | NT-18 Avg MCC | GB-8 Avg Acc | Std. L4 Thr. (kbp/s, `grad_ckpt=True`) | Run Thr. (Hardware / GC) |
-|----|---------------|---------------|---------------|-------------|-------------------------|---------------|--------------|-----------------------------------------|--------------------------|
-| B1 | `Dense-BiTransformer` | `21.24M` | 0 | `262.14M` | `1.05501` / `2.8720` | TBD (pending Phase 4) | TBD (pending Phase 4) | `25.98` (`2.419 GB`) | `33.14` (L4, no-GC, `13.833 GB`) |
-| B2 | `Bi-SSM (Caduceus-like)` | `21.38M` | 0 | `262.14M` | `1.03191` / `2.8064` (`val_batches=128`) | TBD (pending Phase 4) | TBD (pending Phase 4) | `5.47` (`5.962 GB`) | `7.02` (L4, no-GC, `14.374 GB`) |
-| B3 | `Pure-BiDeltaNet` | `21.42M` | 0 | `262.14M` | `1.03670` / `2.8199` | TBD (pending Phase 4) | TBD (pending Phase 4) | `20.24` (`3.130 GB`) | `29.95` (L4, no-GC, `11.364 GB`) |
-| B4 | `Hybrid-BiDeltaNet-SA (3:1)` | `21.37M` | 0 | `262.14M` | `1.03609` / `2.8182` | TBD (pending Phase 4) | TBD (pending Phase 4) | `20.01` (`3.098 GB`) | `29.08` (L4, no-GC, `11.147 GB`) |
-| B4+ | `DeltaKmer (input_only PLE)` | `21.37M` | `0.57M` (`565.8k`) | `262.14M` | `1.03708` / `2.8210` | TBD (pending Phase 4) | TBD (pending Phase 4) | `19.89` (`3.107 GB`) | `52.76` (A100, GC, `3.108 GB`) |
-| **Ours** | **`DeltaKmer` (3:1 + per-layer RC-PLE, FLA 9/9)** | **`21.37M`** (`28.16M` tot) | **`6.79M`** | **`262.14M`** | **`1.03565` / `2.8169`** | TBD (pending Phase 4) | TBD (pending Phase 4) | **`18.83`** (`3.373 GB`) | `19.80` mean / `27.08` no-GC (L4, `11.672 GB`) |
+| ID | Model Variant | Active Params | RC-PLE Params | Tokens (bp) | Val Loss / PPL (4k) | `chr22` Test PPL (Acc) | NT-18 Avg MCC | GB-8 Avg Acc | Std. L4 Thr. (kbp/s, `grad_ckpt=True`) | Run Thr. (Hardware / GC) |
+|----|---------------|---------------|---------------|-------------|---------------------|------------------------|---------------|--------------|-----------------------------------------|--------------------------|
+| B1 | `Dense-BiTransformer` | `21.24M` | 0 | `262.14M` | `1.05501` / `2.8720` | `2.4432` (`62.49%`) | TBD (pending Phase 4) | TBD (pending Phase 4) | `25.98` (`2.419 GB`) | `33.14` (L4, no-GC, `13.833 GB`) |
+| B2 | `Bi-SSM (Caduceus-like)` | `21.38M` | 0 | `262.14M` | `1.03191` / `2.8064` (`val_batches=128`) | `2.3510` (`64.38%`) | TBD (pending Phase 4) | TBD (pending Phase 4) | `5.47` (`5.962 GB`) | `7.02` (L4, no-GC, `14.374 GB`) |
+| B3 | `Pure-BiDeltaNet` | `21.42M` | 0 | `262.14M` | `1.03670` / `2.8199` | `2.3591` (`64.20%`) | TBD (pending Phase 4) | TBD (pending Phase 4) | `20.24` (`3.130 GB`) | `29.95` (L4, no-GC, `11.364 GB`) |
+| B4 | `Hybrid-BiDeltaNet-SA (3:1)` | `21.37M` | 0 | `262.14M` | `1.03609` / `2.8182` | `2.3591` (`64.17%`) | TBD (pending Phase 4) | TBD (pending Phase 4) | `20.01` (`3.098 GB`) | `29.08` (L4, no-GC, `11.147 GB`) |
+| B4+ | `DeltaKmer (input_only PLE)` | `21.37M` | `0.57M` (`565.8k`) | `262.14M` | `1.03708` / `2.8210` | `2.3563` (`64.24%`) | TBD (pending Phase 4) | TBD (pending Phase 4) | `19.89` (`3.107 GB`) | `52.76` (A100, GC, `3.108 GB`) |
+| **Ours** | **`DeltaKmer` (3:1 + per-layer RC-PLE, FLA 9/9)** | **`21.37M`** (`28.16M` tot) | **`6.79M`** | **`262.14M`** | **`1.03565` / `2.8169`** | **`2.3378` (`64.59%`)** | TBD (pending Phase 4) | TBD (pending Phase 4) | **`18.83`** (`3.373 GB`) | `19.80` mean / `27.08` no-GC (L4, `11.672 GB`) |
+
+- **Locked Identical Held-Out `chr22` Test MLM (`eval_ablation_*_chr22.json`, `L=4,096 bp`, `512` chunks / `314,749` masked tokens, `sha256=eaa712d11a102f00`, `rc_prob_max_abs_diff <= 2.4e-7`)**:
+  - **#1 `DeltaKmer` (`per_layer` RC-PLE)**: `0.849198` loss / **`2.337771` PPL** / **`64.59%` acc** (`rc_loss_abs_diff=0.0`, beats B2 Bi-SSM by `-0.0132` PPL, beats B4+ Input-Only PLE by `-0.0185` PPL, beats B4 Hybrid-no-PLE by `-0.0214` PPL, beats B1 Transformer by `-0.1054` PPL).
+  - **#2 `B2 Bi-SSM`**: `0.854837` loss / `2.350992` PPL / `64.38%` acc (`rc_loss_abs_diff=2e-8`).
+  - **#3 `B4+ Input-Only PLE`**: `0.857080` loss / `2.356271` PPL / `64.24%` acc (`rc_loss_abs_diff=1e-8`).
+  - **#4 `B3 Pure-DeltaNet`**: `0.858288` loss / `2.359119` PPL / `64.20%` acc (`rc_loss_abs_diff=1e-8`).
+  - **#5 `B4 Hybrid-no-PLE`**: `0.858299` loss / `2.359144` PPL / `64.17%` acc (`rc_loss_abs_diff=5e-8`).
+  - **#6 `B1 Transformer`**: `0.893311` loss / `2.443207` PPL / `62.49%` acc (`rc_loss_abs_diff=1e-8`).
 
 - **`ablation_deltakmer` Val Trajectory (`train_ablation_deltakmer.json`, zero NaNs)**: step 250 `1.12366` (`3.0761`) → step 500 `1.06439` (`2.8991`) → step 750 `1.04541` (`2.8446`) → **step 1,000 `1.03565` (`val_ppl = 2.8169`)** — beats `B1` (`2.8720`), `B3` (`2.8199`), `B4` (`2.8182`), and `B4+` (`2.8210`) under identical `val_batches=32`; HF: `your-hf-account/chromis-checkpoints/ablation/ablation_deltakmer_final.pt`.
 - **`ablation_b3_pure_deltanet` Val Trajectory (`train_ablation_b3_pure_deltanet.json`, zero NaNs)**: step 250 `1.13099` (`3.0987`) → step 500 `1.06776` (`2.9089`) → step 750 `1.04604` (`2.8464`) → **step 1,000 `1.03670` (`val_ppl = 2.8199`)** (`29.95 kbp/s`, `11.364 GB` VRAM); HF: `your-hf-account/chromis-checkpoints/ablation/ablation_b3_pure_deltanet_final.pt`.
@@ -117,15 +125,24 @@ Expected logs: `experiments/logs/eval_sota_*_nt18.json`, `eval_nt18_*.json`, `ev
 | `NTv2-50M` (3-seed LP) | `0.4670` | `0.7125` | `0.4604` | `0.4482` | `0.5041` | `20.95%` (`max_pdiff=0.8640`) | — | — | — |
 | `DNABERT-2-117M` (3-seed LP) | `0.4743` | `0.6952` | `0.4579` | `0.5253` | `0.5178` | `15.90%` (`max_pdiff=0.9496`) | — | — | — |
 | `HyenaDNA-32k` (3-seed LP) | `0.4655` | `0.7213` | `0.4540` | `0.3934` | `0.4949` | `19.13%` (`max_pdiff=0.9953`) | — | — | — |
-| `Caduceus-PS-131k` (3-seed LP) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | — | — | — |
+| `Caduceus-PS-131k` (3-seed LP) | `0.4631` | `0.7313` | `0.4501` | `0.5649` | `0.5233` (`0.8345` AUROC) | `0.38%` (`max_pdiff=0.0469`) | — | — | — |
 | `DeltaKmer-60M` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
 
 - **Paired Statistical Significance vs. Strongest Baseline** (`eval_downstream.py --compare-json`):
   - NT-18 Paired Bootstrap 95% CI: `TBD (pending Phase 4)` | Exact Wilcoxon $p$: `TBD (pending Phase 4)`
   - GB-8 Paired Bootstrap 95% CI: `TBD (pending Phase 4)` | Exact Wilcoxon $p$: `TBD (pending Phase 4)`
 
-### 4.2 Long-Range Variant Effect Prediction (Zero-Shot Masked LLR AUROC)
-Source logs: `experiments/logs/eval_sota_*_vep.json` (LRB `variant_effect_pathogenic_clinvar` & `variant_effect_causal_eqtl`, 500 variants/task, mean AUROC across tasks reported below; `Max |Delta LLR_RC|` across evaluated contexts).
+### 4.1b `DeltaKmer-60M` Held-Out `chr22` Test MLM (`4k -> 16k -> 32k` bp)
+Source logs: `experiments/logs/eval_60m_chr22_mlm.json`, `eval_60m_chr22_mlm_16k.json`, `eval_60m_chr22_mlm_32k.json` (NVIDIA A100-SXM4-40GB, `bf16`, `chr22/test.fa`, checkpoint step `800`).
+
+| Context Length | Chunks / Masked Tokens | Batch SHA256 Prefix | MLM Loss | Test PPL | Masked Acc | `rc_loss_abs_diff` | `rc_prob_max_abs_diff` |
+|----------------|------------------------|---------------------|----------|----------|------------|--------------------|------------------------|
+| `4,096` bp (`eval_60m_chr22_mlm.json`) | `256` / `157,463` | `a4b7a379` | `0.932441` | `2.5407` | `59.61%` | `1e-08` | `1.8e-07` |
+| `16,384` bp (`eval_60m_chr22_mlm_16k.json`) | `64` / `157,394` | `3aeadf1d` | `0.939033` | `2.5575` | `59.32%` | `0.0` | `1.2e-07` |
+| `32,768` bp (`eval_60m_chr22_mlm_32k.json`) | `16` / `78,528` | `1e04d0c6` | `0.941265` | `2.5632` | `59.19%` | `2e-08` | `1.2e-07` |
+
+### 4.2 Long-Range Variant Effect Prediction (Zero-Shot Masked LLR AUROC) & Positive-Control Diagnostic
+Source logs: `experiments/logs/eval_sota_*_vep.json` (LRB `variant_effect_pathogenic_clinvar` & `variant_effect_causal_eqtl`, 500 variants/task, mean AUROC across tasks reported below; `Max |Delta LLR_RC|` across evaluated contexts) and `eval_60m_pos_ctrl.json`, `eval_vep_pos_ctrl_*.json`.
 
 | Model Variant | 1,024 bp | 4,096 bp | 16,384 bp | 32,768 bp | Max `|Delta LLR_RC|` |
 |---------------|----------|----------|-----------|-----------|----------------------|
@@ -138,6 +155,11 @@ Source logs: `experiments/logs/eval_sota_*_vep.json` (LRB `variant_effect_pathog
 | B3: `Pure-BiDeltaNet` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
 | B4: `Hybrid-BiDeltaNet-SA` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
 | **`DeltaKmer`** | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
+
+- **512-bp Splice-Donor Positive-Control Sanity Check (`splice_donor_pos_ctrl`, `100` donor `GT->AT` vs `100` decoy `GT->AT`, zero-shot `neg_llr`)**:
+  - `NTv2-50M` (`eval_vep_pos_ctrl_ntv2_50m.json`): `auroc = 0.5474`, `auprc = 0.5146`, `mean_llr_pos = -0.4889` vs `neg = -0.3594`, `rc_llr_max_abs_diff = 3.6806` nats.
+  - `Caduceus-PS-131k` (`eval_vep_pos_ctrl_caduceus_ps_131k.json`): `auroc = 0.4932` (`0.49315`), `auprc = 0.4883`, `mean_llr_pos = -0.7878` vs `neg = -0.8004`, `rc_llr_max_abs_diff = 0.125` nats.
+  - `DeltaKmer-60M` (`eval_60m_pos_ctrl.json`): `auroc = 0.4274` (`0.42735`), `auprc = 0.4254`, `mean_llr_pos = -0.1719` vs `neg = -0.7428`, **`rc_llr_max_abs_diff = 0.0`** (exact zero discrepancy). *Observation*: all tested self-supervised MLM models strongly prefer `GT` over `AT` at background positions as well as donors when scoring single masked nucleotides without downstream supervision.
 
 ### 4.3 Systems Efficiency Scaling (`1k -> 131k` bp, NVIDIA L4 22 GB, COMPLETED — 2.99 units)
 Source logs: `experiments/logs/bench_efficiency_gc.json` (`--grad-checkpoint`, primary Table 4) and `experiments/logs/bench_efficiency.json` (no gradient checkpointing), `configs/ablation_25m.yaml` (~21.3M active params), `batch_size=1`, native `bf16`, FLA `0.6.1` active, `warmup=2`, `iters=6`. Format: **`Throughput (kbp/s) / Peak VRAM (GB)`**.
@@ -157,22 +179,25 @@ Source logs: `experiments/logs/bench_efficiency_gc.json` (`--grad-checkpoint`, p
 - **No-Gradient-Checkpointing OOM Thresholds (`bench_efficiency.json`, 22 GB L4)**:
   - `Bi-SSM` OOMs at `16k` bp; `Pure-BiDeltaNet`, `Hybrid-no-PLE`, and `DeltaKmer` (`28.35 kbp/s`, `11.26 GB` at `16k` vs. Transformer `22.19 kbp/s` = `1.28×` faster) OOM at `32k` bp; `Dense-BiTransformer` (`13.45 kbp/s`, `13.68 GB` at `32k`) OOMs at `65k` bp. Gradient checkpointing thus unlocks an **`8×` context extension (`16k -> 131k` bp)** for `DeltaKmer`.
 
-### 4.4 RC-PLE Biological Motif Enrichment & Causal Layer-Knockout Attribution
-Expected log: `experiments/logs/motif_ple.json` (`analyze_kmer_ple.py --knockout-eval`)
+### 4.4 RC-PLE Biological Motif Enrichment & Causal Layer-Knockout Attribution (`DeltaKmer-60M`)
+Source log: `experiments/logs/motif_60m_chr22.json` (`main_60m/deltakmer_60m_best.pt`, step `800`, real held-out `chr22/test.fa`, `5,000` Monte Carlo permutations, BH-FDR corrected).
+- **Per-Layer Gate Magnitude `mean_abs` (L0 → L15)**: `0.0895` (L0) → `0.0738` (L3 min) → `0.0786` (middle avg) → `0.1851` (L15 max); depth bands `0.0790` (early L0–L4) / `0.0786` (middle L5–L9) / `0.1194` (late L10–L15).
+- **Depth Specialization**: Early 3-mer `cpg_3mer` occupies top #1–3 overall (`CGC/GCG` z=`+1.617`, `CGA/TCG` z=`+1.461`, `CCG/CGG` z=`+1.123`; `4/4` CpG triplets in top-8, `4.00×`, `MW p=0.00105`, `perm_p=0.00020`, `perm_fdr_q=0.0010`, depth Spearman `rho = -0.991`), while late 6-mer tables enrich for `polya_signal` (`AATATA`, `ATTAAA`, `6.93×`, `MW p=0.00694`, `perm_p=0.00300`, `perm_fdr_q=0.0270`) and `tata_box` (`ATAAAA`, `TATATA`, `6.93×`, `MW p=0.04836`, `perm_p=0.00620`, `perm_fdr_q=0.0279`).
 
-| Layer Band | Mean `|gamma_l|` | Top-Weighted 6-mers | Matched Canonical Motifs | Enrichment p-value |
-|------------|------------------|---------------------|--------------------------|--------------------|
-| Early | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
-| Middle | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
-| Late | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
+| Layer Band | Mean `|gamma_l|` | Top Canonical $k$-mers | Enriched Motif Families (`q < 0.05`) | Strongest MW $p$ (BH $q$) |
+|------------|------------------|------------------------|---------------------------------------|----------------------------|
+| Early (L0–L4) | `0.0790` | 3-mer: `CGC/GCG`, `CGA/TCG`, `CCG/CGG` | `cpg_3mer` (`4.00×`), `tata_box` (`6.93×`), `splice_acceptor` (`2.31×`) | `0.00105` (`q = 0.0010`) |
+| Middle (L5–L9) | `0.0786` | 6-mer: `AAAAAA/TTTTTT`, `TAAAAA/TTTTTA`, `CCCAAA/TTTGGG` | `polya_signal` (`3.47×`), `tata_box` (`6.93×`) | `0.00109` (`q = 0.0297`) |
+| Late (L10–L15) | `0.1194` | 6-mer: `TTCAAA/TTTGAA`, `AATTAT/ATAATT`, `AAAGTT/AACTTT` | `polya_signal` (`6.93×`), `tata_box` (`6.93×`) | `0.00694` (`q = 0.0270`) |
 
-**Causal RC-PLE Knockout & Motif-Site Attribution** (Intact Loss: `TBD (pending Phase 4)` | Intact PPL: `TBD (pending Phase 4)`):
+**Causal RC-PLE Knockout & Motif-Site Attribution (`128 × 4,096 bp`, `78,648` masked tokens incl. `13,312` motif-site tokens)**:
+- Intact Loss: `0.932296` | Intact PPL: `2.54033` (motif-site loss `0.912775`, bg-site loss `0.936273`).
 
 | Intervention | Delta MLM Loss | Rel. PPL Delta (%) | Motif-Site Delta Loss | BG-Site Delta Loss | Motif-vs-BG Excess Delta |
 |--------------|----------------|--------------------|-----------------------|--------------------|--------------------------|
-| All RC-PLE Gates | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
-| 3-mer Tables Only | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
-| 6-mer Tables Only | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
-| Early-Layer Band | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
-| Middle-Layer Band | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
-| Late-Layer Band | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
+| All RC-PLE Gates | `+0.000622` | `+0.0623%` | `+0.000353` | `+0.000677` | `-0.000324` |
+| 3-mer Tables Only | `+0.000470` | `+0.0470%` | `+0.000305` | `+0.000503` | `-0.000198` |
+| 6-mer Tables Only | `+0.000082` | `+0.0082%` | `-0.000057` | `+0.000110` | `-0.000166` |
+| Early-Layer Band (L0–L4) | `+0.000215` | `+0.0215%` | `+0.000396` | `+0.000178` | **`+0.000218`** |
+| Middle-Layer Band (L5–L9) | `+0.000029` | `+0.0029%` | `+0.000044` | `+0.000026` | **`+0.000018`** |
+| Late-Layer Band (L10–L15) | `+0.000400` | `+0.0400%` | `-0.000062` | `+0.000494` | `-0.000556` |

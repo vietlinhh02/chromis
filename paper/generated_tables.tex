@@ -8,6 +8,7 @@
 \newcommand{\tabOnePleBone}{0}
 \newcommand{\tabOneTokensBone}{262.1M}
 \newcommand{\tabOneValPplBone}{2.8720}
+\newcommand{\tabOneChrPplBone}{2.4432}
 \newcommand{\tabOneNtMccBone}{\tbd{Phase 2/4}}
 \newcommand{\tabOneGbAccBone}{\tbd{Phase 4}}
 \newcommand{\tabOneThrBone}{25.98}
@@ -15,6 +16,7 @@
 \newcommand{\tabOnePleBtwo}{0}
 \newcommand{\tabOneTokensBtwo}{262.1M}
 \newcommand{\tabOneValPplBtwo}{2.8064}
+\newcommand{\tabOneChrPplBtwo}{2.3510}
 \newcommand{\tabOneNtMccBtwo}{\tbd{Phase 2/4}}
 \newcommand{\tabOneGbAccBtwo}{\tbd{Phase 4}}
 \newcommand{\tabOneThrBtwo}{5.47}
@@ -22,6 +24,7 @@
 \newcommand{\tabOnePleBthree}{0}
 \newcommand{\tabOneTokensBthree}{262.1M}
 \newcommand{\tabOneValPplBthree}{2.8199}
+\newcommand{\tabOneChrPplBthree}{2.3591}
 \newcommand{\tabOneNtMccBthree}{\tbd{Phase 2/4}}
 \newcommand{\tabOneGbAccBthree}{\tbd{Phase 4}}
 \newcommand{\tabOneThrBthree}{20.24}
@@ -29,6 +32,7 @@
 \newcommand{\tabOnePleBfour}{0}
 \newcommand{\tabOneTokensBfour}{262.1M}
 \newcommand{\tabOneValPplBfour}{2.8182}
+\newcommand{\tabOneChrPplBfour}{2.3591}
 \newcommand{\tabOneNtMccBfour}{\tbd{Phase 2/4}}
 \newcommand{\tabOneGbAccBfour}{\tbd{Phase 4}}
 \newcommand{\tabOneThrBfour}{20.01}
@@ -36,6 +40,7 @@
 \newcommand{\tabOnePleInputPle}{0.57M}
 \newcommand{\tabOneTokensInputPle}{262.1M}
 \newcommand{\tabOneValPplInputPle}{2.8210}
+\newcommand{\tabOneChrPplInputPle}{2.3563}
 \newcommand{\tabOneNtMccInputPle}{\tbd{Phase 2/4}}
 \newcommand{\tabOneGbAccInputPle}{\tbd{Phase 4}}
 \newcommand{\tabOneThrInputPle}{19.89}
@@ -43,6 +48,7 @@
 \newcommand{\tabOnePleDeltakmer}{6.79M}
 \newcommand{\tabOneTokensDeltakmer}{262.1M}
 \newcommand{\tabOneValPplDeltakmer}{2.8169}
+\newcommand{\tabOneChrPplDeltakmer}{2.3378}
 \newcommand{\tabOneNtMccDeltakmer}{\tbd{Phase 2/4}}
 \newcommand{\tabOneGbAccDeltakmer}{\tbd{Phase 4}}
 \newcommand{\tabOneThrDeltakmer}{18.83}
@@ -66,12 +72,12 @@
 \newcommand{\tabTwoSotaHyenadnaSplice}{0.393}
 \newcommand{\tabTwoSotaHyenadnaAvg}{0.495}
 \newcommand{\tabTwoSotaHyenadnaRcFlip}{19.13\%}
-\newcommand{\tabTwoSotaCaduceusHistone}{\tbd{Phase 4}}
-\newcommand{\tabTwoSotaCaduceusPromoter}{\tbd{Phase 4}}
-\newcommand{\tabTwoSotaCaduceusEnhancer}{\tbd{Phase 4}}
-\newcommand{\tabTwoSotaCaduceusSplice}{\tbd{Phase 4}}
-\newcommand{\tabTwoSotaCaduceusAvg}{\tbd{Phase 4}}
-\newcommand{\tabTwoSotaCaduceusRcFlip}{\tbd{Phase 4}}
+\newcommand{\tabTwoSotaCaduceusHistone}{0.463}
+\newcommand{\tabTwoSotaCaduceusPromoter}{0.731}
+\newcommand{\tabTwoSotaCaduceusEnhancer}{0.450}
+\newcommand{\tabTwoSotaCaduceusSplice}{0.565}
+\newcommand{\tabTwoSotaCaduceusAvg}{0.523}
+\newcommand{\tabTwoSotaCaduceusRcFlip}{0.38\%}
 \newcommand{\tabTwoNtHistone}{\tbd{Phase 4}}
 \newcommand{\tabTwoNtPromoter}{\tbd{Phase 4}}
 \newcommand{\tabTwoNtEnhancer}{\tbd{Phase 4}}
@@ -166,52 +172,69 @@
 \newcommand{\tabFourEffDeltakmerOneThirtyOneK}{16.25 / 11.86}
 
 % --- Table 5: RC-PLE Motif Enrichment across Network Depth (Phase 4) ---
-\newcommand{\tabFiveGateEarly}{\tbd{Phase 4}}
-\newcommand{\tabFiveTopKmersEarly}{\tbd{Phase 4}}
-\newcommand{\tabFiveMotifsEarly}{\tbd{Phase 4}}
-\newcommand{\tabFivePvalEarly}{\tbd{Phase 4}}
-\newcommand{\tabFiveGateMiddle}{\tbd{Phase 4}}
-\newcommand{\tabFiveTopKmersMiddle}{\tbd{Phase 4}}
-\newcommand{\tabFiveMotifsMiddle}{\tbd{Phase 4}}
-\newcommand{\tabFivePvalMiddle}{\tbd{Phase 4}}
-\newcommand{\tabFiveGateLate}{\tbd{Phase 4}}
-\newcommand{\tabFiveTopKmersLate}{\tbd{Phase 4}}
-\newcommand{\tabFiveMotifsLate}{\tbd{Phase 4}}
-\newcommand{\tabFivePvalLate}{\tbd{Phase 4}}
+\newcommand{\tabFiveGateEarly}{0.0790}
+\newcommand{\tabFiveTopKmersEarly}{3-mer: \texttt{CGC/GCG}, \texttt{CGA/TCG}, \texttt{CCG/CGG}}
+\newcommand{\tabFiveMotifsEarly}{CpG 3-mer (4.00$\times$), TATA box (6.93$\times$), $3'$ splice acceptor (2.31$\times$)}
+\newcommand{\tabFivePvalEarly}{0.00105 ($q=0.0010$)}
+\newcommand{\tabFiveGateMiddle}{0.0786}
+\newcommand{\tabFiveTopKmersMiddle}{6-mer: \texttt{AAAAAA/TTTTTT}, \texttt{TAAAAA/TTTTTA}, \texttt{CCCAAA/TTTGGG}}
+\newcommand{\tabFiveMotifsMiddle}{PolyA signal (3.47$\times$), TATA box (6.93$\times$)}
+\newcommand{\tabFivePvalMiddle}{0.00109 ($q=0.0297$)}
+\newcommand{\tabFiveGateLate}{0.1194}
+\newcommand{\tabFiveTopKmersLate}{6-mer: \texttt{TTCAAA/TTTGAA}, \texttt{AATTAT/ATAATT}, \texttt{AAAGTT/AACTTT}}
+\newcommand{\tabFiveMotifsLate}{PolyA signal (6.93$\times$), TATA box (6.93$\times$)}
+\newcommand{\tabFivePvalLate}{0.00694 ($q=0.0270$)}
 
 % --- Table 6: Causal RC-PLE Knockout & Motif-Site Attribution (Phase 4) ---
-\newcommand{\tabSixIntactLoss}{\tbd{Phase 4}}
-\newcommand{\tabSixIntactPpl}{\tbd{Phase 4}}
-\newcommand{\tabSixDeltaLossAllPle}{\tbd{Phase 4}}
-\newcommand{\tabSixRelPplAllPle}{\tbd{Phase 4}}
-\newcommand{\tabSixMotifDeltaAllPle}{\tbd{Phase 4}}
-\newcommand{\tabSixBgDeltaAllPle}{\tbd{Phase 4}}
-\newcommand{\tabSixExcessDeltaAllPle}{\tbd{Phase 4}}
-\newcommand{\tabSixDeltaLossThreeMer}{\tbd{Phase 4}}
-\newcommand{\tabSixRelPplThreeMer}{\tbd{Phase 4}}
-\newcommand{\tabSixMotifDeltaThreeMer}{\tbd{Phase 4}}
-\newcommand{\tabSixBgDeltaThreeMer}{\tbd{Phase 4}}
-\newcommand{\tabSixExcessDeltaThreeMer}{\tbd{Phase 4}}
-\newcommand{\tabSixDeltaLossSixMer}{\tbd{Phase 4}}
-\newcommand{\tabSixRelPplSixMer}{\tbd{Phase 4}}
-\newcommand{\tabSixMotifDeltaSixMer}{\tbd{Phase 4}}
-\newcommand{\tabSixBgDeltaSixMer}{\tbd{Phase 4}}
-\newcommand{\tabSixExcessDeltaSixMer}{\tbd{Phase 4}}
-\newcommand{\tabSixDeltaLossEarly}{\tbd{Phase 4}}
-\newcommand{\tabSixRelPplEarly}{\tbd{Phase 4}}
-\newcommand{\tabSixMotifDeltaEarly}{\tbd{Phase 4}}
-\newcommand{\tabSixBgDeltaEarly}{\tbd{Phase 4}}
-\newcommand{\tabSixExcessDeltaEarly}{\tbd{Phase 4}}
-\newcommand{\tabSixDeltaLossMiddle}{\tbd{Phase 4}}
-\newcommand{\tabSixRelPplMiddle}{\tbd{Phase 4}}
-\newcommand{\tabSixMotifDeltaMiddle}{\tbd{Phase 4}}
-\newcommand{\tabSixBgDeltaMiddle}{\tbd{Phase 4}}
-\newcommand{\tabSixExcessDeltaMiddle}{\tbd{Phase 4}}
-\newcommand{\tabSixDeltaLossLate}{\tbd{Phase 4}}
-\newcommand{\tabSixRelPplLate}{\tbd{Phase 4}}
-\newcommand{\tabSixMotifDeltaLate}{\tbd{Phase 4}}
-\newcommand{\tabSixBgDeltaLate}{\tbd{Phase 4}}
-\newcommand{\tabSixExcessDeltaLate}{\tbd{Phase 4}}
+\newcommand{\tabSixIntactLoss}{0.932296}
+\newcommand{\tabSixIntactPpl}{2.54033}
+\newcommand{\tabSixDeltaLossAllPle}{+0.000622}
+\newcommand{\tabSixRelPplAllPle}{0.0623\%}
+\newcommand{\tabSixMotifDeltaAllPle}{+0.000353}
+\newcommand{\tabSixBgDeltaAllPle}{+0.000677}
+\newcommand{\tabSixExcessDeltaAllPle}{-0.000324}
+\newcommand{\tabSixDeltaLossThreeMer}{+0.000470}
+\newcommand{\tabSixRelPplThreeMer}{0.0470\%}
+\newcommand{\tabSixMotifDeltaThreeMer}{+0.000305}
+\newcommand{\tabSixBgDeltaThreeMer}{+0.000503}
+\newcommand{\tabSixExcessDeltaThreeMer}{-0.000198}
+\newcommand{\tabSixDeltaLossSixMer}{+0.000082}
+\newcommand{\tabSixRelPplSixMer}{0.0082\%}
+\newcommand{\tabSixMotifDeltaSixMer}{-0.000057}
+\newcommand{\tabSixBgDeltaSixMer}{+0.000110}
+\newcommand{\tabSixExcessDeltaSixMer}{-0.000166}
+\newcommand{\tabSixDeltaLossEarly}{+0.000215}
+\newcommand{\tabSixRelPplEarly}{0.0215\%}
+\newcommand{\tabSixMotifDeltaEarly}{+0.000396}
+\newcommand{\tabSixBgDeltaEarly}{+0.000178}
+\newcommand{\tabSixExcessDeltaEarly}{+0.000218}
+\newcommand{\tabSixDeltaLossMiddle}{+0.000029}
+\newcommand{\tabSixRelPplMiddle}{0.0029\%}
+\newcommand{\tabSixMotifDeltaMiddle}{+0.000044}
+\newcommand{\tabSixBgDeltaMiddle}{+0.000026}
+\newcommand{\tabSixExcessDeltaMiddle}{+0.000018}
+\newcommand{\tabSixDeltaLossLate}{+0.000400}
+\newcommand{\tabSixRelPplLate}{0.0400\%}
+\newcommand{\tabSixMotifDeltaLate}{-0.000062}
+\newcommand{\tabSixBgDeltaLate}{+0.000494}
+\newcommand{\tabSixExcessDeltaLate}{-0.000556}
+
+% --- Held-Out chr22 Test MLM & Positive-Control Diagnostic (60M Phase 4) ---
+\newcommand{\chrTestMlmPplFourK}{2.5407}
+\newcommand{\chrTestMlmAccFourK}{59.61\%}
+\newcommand{\chrTestMlmRcFourK}{$1.80e-07$}
+\newcommand{\chrTestMlmPplSixteenK}{2.5575}
+\newcommand{\chrTestMlmAccSixteenK}{59.32\%}
+\newcommand{\chrTestMlmRcSixteenK}{$1.20e-07$}
+\newcommand{\chrTestMlmPplThirtyTwoK}{2.5632}
+\newcommand{\chrTestMlmAccThirtyTwoK}{59.19\%}
+\newcommand{\chrTestMlmRcThirtyTwoK}{$1.20e-07$}
+\newcommand{\vepPosCtrlAurocSixtyM}{0.4274}
+\newcommand{\vepPosCtrlRcDiffSixtyM}{$0.0$}
+\newcommand{\vepPosCtrlAurocNtvtwo}{0.5474}
+\newcommand{\vepPosCtrlRcDiffNtvtwo}{3.681}
+\newcommand{\vepPosCtrlAurocCaduceus}{0.4931}
+\newcommand{\vepPosCtrlRcDiffCaduceus}{0.125}
 
 % --- Phase 0 CUDA RC-Exactness & Smoke Verification ---
 \newcommand{\phaseZeroRcEquivMax}{$0.0$}

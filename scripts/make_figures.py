@@ -866,6 +866,8 @@ def make_fig4(logs_dir: Path, figures_dir: Path, formats: list[str]) -> list[Pat
     vep_curves: list[tuple[str, list[int], list[float]]] = []
 
     for p in eval_files:
+        if "pos_ctrl" in p.stem or "chr22_mlm" in p.stem:
+            continue
         d = _read_json(p)
         if not d:
             continue
@@ -879,7 +881,7 @@ def make_fig4(logs_dir: Path, figures_dir: Path, formats: list[str]) -> list[Pat
             gb_labels.append(name)
             gb_scores.append(acc)
         vep_map = _extract_vep_by_length(d)
-        xs = [k for k in sorted(vep_map) if not vep_map[k].get("oom") and vep_map[k].get("auroc") is not None]
+        xs = [k for k in VEP_LENGTHS if k in vep_map and not vep_map[k].get("oom") and vep_map[k].get("auroc") is not None]
         if xs:
             vep_curves.append((name, xs, [float(vep_map[k]["auroc"]) for k in xs]))
 
@@ -938,9 +940,9 @@ def make_fig5(logs_dir: Path, figures_dir: Path, formats: list[str]) -> list[Pat
     if not HAS_MATPLOTLIB:
         print("[make_figures] Fig 5 skipped (matplotlib not installed).")
         return []
-    data = _read_json(logs_dir / "motif_ple.json")
+    data = _find_first_json(logs_dir, ["motif_60m_chr22.json", "motif_ple.json", "motif_deltakmer_60m.json"])
     if not data or not isinstance(data.get("layers"), list) or not data["layers"]:
-        print("[make_figures] Fig 5 skipped (experiments/logs/motif_ple.json missing).")
+        print("[make_figures] Fig 5 skipped (experiments/logs/motif_60m_chr22.json / motif_ple.json missing).")
         return []
 
     _configure_mpl_style()
@@ -954,12 +956,15 @@ def make_fig5(logs_dir: Path, figures_dir: Path, formats: list[str]) -> list[Pat
             val = x.get("gate_mean_abs", 0.0)
         gate_abs.append(float(val))
 
-    fam_names: list[str] = []
+    row_specs: list[tuple[str, str, str]] = []
     for entry in layers:
-        enr = ((entry.get("kmers") or {}).get("6mer") or {}).get("motif_enrichment") or {}
-        for fam in enr:
-            if fam != "all_biological_motifs" and fam not in fam_names:
-                fam_names.append(fam)
+        enr3 = ((entry.get("kmers") or {}).get("3mer") or {}).get("motif_enrichment") or {}
+        if "cpg_3mer" in enr3 and not any(r[0] == "3mer" and r[1] == "cpg_3mer" for r in row_specs):
+            row_specs.append(("3mer", "cpg_3mer", "cpg_3mer (3-mer)"))
+        enr6 = ((entry.get("kmers") or {}).get("6mer") or {}).get("motif_enrichment") or {}
+        for fam in enr6:
+            if fam != "all_biological_motifs" and not any(r[0] == "6mer" and r[1] == fam for r in row_specs):
+                row_specs.append(("6mer", fam, fam))
 
     ko_block = data.get("causal_knockout") or {}
     ko_layers = ko_block.get("knockout_layers") if isinstance(ko_block.get("knockout_layers"), list) else []
@@ -978,24 +983,26 @@ def make_fig5(logs_dir: Path, figures_dir: Path, formats: list[str]) -> list[Pat
     ax_gate.set_xlabel("Layer Index $\\ell$")
     ax_gate.set_ylabel("Mean $|\\gamma_\\ell|$")
 
-    # Panel (b): 6-mer biological motif family enrichment heatmap
-    if fam_names and HAS_NUMPY:
-        mat = np.zeros((len(fam_names), len(layer_ids)), dtype=float)
+    # Panel (b): Multi-scale (3-mer CpG & 6-mer motif family) enrichment heatmap
+    if row_specs and HAS_NUMPY:
+        mat = np.zeros((len(row_specs), len(layer_ids)), dtype=float)
         for j, entry in enumerate(layers):
-            enr = ((entry.get("kmers") or {}).get("6mer") or {}).get("motif_enrichment") or {}
-            for i, fam in enumerate(fam_names):
+            km = entry.get("kmers") or {}
+            for i, (kscale, fam, _) in enumerate(row_specs):
+                enr = (km.get(kscale) or {}).get("motif_enrichment") or {}
                 frec = enr.get(fam) or {}
                 z_val = frec.get("mean_zscore")
                 if z_val is None:
                     z_val = frec.get("fold_enrichment", 0.0)
                 mat[i, j] = float(z_val)
-        im = ax_heat.imshow(mat, aspect="auto", cmap="viridis")
-        ax_heat.set_yticks(range(len(fam_names)))
-        ax_heat.set_yticklabels(fam_names, fontsize=7.5)
+        vlim = max(1.0, float(np.max(np.abs(mat))))
+        im = ax_heat.imshow(mat, aspect="auto", cmap="RdBu_r", vmin=-vlim, vmax=vlim)
+        ax_heat.set_yticks(range(len(row_specs)))
+        ax_heat.set_yticklabels([r[2] for r in row_specs], fontsize=7.5)
         ax_heat.set_xticks(range(len(layer_ids)))
         ax_heat.set_xticklabels([str(i) for i in layer_ids], fontsize=7.5)
         ax_heat.set_xlabel("Layer Index $\\ell$")
-        ax_heat.set_title("(b) 6-mer Motif Family Enrichment by Depth")
+        ax_heat.set_title("(b) Motif Family Enrichment by Depth")
         fig.colorbar(im, ax=ax_heat, fraction=0.046, pad=0.04, label="Mean Z-Score")
     else:
         ax_heat.text(0.5, 0.5, "No motif enrichment matrix in log", ha="center", va="center", transform=ax_heat.transAxes)
@@ -1094,12 +1101,55 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
         "deltakmer": ["train_ablation_deltakmer.json"],
     }
     ablation_eval_names: dict[str, list[str]] = {
-        "transformer": ["eval_ablation_b1_transformer.json", "eval_transformer.json", "eval_nt18_transformer.json"],
-        "bi_ssm": ["eval_ablation_b2_bi_ssm.json", "eval_bi_ssm.json", "eval_nt18_bi_ssm.json"],
-        "pure_deltanet": ["eval_ablation_b3_pure_deltanet.json", "eval_pure_deltanet.json", "eval_nt18_pure_deltanet.json"],
-        "hybrid_no_ple": ["eval_ablation_b4_hybrid_no_ple.json", "eval_hybrid_no_ple.json", "eval_nt18_hybrid_no_ple.json"],
-        "deltakmer_input_only": ["eval_ablation_b4plus_input_ple.json", "eval_deltakmer_input_only.json"],
-        "deltakmer": ["eval_ablation_deltakmer.json", "eval_deltakmer.json", "eval_nt18_deltakmer.json"],
+        "transformer": [
+            "eval_ablation_b1_transformer_nt18.json",
+            "eval_ablation_b1_transformer.json",
+            "eval_b1_transformer_nt18.json",
+            "eval_transformer.json",
+            "eval_nt18_transformer.json",
+        ],
+        "bi_ssm": [
+            "eval_ablation_b2_bi_ssm_nt18.json",
+            "eval_ablation_b2_bi_ssm.json",
+            "eval_b2_bi_ssm_nt18.json",
+            "eval_bi_ssm.json",
+            "eval_nt18_bi_ssm.json",
+        ],
+        "pure_deltanet": [
+            "eval_ablation_b3_pure_deltanet_nt18.json",
+            "eval_ablation_b3_pure_deltanet.json",
+            "eval_b3_pure_deltanet_nt18.json",
+            "eval_pure_deltanet.json",
+            "eval_nt18_pure_deltanet.json",
+        ],
+        "hybrid_no_ple": [
+            "eval_ablation_b4_hybrid_no_ple_nt18.json",
+            "eval_ablation_b4_hybrid_no_ple.json",
+            "eval_b4_hybrid_no_ple_nt18.json",
+            "eval_hybrid_no_ple.json",
+            "eval_nt18_hybrid_no_ple.json",
+        ],
+        "deltakmer_input_only": [
+            "eval_ablation_b4plus_input_ple_nt18.json",
+            "eval_ablation_b4plus_input_ple.json",
+            "eval_b4plus_input_ple_nt18.json",
+            "eval_deltakmer_input_only.json",
+        ],
+        "deltakmer": [
+            "eval_ablation_deltakmer_nt18.json",
+            "eval_ablation_deltakmer.json",
+            "eval_deltakmer.json",
+            "eval_nt18_deltakmer.json",
+        ],
+    }
+
+    ablation_chr22_names: dict[str, list[str]] = {
+        "transformer": ["eval_ablation_b1_transformer_chr22.json"],
+        "bi_ssm": ["eval_ablation_b2_bi_ssm_chr22.json"],
+        "pure_deltanet": ["eval_ablation_b3_pure_deltanet_chr22.json"],
+        "hybrid_no_ple": ["eval_ablation_b4_hybrid_no_ple_chr22.json"],
+        "deltakmer_input_only": ["eval_ablation_b4plus_input_ple_chr22.json"],
+        "deltakmer": ["eval_ablation_deltakmer_chr22.json"],
     }
 
     cal_log = _read_json(logs_dir / "train_phase2_calibration.json") or {}
@@ -1119,6 +1169,8 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
         sfx = var_macro_suffix[var]
         tlog = _find_first_json(logs_dir, ablation_log_names[var])
         eval_log = _find_first_json(logs_dir, ablation_eval_names[var])
+        chr_log = _find_first_json(logs_dir, ablation_chr22_names[var])
+        chr_suite = _extract_suite_metrics(chr_log, "mlm_test")
         gb_log = _find_first_json(logs_dir, [f"eval_gb8_{var}.json"] + ablation_eval_names[var])
         pcounts = (tlog or {}).get("param_counts") or {}
         is_ple_variant = var in ("deltakmer", "deltakmer_input_only")
@@ -1127,6 +1179,7 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
         ple_p = "0" if not is_ple_variant else _fmt_params_m(pcounts.get("rc_ple"), r"\tbd{Phase 2}")
         tokens_b = _fmt_tokens_b(_extract_tokens_seen(tlog), r"\tbd{Phase 2}")
         val_ppl = _fmt_float(_extract_last_val_ppl(tlog), 4, r"\tbd{Phase 2}")
+        chr_ppl = _fmt_float(chr_suite.get("perplexity"), 4, r"\tbd{Phase 4}")
         nt_mcc = _fmt_float(_extract_classification_avg(eval_log, "nt18", "mcc"), 3, r"\tbd{Phase 2/4}")
         gb_acc = _fmt_float(_extract_classification_avg(gb_log, "gb8", "accuracy"), 3, r"\tbd{Phase 4}")
 
@@ -1142,6 +1195,7 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
         lines.append(_macro_cmd(f"tabOnePle{sfx}", ple_p))
         lines.append(_macro_cmd(f"tabOneTokens{sfx}", tokens_b))
         lines.append(_macro_cmd(f"tabOneValPpl{sfx}", val_ppl))
+        lines.append(_macro_cmd(f"tabOneChrPpl{sfx}", chr_ppl))
         lines.append(_macro_cmd(f"tabOneNtMcc{sfx}", nt_mcc))
         lines.append(_macro_cmd(f"tabOneGbAcc{sfx}", gb_acc))
         lines.append(_macro_cmd(f"tabOneThr{sfx}", thr_str))
@@ -1167,11 +1221,11 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
 
     nt_main = _find_first_json(
         logs_dir,
-        ["eval_deltakmer_60m.json", "eval_nt18_deltakmer_60m.json", "eval_nt18_deltakmer.json"],
+        ["eval_60m_nt18.json", "eval_deltakmer_60m.json", "eval_nt18_deltakmer_60m.json", "eval_nt18_deltakmer.json"],
     )
     gb_main = _find_first_json(
         logs_dir,
-        ["eval_deltakmer_60m.json", "eval_gb8_deltakmer_60m.json", "eval_gb8_deltakmer.json"],
+        ["eval_60m_gb8.json", "eval_deltakmer_60m.json", "eval_gb8_deltakmer_60m.json", "eval_gb8_deltakmer.json"],
     )
     cmp_nt = _find_first_json(logs_dir, ["compare_nt18_deltakmer_vs_best.json", "compare_nt18.json"])
     cmp_gb = _find_first_json(logs_dir, ["compare_gb8_deltakmer_vs_best.json", "compare_gb8.json"])
@@ -1227,7 +1281,7 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
         sfx = var_macro_suffix[var]
         vep_candidates = [f"eval_vep_{var}.json", f"eval_{var}.json"]
         if var == "deltakmer":
-            vep_candidates = ["eval_vep_deltakmer_60m.json", "eval_deltakmer_60m.json"] + vep_candidates
+            vep_candidates = ["eval_60m_vep.json", "eval_vep_deltakmer_60m.json", "eval_deltakmer_60m.json"] + vep_candidates
         vep_log = _find_first_json(logs_dir, vep_candidates)
         by_len = _extract_vep_by_length(vep_log)
         for slen in VEP_LENGTHS:
@@ -1264,8 +1318,24 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
     # --- Table 5: RC-PLE Biological Motif Enrichment (Phase 4) ---
     lines.append("")
     lines.append("% --- Table 5: RC-PLE Motif Enrichment across Network Depth (Phase 4) ---")
-    motif_log = _read_json(logs_dir / "motif_ple.json") or {}
+    motif_log = _find_first_json(logs_dir, ["motif_60m_chr22.json", "motif_ple.json", "motif_deltakmer_60m.json"]) or {}
     stage_summary = motif_log.get("stage_summary") or {}
+    fam_labels = {
+        "cpg_3mer": "CpG 3-mer",
+        "start_codon": "Start codon",
+        "stop_codon": "Stop codon",
+        "tata_at_3mer": "TATA AT 3-mer",
+        "splice_3mer": "Splice 3-mer",
+        "tata_box": "TATA box",
+        "caat_box": "CAAT box",
+        "gc_box": "GC box",
+        "splice_donor": r"$5'$ splice donor",
+        "splice_acceptor": r"$3'$ splice acceptor",
+        "kozak": "Kozak",
+        "polya_signal": "PolyA signal",
+        "ctcf_core": "CTCF core",
+        "cpg_island": "CpG island",
+    }
 
     for band_cap, band_key in (("Early", "early"), ("Middle", "middle"), ("Late", "late")):
         srec = stage_summary.get(band_key)
@@ -1277,24 +1347,61 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
             continue
 
         gate_str = _fmt_float(srec.get("gate_mean_abs_avg"), 4, r"\tbd{Phase 4}")
-        k6 = (srec.get("kmers") or {}).get("6mer") or {}
-        top_list = k6.get("top_canonical_kmers") or []
-        top_kmers = [str(it.get("canonical_kmer", "")) for it in top_list[:4] if it.get("canonical_kmer")]
-        fams: list[str] = []
-        for it in top_list[:10]:
-            for fm in it.get("motif_families") or []:
-                if fm not in fams:
-                    fams.append(str(fm))
-        kmer_str = ", ".join(f"\\texttt{{{_latex_escape(k)}}}" for k in top_kmers) or r"\tbd{Phase 4}"
-        motif_str = ", ".join(_latex_escape(f) for f in fams[:3]) or "---"
+        kmers_map = srec.get("kmers") or {}
 
-        enr_all = (k6.get("motif_enrichment") or {}).get("all_biological_motifs") or {}
-        pval = None
-        for pkey in ("hypergeom_p", "hypergeometric_p", "perm_p", "permutation_p", "mann_whitney_p"):
-            if enr_all.get(pkey) is not None:
-                pval = enr_all[pkey]
-                break
-        pval_str = _fmt_sci(pval, r"\tbd{Phase 4}")
+        sig_fams: list[tuple[float, float, str, str, dict[str, Any]]] = []
+        for kscale in ("3mer", "6mer"):
+            enr_map = ((kmers_map.get(kscale) or {}).get("motif_enrichment") or {})
+            for fam, frec in enr_map.items():
+                if fam == "all_biological_motifs" or not isinstance(frec, dict):
+                    continue
+                fdr_q = frec.get("perm_fdr_q")
+                mw_p = frec.get("mann_whitney_p")
+                mean_z = float(frec.get("mean_zscore") or 0.0)
+                fold = float(frec.get("fold_enrichment") or 0.0)
+                is_sig = (fdr_q is not None and float(fdr_q) < 0.05) or (mw_p is not None and float(mw_p) < 0.05)
+                if is_sig and (mean_z > 0.0 or fold > 1.0):
+                    q_sort = float(fdr_q) if fdr_q is not None else 1.0
+                    p_sort = float(mw_p) if mw_p is not None else 1.0
+                    sig_fams.append((q_sort, p_sort, kscale, fam, frec))
+        sig_fams.sort(key=lambda t: (t[0], t[1]))
+
+        primary_kscale = sig_fams[0][2] if sig_fams else "6mer"
+        top_list = (kmers_map.get(primary_kscale) or {}).get("top_canonical_kmers") or []
+        top_pairs: list[str] = []
+        for it in top_list[:3]:
+            ck = it.get("canonical_kmer")
+            rc = it.get("rc_kmer")
+            if ck and rc:
+                top_pairs.append(f"\\texttt{{{_latex_escape(ck)}/{_latex_escape(rc)}}}")
+            elif ck:
+                top_pairs.append(f"\\texttt{{{_latex_escape(ck)}}}")
+        kmer_str = (f"{primary_kscale[0]}-mer: " + ", ".join(top_pairs)) if top_pairs else r"\tbd{Phase 4}"
+
+        if sig_fams:
+            motif_parts: list[str] = []
+            for _, _, _, fam, frec in sig_fams[:3]:
+                lbl = fam_labels.get(fam, _latex_escape(fam))
+                fold = frec.get("fold_enrichment")
+                if fold is not None and float(fold) > 1.0:
+                    motif_parts.append(f"{lbl} ({float(fold):.2f}$\\times$)")
+                else:
+                    motif_parts.append(lbl)
+            motif_str = ", ".join(motif_parts)
+            top_frec = sig_fams[0][4]
+            mw_p = top_frec.get("mann_whitney_p")
+            fdr_q = top_frec.get("perm_fdr_q")
+            if mw_p is not None and fdr_q is not None:
+                pval_str = f"{float(mw_p):.5f} ($q={float(fdr_q):.4f}$)"
+            elif mw_p is not None:
+                pval_str = _fmt_sci(mw_p, r"\tbd{Phase 4}")
+            else:
+                pval_str = r"\tbd{Phase 4}"
+        else:
+            k6 = kmers_map.get("6mer") or {}
+            enr_all = (k6.get("motif_enrichment") or {}).get("all_biological_motifs") or {}
+            motif_str = "---"
+            pval_str = _fmt_sci(enr_all.get("hypergeom_p") or enr_all.get("mann_whitney_p"), r"\tbd{Phase 4}")
 
         lines.append(_macro_cmd(f"tabFiveGate{band_cap}", gate_str))
         lines.append(_macro_cmd(f"tabFiveTopKmers{band_cap}", kmer_str))
@@ -1306,8 +1413,8 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
     lines.append("% --- Table 6: Causal RC-PLE Knockout & Motif-Site Attribution (Phase 4) ---")
     ko = motif_log.get("causal_knockout") or {}
     intact = ko.get("intact") or {}
-    lines.append(_macro_cmd("tabSixIntactLoss", _fmt_float(intact.get("loss"), 4, r"\tbd{Phase 4}")))
-    lines.append(_macro_cmd("tabSixIntactPpl", _fmt_float(intact.get("ppl"), 3, r"\tbd{Phase 4}")))
+    lines.append(_macro_cmd("tabSixIntactLoss", _fmt_float(intact.get("loss"), 6, r"\tbd{Phase 4}")))
+    lines.append(_macro_cmd("tabSixIntactPpl", _fmt_float(intact.get("ppl"), 5, r"\tbd{Phase 4}")))
 
     ko_stages = ko.get("knockout_stages") or {}
     ko_rows: list[tuple[str, dict[str, Any] | None]] = [
@@ -1320,11 +1427,42 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
     ]
     for tag, rec in ko_rows:
         r = rec if isinstance(rec, dict) else {}
-        lines.append(_macro_cmd(f"tabSixDeltaLoss{tag}", _fmt_signed(r.get("delta_loss"), 4, r"\tbd{Phase 4}")))
-        lines.append(_macro_cmd(f"tabSixRelPpl{tag}", _fmt_pct(r.get("rel_ppl_increase_pct"), 2, False, r"\tbd{Phase 4}")))
-        lines.append(_macro_cmd(f"tabSixMotifDelta{tag}", _fmt_signed(r.get("motif_site_delta_loss"), 4, r"\tbd{Phase 4}")))
-        lines.append(_macro_cmd(f"tabSixBgDelta{tag}", _fmt_signed(r.get("bg_site_delta_loss"), 4, r"\tbd{Phase 4}")))
-        lines.append(_macro_cmd(f"tabSixExcessDelta{tag}", _fmt_signed(r.get("motif_vs_bg_excess_delta"), 4, r"\tbd{Phase 4}")))
+        lines.append(_macro_cmd(f"tabSixDeltaLoss{tag}", _fmt_signed(r.get("delta_loss"), 6, r"\tbd{Phase 4}")))
+        lines.append(_macro_cmd(f"tabSixRelPpl{tag}", _fmt_pct(r.get("rel_ppl_increase_pct"), 4, False, r"\tbd{Phase 4}")))
+        lines.append(_macro_cmd(f"tabSixMotifDelta{tag}", _fmt_signed(r.get("motif_site_delta_loss"), 6, r"\tbd{Phase 4}")))
+        lines.append(_macro_cmd(f"tabSixBgDelta{tag}", _fmt_signed(r.get("bg_site_delta_loss"), 6, r"\tbd{Phase 4}")))
+        lines.append(_macro_cmd(f"tabSixExcessDelta{tag}", _fmt_signed(r.get("motif_vs_bg_excess_delta"), 6, r"\tbd{Phase 4}")))
+
+    # --- Held-Out chr22 Test MLM & Splice Pos-Ctrl Diagnostic (60M Phase 4) ---
+    lines.append("")
+    lines.append("% --- Held-Out chr22 Test MLM & Positive-Control Diagnostic (60M Phase 4) ---")
+    chr_specs = [
+        ("FourK", "eval_60m_chr22_mlm.json"),
+        ("SixteenK", "eval_60m_chr22_mlm_16k.json"),
+        ("ThirtyTwoK", "eval_60m_chr22_mlm_32k.json"),
+    ]
+    for ltag, fn in chr_specs:
+        mlm_suite = _extract_suite_metrics(_read_json(logs_dir / fn), "mlm_test")
+        lines.append(_macro_cmd(f"chrTestMlmPpl{ltag}", _fmt_float(mlm_suite.get("perplexity"), 4, r"\tbd{Phase 4}")))
+        lines.append(_macro_cmd(f"chrTestMlmAcc{ltag}", _fmt_pct(mlm_suite.get("masked_accuracy"), 2, True, r"\tbd{Phase 4}")))
+        lines.append(_macro_cmd(f"chrTestMlmRc{ltag}", _fmt_sci(mlm_suite.get("rc_prob_max_abs_diff"), r"\tbd{Phase 4}")))
+
+    for ptag, pfn in (
+        ("SixtyM", "eval_60m_pos_ctrl.json"),
+        ("Ntvtwo", "eval_vep_pos_ctrl_ntv2_50m.json"),
+        ("Caduceus", "eval_vep_pos_ctrl_caduceus_ps_131k.json"),
+    ):
+        pos_ctrl_log = _read_json(logs_dir / pfn)
+        pos_by_len = _extract_vep_by_length(pos_ctrl_log)
+        pos_rec = pos_by_len.get(512) or {}
+        lines.append(_macro_cmd(f"vepPosCtrlAuroc{ptag}", _fmt_float(pos_rec.get("auroc"), 4, r"\tbd{Phase 4}")))
+        pos_rc = pos_rec.get("rc_llr_max_abs_diff")
+        lines.append(
+            _macro_cmd(
+                f"vepPosCtrlRcDiff{ptag}",
+                "$0.0$" if pos_rc == 0.0 else _fmt_float(pos_rc, 3, r"\tbd{Phase 4}"),
+            )
+        )
 
     # --- Phase 0 CUDA Verification Macros (from phase0_smoke.json & train_phase0_smoke_5m.json) ---
     lines.append("")
