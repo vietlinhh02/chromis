@@ -34,3 +34,4 @@ timestamp_utc,phase,run_id,gpu,minutes,rate_units_per_hr,estimated_units,status,
 2026-12-10T11:55:14Z,phase4,p4_60m_part2_vep_nt3ft,A100,110.2,13.00,23.88,completed,"Completed eval_60m_vep (1k-32k, n=500) + eval_60m_nt3_ft (3-seed FT bs=128 ep=2); balance [redacted]"
 2026-12-10T12:49:38Z,phase4,eval_phase4_p2_l4_batch2,L4,240.2,5.00,20.02,completed,Evaluator L4 ~4h auto-stop: finished P2 deltakmer + b1_transformer NT18 + 15/18 b3_pure_deltanet staged
 2026-12-10T12:49:38Z,phase4,eval_phase4_p2_l4_alloc_timeouts,L4,11.7,5.00,0.98,failed,Evaluator 3 aborted L4 cold-boot alloc timeouts (5.0m + 4.27m + 2.47m)
+2026-12-10T15:04:39Z,phase4,p4_vep_probe_60m,A100,188.8,13.00,40.91,completed,"Completed eval_60m_vep_probe.json (eQTL + ClinVar 1k-32k, 3 seeds); ntv2 failed on transformers 5.x (balance [redacted] incl L4)"
