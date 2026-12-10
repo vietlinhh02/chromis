@@ -2950,19 +2950,131 @@ def evaluate_hf_vep_suite(
             return None
         mask_id = int(tok.mask_token_id)
 
-        def _masked_span_ll(ids_list: list[int], span: list[int]) -> float:
-            if not span:
-                return 0.0
+        def _make_masked(ids_list: list[int], span: list[int]) -> list[int]:
             masked = list(ids_list)
             for p in span:
                 masked[p] = mask_id
-            inp = torch.tensor([masked], dtype=torch.long, device=device)
+            return masked
+
+        r_masked = _make_masked(r_ids, r_span)
+        a_masked = _make_masked(a_ids, a_span)
+        if r_masked == a_masked:
+            inp = torch.tensor([a_masked], dtype=torch.long, device=device)
             with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
                 logits = _hf_extract_logits(model(input_ids=inp))
             logp = F.log_softmax(logits[0].float(), dim=-1)
-            return sum(float(logp[p, ids_list[p]].item()) for p in span)
+            ll_a = sum(float(logp[p, a_ids[p]].item()) for p in a_span)
+            ll_r = sum(float(logp[p, r_ids[p]].item()) for p in r_span)
+            return ll_a - ll_r
 
-        return _masked_span_ll(a_ids, a_span) - _masked_span_ll(r_ids, r_span)
+        def _masked_span_ll(masked_ids: list[int], orig_ids: list[int], span: list[int]) -> float:
+            if not span:
+                return 0.0
+            inp = torch.tensor([masked_ids], dtype=torch.long, device=device)
+            with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
+                logits = _hf_extract_logits(model(input_ids=inp))
+            logp = F.log_softmax(logits[0].float(), dim=-1)
+            return sum(float(logp[p, orig_ids[p]].item()) for p in span)
+
+        return _masked_span_ll(a_masked, a_ids, a_span) - _masked_span_ll(r_masked, r_ids, r_span)
+
+    def _run_batched_mlm_vep(pairs: list[tuple[str, str, int]], ctx_len: int) -> tuple[list[int], list[float], list[float]]:
+        """Equal-length batched MaskedLM VEP with deduplicated shared-mask forward passes & OOM backoff."""
+        mask_id = int(tok.mask_token_id)
+        shared_items: list[tuple[int, bool, list[int], list[int], list[int], list[int], list[int]]] = []
+        valid_records: list[tuple[int, int]] = []  # (record_idx, label)
+        fallback_scores: dict[tuple[int, bool], float] = {}
+        rc_limit = 0 if args.no_rc_check else int(args.rc_check_vep_max)
+
+        def _prep_pair(rec_idx: int, is_rc: bool, ref_s: str, alt_s: str) -> bool:
+            r_ids = tok.encode(ref_s, add_special_tokens=True)
+            a_ids = tok.encode(alt_s, add_special_tokens=True)
+            if max_model_tokens is not None and (len(r_ids) > max_model_tokens or len(a_ids) > max_model_tokens):
+                raise _ContextLimitExceeded(
+                    f"Sequence token length ({max(len(r_ids), len(a_ids))}) exceeds max context ({max_model_tokens})"
+                )
+            r_span, a_span = find_differing_token_spans(r_ids, a_ids)
+            if not r_span and not a_span:
+                return False
+            r_masked = list(r_ids)
+            for p in r_span:
+                r_masked[p] = mask_id
+            a_masked = list(a_ids)
+            for p in a_span:
+                a_masked[p] = mask_id
+            if r_masked == a_masked:
+                shared_items.append((
+                    rec_idx,
+                    is_rc,
+                    a_masked,
+                    r_span,
+                    [r_ids[p] for p in r_span],
+                    a_span,
+                    [a_ids[p] for p in a_span],
+                ))
+            else:
+                val = _score_pair_llr(ref_s, alt_s)
+                if val is None:
+                    return False
+                fallback_scores[(rec_idx, is_rc)] = val
+            return True
+
+        rc_done = 0
+        for ref_w, alt_w, lbl in pairs:
+            rec_idx = len(valid_records)
+            if not _prep_pair(rec_idx, False, ref_w, alt_w):
+                continue
+            valid_records.append((rec_idx, lbl))
+            if rc_done < rc_limit:
+                _prep_pair(rec_idx, True, reverse_complement_str(ref_w), reverse_complement_str(alt_w))
+                rc_done += 1
+
+        # Group shared-mask items by exact token length (no padding needed)
+        by_len: dict[int, list[int]] = {}
+        for item_i, item in enumerate(shared_items):
+            by_len.setdefault(len(item[2]), []).append(item_i)
+
+        cur_bs = max(1, min(16, (int(args.vep_batch_size) * 16384) // max(1, ctx_len)))
+        shared_scores: dict[tuple[int, bool], float] = {}
+        for _seq_len, idxs in by_len.items():
+            pos = 0
+            while pos < len(idxs):
+                step = min(cur_bs, len(idxs) - pos)
+                sub = idxs[pos : pos + step]
+                inp = torch.tensor([shared_items[k][2] for k in sub], dtype=torch.long, device=device)
+                try:
+                    with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
+                        logits = _hf_extract_logits(model(input_ids=inp))
+                    logp = F.log_softmax(logits.float(), dim=-1)
+                    for row_i, item_k in enumerate(sub):
+                        rec_idx, is_rc, _, r_sp, r_tk, a_sp, a_tk = shared_items[item_k]
+                        ll_a = sum(float(logp[row_i, p, t].item()) for p, t in zip(a_sp, a_tk))
+                        ll_r = sum(float(logp[row_i, p, t].item()) for p, t in zip(r_sp, r_tk))
+                        shared_scores[(rec_idx, is_rc)] = ll_a - ll_r
+                    pos += step
+                except RuntimeError as exc:
+                    if "out of memory" in str(exc).lower() and step > 1:
+                        del inp
+                        if torch.cuda.is_available():
+                            torch.cuda.empty_cache()
+                        gc.collect()
+                        cur_bs = max(1, step // 2)
+                        continue
+                    raise
+
+        all_scores = {**fallback_scores, **shared_scores}
+        out_labels: list[int] = []
+        out_llrs: list[float] = []
+        out_rc_diffs: list[float] = []
+        for rec_idx, lbl in valid_records:
+            if (rec_idx, False) not in all_scores:
+                continue
+            llr = all_scores[(rec_idx, False)]
+            out_llrs.append(llr)
+            out_labels.append(lbl)
+            if (rec_idx, True) in all_scores:
+                out_rc_diffs.append(abs(llr - all_scores[(rec_idx, True)]))
+        return out_labels, out_llrs, out_rc_diffs
 
     results: dict[str, Any] = {
         "hf_baseline": repo_id,
@@ -2983,19 +3095,27 @@ def evaluate_hf_vep_suite(
             oom_msg = ""
             try:
                 with torch.no_grad():
-                    for idx_v, v in enumerate(variants):
-                        ref_w, alt_w, diffs = center_crop_variant_pair(v["ref_seq"], v["alt_seq"], ctx_len)
-                        if not diffs:
-                            continue
-                        llr = _score_pair_llr(ref_w, alt_w)
-                        if llr is None:
-                            continue
-                        llrs.append(llr)
-                        labels.append(int(v["label"]))
-                        if not args.no_rc_check and len(rc_diffs_abs) < args.rc_check_vep_max:
-                            llr_rc = _score_pair_llr(reverse_complement_str(ref_w), reverse_complement_str(alt_w))
-                            if llr_rc is not None:
-                                rc_diffs_abs.append(abs(llr - llr_rc))
+                    if not is_causal:
+                        pairs: list[tuple[str, str, int]] = []
+                        for v in variants:
+                            ref_w, alt_w, diffs = center_crop_variant_pair(v["ref_seq"], v["alt_seq"], ctx_len)
+                            if diffs:
+                                pairs.append((ref_w, alt_w, int(v["label"])))
+                        labels, llrs, rc_diffs_abs = _run_batched_mlm_vep(pairs, ctx_len)
+                    else:
+                        for v in variants:
+                            ref_w, alt_w, diffs = center_crop_variant_pair(v["ref_seq"], v["alt_seq"], ctx_len)
+                            if not diffs:
+                                continue
+                            llr = _score_pair_llr(ref_w, alt_w)
+                            if llr is None:
+                                continue
+                            llrs.append(llr)
+                            labels.append(int(v["label"]))
+                            if not args.no_rc_check and len(rc_diffs_abs) < args.rc_check_vep_max:
+                                llr_rc = _score_pair_llr(reverse_complement_str(ref_w), reverse_complement_str(alt_w))
+                                if llr_rc is not None:
+                                    rc_diffs_abs.append(abs(llr - llr_rc))
             except _ContextLimitExceeded as exc:
                 oom_hit = True
                 exceeds_max_len = True
