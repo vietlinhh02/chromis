@@ -1,0 +1,329 @@
+{
+  "run_name": "deltakmer_60m_stage3",
+  "experiment_name": "deltakmer_60m_main",
+  "variant": "deltakmer",
+  "seed": 42,
+  "status": "completed",
+  "started_utc": "2026-12-10T04:20:51Z",
+  "updated_utc": "2026-12-10T06:12:37Z",
+  "hardware": {
+    "device": "cuda",
+    "torch_version": "2.14.1+cu130",
+    "cuda_version": "13.0",
+    "amp_mode": "bf16",
+    "grad_checkpointing": true,
+    "fla": {
+      "deltanet_layers": 12,
+      "fla_active_layers": 12,
+      "fla_active": true
+    },
+    "gpu_name": "NVIDIA A100-SXM4-40GB",
+    "gpu_vram_gb": 39.49,
+    "gpu_cc": "8.0",
+    "bf16_supported": true
+  },
+  "model_cfg": {
+    "variant": "deltakmer",
+    "vocab_size": 8,
+    "d_model": 384,
+    "n_layers": 16,
+    "n_heads": 12,
+    "sparse_interval": 4,
+    "sparse_block_size": 64,
+    "sparse_top_k_blocks": 12,
+    "ssm_d_state": 64,
+    "ssm_expand": 2,
+    "ssm_chunk_size": 64,
+    "use_rc_equivariance": true,
+    "use_rc_ple": true,
+    "ple_injection_mode": "per_layer",
+    "ple_k_values": [
+      3,
+      6
+    ],
+    "ple_dim": 192,
+    "mlp_ratio": 2.667,
+    "iso_active_params": true,
+    "dropout": 0.0,
+    "max_seq_len": 32768,
+    "rms_norm_eps": 1e-06,
+    "gradient_checkpointing": true
+  },
+  "train_cfg": {
+    "seq_len": 32768,
+    "batch_size": 2,
+    "grad_accum_steps": 4,
+    "max_steps": 800,
+    "lr": 0.0001,
+    "min_lr": 1e-05,
+    "warmup_steps": 80,
+    "weight_decay": 0.1,
+    "grad_clip": 1.0,
+    "mask_prob": 0.15,
+    "bf16": true,
+    "log_every": 50,
+    "eval_every": 200,
+    "save_every": 200
+  },
+  "param_counts": {
+    "total": 79200960,
+    "active_backbone": 65229504,
+    "rc_ple": 13971456,
+    "lm_head": 3072,
+    "total_with_lm_head": 79204032
+  },
+  "data_summary": {
+    "mode": "grch38_bin:full_grch38",
+    "train_chunks": 85122,
+    "val_chunks": 3140,
+    "tokens_per_step": 262144
+  },
+  "train_history": [
+    {
+      "step": 1,
+      "tokens_seen": 262144,
+      "train_loss": 0.99174,
+      "train_ppl": 2.6959,
+      "lr": 1.25e-06,
+      "grad_norm": 0.1043,
+      "kbp_per_sec": 2.02,
+      "elapsed_sec": 129.56,
+      "peak_vram_gb": 11.222
+    },
+    {
+      "step": 50,
+      "tokens_seen": 13107200,
+      "train_loss": 0.90757,
+      "train_ppl": 2.4783,
+      "lr": 6.25e-05,
+      "grad_norm": 0.1178,
+      "kbp_per_sec": 25.2,
+      "elapsed_sec": 520.18,
+      "peak_vram_gb": 11.822
+    },
+    {
+      "step": 100,
+      "tokens_seen": 26214400,
+      "train_loss": 1.02749,
+      "train_ppl": 2.7941,
+      "lr": 9.984544761239927e-05,
+      "grad_norm": 0.1229,
+      "kbp_per_sec": 28.5,
+      "elapsed_sec": 919.74,
+      "peak_vram_gb": 11.822
+    },
+    {
+      "step": 150,
+      "tokens_seen": 39321600,
+      "train_loss": 0.89147,
+      "train_ppl": 2.4387,
+      "lr": 9.797589750057341e-05,
+      "grad_norm": 0.3342,
+      "kbp_per_sec": 29.8,
+      "elapsed_sec": 1319.31,
+      "peak_vram_gb": 11.822
+    },
+    {
+      "step": 200,
+      "tokens_seen": 52428800,
+      "train_loss": 1.00745,
+      "train_ppl": 2.7386,
+      "lr": 9.406894665201141e-05,
+      "grad_norm": 0.1143,
+      "kbp_per_sec": 30.49,
+      "elapsed_sec": 1719.54,
+      "peak_vram_gb": 11.822
+    },
+    {
+      "step": 250,
+      "tokens_seen": 65536000,
+      "train_loss": 1.05289,
+      "train_ppl": 2.8659,
+      "lr": 8.830981573690745e-05,
+      "grad_norm": 0.1295,
+      "kbp_per_sec": 30.37,
+      "elapsed_sec": 2157.72,
+      "peak_vram_gb": 11.823
+    },
+    {
+      "step": 300,
+      "tokens_seen": 78643200,
+      "train_loss": 0.97063,
+      "train_ppl": 2.6396,
+      "lr": 8.097153355167552e-05,
+      "grad_norm": 0.2007,
+      "kbp_per_sec": 30.74,
+      "elapsed_sec": 2558.29,
+      "peak_vram_gb": 11.823
+    },
+    {
+      "step": 350,
+      "tokens_seen": 91750400,
+      "train_loss": 0.95171,
+      "train_ppl": 2.5901,
+      "lr": 7.240199327365694e-05,
+      "grad_norm": 0.1156,
+      "kbp_per_sec": 31.0,
+      "elapsed_sec": 2959.3,
+      "peak_vram_gb": 11.823
+    },
+    {
+      "step": 400,
+      "tokens_seen": 104857600,
+      "train_loss": 0.99842,
+      "train_ppl": 2.714,
+      "lr": 6.300745954632289e-05,
+      "grad_norm": 0.1184,
+      "kbp_per_sec": 31.2,
+      "elapsed_sec": 3360.52,
+      "peak_vram_gb": 11.823
+    },
+    {
+      "step": 450,
+      "tokens_seen": 117964800,
+      "train_loss": 0.97743,
+      "train_ppl": 2.6576,
+      "lr": 5.323330829084193e-05,
+      "grad_norm": 0.1136,
+      "kbp_per_sec": 31.05,
+      "elapsed_sec": 3798.74,
+      "peak_vram_gb": 11.823
+    },
+    {
+      "step": 500,
+      "tokens_seen": 131072000,
+      "train_loss": 0.95125,
+      "train_ppl": 2.5889,
+      "lr": 4.3542912330751254e-05,
+      "grad_norm": 0.0932,
+      "kbp_per_sec": 31.2,
+      "elapsed_sec": 4200.36,
+      "peak_vram_gb": 11.823
+    },
+    {
+      "step": 550,
+      "tokens_seen": 144179200,
+      "train_loss": 0.97297,
+      "train_ppl": 2.6458,
+      "lr": 3.4395673819736944e-05,
+      "grad_norm": 0.1021,
+      "kbp_per_sec": 31.33,
+      "elapsed_sec": 4602.07,
+      "peak_vram_gb": 11.823
+    },
+    {
+      "step": 600,
+      "tokens_seen": 157286400,
+      "train_loss": 0.9121,
+      "train_ppl": 2.4896,
+      "lr": 2.6225244910873693e-05,
+      "grad_norm": 0.13,
+      "kbp_per_sec": 31.43,
+      "elapsed_sec": 5003.76,
+      "peak_vram_gb": 11.823
+    },
+    {
+      "step": 650,
+      "tokens_seen": 170393600,
+      "train_loss": 1.02752,
+      "train_ppl": 2.7941,
+      "lr": 1.9418969181527062e-05,
+      "grad_norm": 0.1069,
+      "kbp_per_sec": 31.28,
+      "elapsed_sec": 5447.06,
+      "peak_vram_gb": 11.823
+    },
+    {
+      "step": 700,
+      "tokens_seen": 183500800,
+      "train_loss": 0.7794,
+      "train_ppl": 2.1802,
+      "lr": 1.4299518454553435e-05,
+      "grad_norm": 0.1423,
+      "kbp_per_sec": 31.37,
+      "elapsed_sec": 5848.83,
+      "peak_vram_gb": 11.823
+    },
+    {
+      "step": 750,
+      "tokens_seen": 196608000,
+      "train_loss": 1.00474,
+      "train_ppl": 2.7312,
+      "lr": 1.1109595577116931e-05,
+      "grad_norm": 0.0976,
+      "kbp_per_sec": 31.45,
+      "elapsed_sec": 6250.61,
+      "peak_vram_gb": 11.823
+    },
+    {
+      "step": 800,
+      "tokens_seen": 209715200,
+      "train_loss": 0.97126,
+      "train_ppl": 2.6413,
+      "lr": 1.0000428367566949e-05,
+      "grad_norm": 0.1275,
+      "kbp_per_sec": 31.52,
+      "elapsed_sec": 6652.54,
+      "peak_vram_gb": 11.823
+    }
+  ],
+  "val_history": [
+    {
+      "step": 200,
+      "tokens_seen": 52428800,
+      "val_loss": 0.89819,
+      "val_ppl": 2.4552,
+      "is_best": true
+    },
+    {
+      "step": 400,
+      "tokens_seen": 104857600,
+      "val_loss": 0.89507,
+      "val_ppl": 2.4475,
+      "is_best": true
+    },
+    {
+      "step": 600,
+      "tokens_seen": 157286400,
+      "val_loss": 0.89304,
+      "val_ppl": 2.4425,
+      "is_best": true
+    },
+    {
+      "step": 800,
+      "tokens_seen": 209715200,
+      "val_loss": 0.89106,
+      "val_ppl": 2.4377,
+      "is_best": true
+    }
+  ],
+  "hf_uploads": [
+    "your-hf-account/chromis-checkpoints/main_60m/stage3/latest.pt",
+    "your-hf-account/chromis-checkpoints/main_60m/stage3/metrics.json",
+    "your-hf-account/chromis-checkpoints/main_60m/stage3/best.pt",
+    "your-hf-account/chromis-checkpoints/main_60m/stage3/latest.pt",
+    "your-hf-account/chromis-checkpoints/main_60m/stage3/metrics.json",
+    "your-hf-account/chromis-checkpoints/main_60m/stage3/best.pt",
+    "your-hf-account/chromis-checkpoints/main_60m/stage3/latest.pt",
+    "your-hf-account/chromis-checkpoints/main_60m/stage3/metrics.json",
+    "your-hf-account/chromis-checkpoints/main_60m/stage3/best.pt",
+    "your-hf-account/chromis-checkpoints/main_60m/stage3/latest.pt",
+    "your-hf-account/chromis-checkpoints/main_60m/stage3/metrics.json",
+    "your-hf-account/chromis-checkpoints/main_60m/stage3/best.pt",
+    "your-hf-account/chromis-checkpoints/main_60m/stage3/latest.pt",
+    "your-hf-account/chromis-checkpoints/main_60m/stage3/metrics.json",
+    "your-hf-account/chromis-checkpoints/main_60m/stage3/best.pt"
+  ],
+  "summary": {
+    "final_step": 800,
+    "total_tokens_seen": 209715200,
+    "init_train_loss": 0.99174,
+    "final_train_loss": 0.97126,
+    "best_val_loss": 0.89106,
+    "best_val_ppl": 2.4377,
+    "total_wall_sec": 6706.01,
+    "mean_kbp_per_sec": 28.82,
+    "peak_vram_gb": 11.823,
+    "nan_detected": false
+  }
+}

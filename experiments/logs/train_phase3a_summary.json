@@ -1,0 +1,47 @@
+{
+  "phase": "phase3a",
+  "model": "deltakmer_60m_main",
+  "generated_utc": "2026-12-10T06:13:38Z",
+  "param_counts": {
+    "total": 79200960,
+    "active_backbone": 65229504,
+    "rc_ple": 13971456,
+    "lm_head": 3072,
+    "total_with_lm_head": 79204032
+  },
+  "total_tokens_seen": 1127219200,
+  "stages": {
+    "stage1_4k": {
+      "seq_len": 4096,
+      "steps": 2250,
+      "tokens_seen": 589824000,
+      "best_val_loss": 0.99003,
+      "best_val_ppl": 2.6913,
+      "peak_vram_gb": 11.218,
+      "mean_kbp_per_sec": 30.15,
+      "hf_checkpoint": "your-hf-account/chromis-checkpoints/main_60m/stage1_4k_best.pt"
+    },
+    "stage2_16k": {
+      "seq_len": 16384,
+      "steps": 1250,
+      "tokens_seen": 327680000,
+      "best_val_loss": 0.96236,
+      "best_val_ppl": 2.6179,
+      "peak_vram_gb": 11.821,
+      "mean_kbp_per_sec": 30.33,
+      "hf_checkpoint": "your-hf-account/chromis-checkpoints/main_60m/stage2_16k_best.pt"
+    },
+    "stage3_32k": {
+      "seq_len": 32768,
+      "steps": 800,
+      "tokens_seen": 209715200,
+      "best_val_loss": 0.89106,
+      "best_val_ppl": 2.4377,
+      "peak_vram_gb": 11.823,
+      "mean_kbp_per_sec": 28.82,
+      "hf_checkpoint_best": "your-hf-account/chromis-checkpoints/main_60m/deltakmer_60m_best.pt",
+      "hf_checkpoint_final": "your-hf-account/chromis-checkpoints/main_60m/deltakmer_60m_final.pt"
+    }
+  },
+  "live_colab_balance_after_phase3a": 225.35
+}
