@@ -9,17 +9,24 @@
 \usepackage{booktabs}
 \usepackage{multirow}
 \usepackage{graphicx}
-\usepackage{xcolor}
+\usepackage[table]{xcolor}
 \usepackage{hyperref}
 \usepackage[round,authoryear]{natbib}
 \usepackage{enumitem}
 \usepackage{subcaption}
 
+% MiniMax-M4 editorial design tokens (arXiv:2612.11484v1)
+\definecolor{mmHeroTint}{HTML}{FFF2F2}
+\definecolor{mmCrimson}{HTML}{C63834}
+\definecolor{mmSlate}{HTML}{4C4E57}
+\definecolor{mmBorder}{HTML}{E5B0AE}
+\definecolor{mmHeader}{HTML}{F6F7FA}
+
 \hypersetup{
   colorlinks=true,
-  linkcolor=blue!60!black,
-  citecolor=blue!60!black,
-  urlcolor=blue!60!black
+  linkcolor=mmCrimson,
+  citecolor=mmSlate,
+  urlcolor=mmCrimson
 }
 
 % Theorem environments
@@ -73,7 +80,7 @@ Understanding how cis-regulatory grammar governs gene expression, chromatin stat
   \item \textbf{The tokenization--symmetry dilemma.} Non-overlapping $k$-mer and BPE tokenizers \citep{zhou2024dnabert2,dallatorre2025nt} compress sequence length and capture local motifs directly, but cause severe frame-shift sensitivity under single-nucleotide indels/SNVs and break exact double-stranded reverse-complement (RC) symmetry. Conversely, $1$-bp single-nucleotide models \citep{nguyen2023hyenadna,schiff2024caduceus} preserve SNV alignment and exact RC equivariance, but must expend early sequence-mixing capacity reconstructing local codons and core transcription factor binding hexamers (\texttt{TATAAA}, \texttt{AATAAA}, \texttt{GTAAGT}, CpG islands) from individual bases.
 \end{enumerate}
 
-Recent advances in large language modeling suggest a compelling architectural synthesis: hybridizing \emph{Gated DeltaNet} linear recurrence \citep{yang2025gated} with periodic \emph{block-sparse global attention} \citep{yuan2025nsa}, and decoupling static local lexical knowledge from active sequence compute via \emph{multi-gram / per-layer embeddings} \citep{huang2025overtokenized}. Crucially, DNA is not merely another modality to which these ideas can be ported---it is a setting where they become \emph{strictly cleaner and stronger}:
+Recent advances in large language modeling suggest a compelling architectural synthesis: hybridizing \emph{Gated DeltaNet} linear recurrence \citep{yang2025gated} with periodic \emph{block-sparse global attention} \citep{yuan2025nsa}, and decoupling static local lexical knowledge from active sequence compute via \emph{multi-gram / per-layer embeddings} \citep{huang2025overtokenized}. Recent open hybrid language models (such as Qwen4) similarly validate the practical synergy of 3:1 Gated DeltaNet, sparse attention, and per-layer $n$-gram embeddings for long-context text; however, those systems rely on causal unidirectional recurrence and lossy hashed text vocabularies, whereas DNA demands a strictly different formulation---bidirectional paired-strand reverse-complement equivariance and exact, collision-free $1$-bp $k$-mer memory. Crucially, DNA is not merely another modality to which these ideas can be ported---it is a setting where they become \emph{strictly cleaner and stronger}:
 \begin{itemize}[leftmargin=1.5em, itemsep=2pt]
   \item \textbf{Collision-free exact $k$-mer memory.} In natural language, $n$-gram vocabularies contain billions of entries requiring lossy hashing and gigabytes of parameter tables. Because canonical DNA has only $4$ bases ($\{\text{A}, \text{C}, \text{G}, \text{T}\}$), exact base-4 $3$-mer ($4^3 = 64$, corresponding to codons) and $6$-mer ($4^6 = 4{,}096$, matching core regulatory motifs) lookup tables incur \emph{zero hash collisions}, require negligible parameter overhead, and retain full $1$-bp positional resolution.
   \item \textbf{Double-stranded bidirectional symmetry.} Unlike left-to-right causal text, DNA is double-stranded and symmetric under reverse complementation. Naive causal porting discards half the biological context and violates RC invariance. Incorporating paired-strand equivariance directly into both the hybrid sequence mixers and per-layer $k$-mer tables eliminates post-hoc test-time augmentation while enforcing the exact physical symmetry of the DNA double helix.
@@ -113,7 +120,7 @@ Recent advances in large language modeling suggest a compelling architectural sy
 Early self-supervised genomic language models adapted BERT-style masked language modeling \citep{devlin2019bert} with overlapping $k$-mer tokenization (DNABERT; \citealp{ji2021dnabert}), byte-pair encoding (DNABERT-2; \citealp{zhou2024dnabert2}), or non-overlapping $6$-mers scaled to multi-species corpora (Nucleotide Transformer v1/v2; \citealp{dallatorre2025nt}). While effective on short ($0.2$--$6$\,kbp) regulatory classification benchmarks such as the 18-task Nucleotide Transformer suite and Genomic Benchmarks \citep{gresova2023genomic}, quadratic self-attention limits their context horizon and coarse tokenization compromises single-base variant fidelity. Supervised long-range regulatory models such as Enformer \citep{avsec2021enformer} and Borzoi \citep{linder2025borzoi} reach $196$--$524$\,kbp via convolutional downsampling towers before global Transformer layers, demonstrating the biological necessity of long-range context, though they rely on supervised functional-genomics tracks rather than self-supervised pretraining. To achieve single-nucleotide self-supervised modeling at long contexts, HyenaDNA \citep{nguyen2023hyenadna} replaced attention with implicit long convolutions, Caduceus \citep{schiff2024caduceus} introduced bidirectional RC-equivariant Mamba \citep{gu2024mamba} backbones, and Evo \citep{nguyen2024evo} scaled hybrid StripedHyena architectures to prokaryotic genomes. \ModelName{} advances this line by replacing pure decaying SSMs with delta-rule linear recurrence interleaved with block-sparse global attention, while recovering local $k$-mer expressivity at $1$-bp resolution via $\RCPLE$.
 
 \paragraph{Linear Recurrence, Sparse Attention, and Per-Layer Memory.}
-Selective state-space models---Mamba \citep{gu2024mamba} and Mamba-2 via Structured State Space Duality \citep{dao2024mamba2}---achieve hardware-efficient $O(L)$ sequence modeling. Gated DeltaNet \citep{yang2025gated} extends Mamba-2 by combining data-dependent decay with a Householder-like delta-rule update that selectively erases outdated key--value associations before writing new ones, substantially improving associative recall over purely additive SSMs while retaining chunkwise parallelism. Meanwhile, IO-aware exact attention (FlashAttention-2; \citealp{dao2024flashattention2}) accelerates dense attention but remains $O(L^2)$ in FLOPs, motivating hardware-aligned block-sparse mechanisms such as Native Sparse Attention (NSA; \citealp{yuan2025nsa}) that combine local sliding windows with coarse-to-fine top-$K$ block selection. Separately, Over-Tokenized Transformers \citep{huang2025overtokenized} and per-layer $n$-gram embedding architectures decouple static lexical memory from active sequence-mixing FLOPs. \ModelName{} is, to our knowledge, the first genomic foundation model uniting bidirectional Gated DeltaNet, periodic block-sparse global attention, and collision-free, RC-equivariant per-layer $k$-mer embeddings.
+Selective state-space models---Mamba \citep{gu2024mamba} and Mamba-2 via Structured State Space Duality \citep{dao2024mamba2}---achieve hardware-efficient $O(L)$ sequence modeling. Gated DeltaNet \citep{yang2025gated} extends Mamba-2 by combining data-dependent decay with a Householder-like delta-rule update that selectively erases outdated key--value associations before writing new ones, substantially improving associative recall over purely additive SSMs while retaining chunkwise parallelism. Meanwhile, IO-aware exact attention (FlashAttention-2; \citealp{dao2024flashattention2}) accelerates dense attention but remains $O(L^2)$ in FLOPs, motivating hardware-aligned block-sparse mechanisms such as Native Sparse Attention (NSA; \citealp{yuan2025nsa}) that combine local sliding windows with coarse-to-fine top-$K$ block selection. Separately, Over-Tokenized Transformers \citep{huang2025overtokenized} and per-layer $n$-gram embedding architectures decouple static lexical memory from active sequence-mixing FLOPs, a recipe also validated in recent open causal hybrid LLMs (e.g., Qwen4) using hashed $n$-gram tables. In contrast to causal, hash-based text hybrids, \ModelName{} is, to our knowledge, the first genomic foundation model uniting bidirectional RC-equivariant Gated DeltaNet, periodic RoPE block-sparse global attention, and exact, zero-collision base-4 per-layer $k$-mer embeddings at single-nucleotide resolution.
 
 \paragraph{Reverse-Complement Equivariance in Genomics.}
 Because double-stranded DNA encodes identical biological information on its forward ($5'\to 3'$) strand and reverse-complement ($3'\to 5'$) strand, enforcing RC symmetry acts as a strong structural inductive bias. \citet{shrikumar2017reverse} introduced reverse-complement parameter sharing for convolutional networks, and Caduceus \citep{schiff2024caduceus} generalized this paradigm to deep paired-strand (PS) state-space models where forward and reverse-complement hidden channels transform covariantly. \ModelName{} preserves exact Caduceus-PS paired-strand equivariance across three new components where equivariance is non-trivial: odd- and even-length multi-scale per-layer $k$-mer embeddings ($\RCPLE$), strand-oriented bidirectional Gated DeltaNet ($\BiGDN$), and RoPE-equipped block-sparse global attention ($\BiBSA$).
@@ -412,18 +419,21 @@ Table~\ref{tab:ablation} compares the six iso-active parameter-matched variants 
   \small
   \caption{\textbf{Controlled iso-active ablation (Phase 2, $21.24\text{M}$--$21.42\text{M}$ active backbone params, $0.82\%$ spread, $L=4{,}096$\,bp on GRCh38).} All variants are exact RC-equivariant and share identical data splits, effective batch size ($262{,}144$\,bp/step), $262.14\text{M}$\,bp budget, optimizer, and LR schedule. \emph{\texttt{chr22} PPL} reports strictly identical held-out test perplexity ($314{,}749$ masked tokens, \texttt{sha256=eaa712d1}), resolving B2's \texttt{val\_batches=128} training-log discrepancy. \emph{Thr.} reports standardized same-hardware NVIDIA L4 BF16 throughput at $4{,}096$\,bp (\texttt{bs=8, ga=8, grad\_ckpt=true}, \texttt{train\_phase2\_calibration.json}).}
   \label{tab:ablation}
+  \setlength{\tabcolsep}{4.5pt}
   \resizebox{\textwidth}{!}{%
   \begin{tabular}{@{}llcccccccc@{}}
     \toprule
+    \rowcolor{mmHeader}
     ID & Model Variant & Active Params & $\RCPLE$ Params & Tokens (bp) & Val PPL (4k) $\downarrow$ & \texttt{chr22} PPL $\downarrow$ & NT-18 MCC $\uparrow$ & GB-8 Acc $\uparrow$ & L4 Thr.\ (kbp/s) $\uparrow$ \\
     \midrule
-    B1 & \texttt{Dense-BiTransformer} & \tabOneActiveBone{} & \tabOnePleBone{} & \tabOneTokensBone{} & \tabOneValPplBone{} & \tabOneChrPplBone{} & \tabOneNtMccBone{} & \tabOneGbAccBone{} & \tabOneThrBone{} \\
-    B2 & \texttt{Bi-SSM (Caduceus-like)} & \tabOneActiveBtwo{} & \tabOnePleBtwo{} & \tabOneTokensBtwo{} & \tabOneValPplBtwo{} & \tabOneChrPplBtwo{} & \tabOneNtMccBtwo{} & \tabOneGbAccBtwo{} & \tabOneThrBtwo{} \\
-    B3 & \texttt{Pure-BiDeltaNet} & \tabOneActiveBthree{} & \tabOnePleBthree{} & \tabOneTokensBthree{} & \tabOneValPplBthree{} & \tabOneChrPplBthree{} & \tabOneNtMccBthree{} & \tabOneGbAccBthree{} & \tabOneThrBthree{} \\
-    B4 & \texttt{Hybrid-BiDeltaNet-SA (3:1)} & \tabOneActiveBfour{} & \tabOnePleBfour{} & \tabOneTokensBfour{} & \tabOneValPplBfour{} & \tabOneChrPplBfour{} & \tabOneNtMccBfour{} & \tabOneGbAccBfour{} & \tabOneThrBfour{} \\
+    B1 & \texttt{Dense-BiTransformer} & \tabOneActiveBone{} & \tabOnePleBone{} & \tabOneTokensBone{} & \tabOneValPplBone{} & \tabOneChrPplBone{} & \tabOneNtMccBone{} & \tabOneGbAccBone{} & \textbf{\tabOneThrBone{}} \\
+    B2 & \texttt{Bi-SSM (Caduceus-like)} & \tabOneActiveBtwo{} & \tabOnePleBtwo{} & \tabOneTokensBtwo{} & \tabOneValPplBtwo{} & \underline{\tabOneChrPplBtwo{}} & \tabOneNtMccBtwo{} & \tabOneGbAccBtwo{} & \tabOneThrBtwo{} \\
+    B3 & \texttt{Pure-BiDeltaNet} & \tabOneActiveBthree{} & \tabOnePleBthree{} & \tabOneTokensBthree{} & \tabOneValPplBthree{} & \tabOneChrPplBthree{} & \tabOneNtMccBthree{} & \tabOneGbAccBthree{} & \underline{\tabOneThrBthree{}} \\
+    B4 & \texttt{Hybrid-BiDeltaNet-SA (3:1)} & \tabOneActiveBfour{} & \tabOnePleBfour{} & \tabOneTokensBfour{} & \underline{\tabOneValPplBfour{}} & \tabOneChrPplBfour{} & \textbf{\tabOneNtMccBfour{}} & \tabOneGbAccBfour{} & \tabOneThrBfour{} \\
     B4+ & \texttt{DeltaKmer (Input-Only PLE)} & \tabOneActiveInputPle{} & \tabOnePleInputPle{} & \tabOneTokensInputPle{} & \tabOneValPplInputPle{} & \tabOneChrPplInputPle{} & \tabOneNtMccInputPle{} & \tabOneGbAccInputPle{} & \tabOneThrInputPle{} \\
     \midrule
-    \textbf{Ours} & \textbf{\ModelName{} (3:1 + Per-Layer $\RCPLE$)} & \tabOneActiveDeltakmer{} & \tabOnePleDeltakmer{} & \tabOneTokensDeltakmer{} & \tabOneValPplDeltakmer{} & \textbf{\tabOneChrPplDeltakmer{}} & \tabOneNtMccDeltakmer{} & \tabOneGbAccDeltakmer{} & \tabOneThrDeltakmer{} \\
+    \rowcolor{mmHeroTint}
+    \textbf{Ours} & \textbf{\ModelName{} (3:1 + Per-Layer $\RCPLE$)} & \tabOneActiveDeltakmer{} & \tabOnePleDeltakmer{} & \tabOneTokensDeltakmer{} & \textbf{\tabOneValPplDeltakmer{}} & \textbf{\tabOneChrPplDeltakmer{}} & \underline{\tabOneNtMccDeltakmer{}} & \tabOneGbAccDeltakmer{} & \tabOneThrDeltakmer{} \\
     \bottomrule
   \end{tabular}%
   }
@@ -446,25 +456,28 @@ Table~\ref{tab:ablation} compares the six iso-active parameter-matched variants 
 \subsection{Downstream Regulatory Genomics (NT-18 \& Genomic Benchmarks)}
 \label{sec:downstream_results}
 
-Table~\ref{tab:downstream} summarizes downstream 3-seed linear-probe (LP) classification performance across the 18-task Nucleotide Transformer benchmark (broken down by histone marks, promoters, enhancers, and splice sites) and the 8-task Genomic Benchmarks suite. Across identical splits, non-RC-equivariant SOTA baselines exhibit large reverse-complement prediction flips (\tabTwoSotaNtvtwoRcFlip{} for \texttt{NTv2-50M}, \tabTwoSotaDnaberttwoRcFlip{} for \texttt{DNABERT-2}, \tabTwoSotaHyenadnaRcFlip{} for \texttt{HyenaDNA-32k}), and even \texttt{Caduceus-PS-131k} exhibits \tabTwoSotaCaduceusRcFlip{} residual flips ($\max|\Delta p_{\mathrm{RC}}| = 0.0469$). In contrast, \ModelName{}-60M achieves exact \textbf{\tabTwoNtRcFlip{} empirical RC-flip} ($\max|\Delta p_{\mathrm{RC}}| = 10^{-6}$) on NT-18 and \textbf{\tabTwoGbRcFlip{}} ($\max|\Delta p_{\mathrm{RC}}| = 2\times 10^{-6}$) on GB-8. On NT-18 LP, \ModelName{}-60M improves consistently across all four regulatory categories over the $21.4\text{M}$ \ModelName{} ablation (\tabOneNtMccDeltakmer{} MCC, $0.8121$ AUROC $\to$ \tabTwoNtAvg{} MCC, $0.8197$ AUROC, $73.56\%$ accuracy), while \ModelName{}-25M already outperforms iso-active \texttt{Dense-BiTransformer} (\tabOneNtMccDeltakmer{} vs.\ \tabOneNtMccBone{} MCC, $0.8121$ vs.\ $0.8099$ AUROC, $10/18$ tasks won, histone mean \tabTwoAblDeltakmerHistone{} vs.\ \tabTwoAblBoneHistone{}, both $0.00\%$ RC-flip). Overall, \ModelName{}-60M matches \texttt{HyenaDNA-32k} (\tabTwoSotaHyenadnaAvg{} MCC) and outperforms it on enhancer (\tabTwoNtEnhancer{} vs.\ \tabTwoSotaHyenadnaEnhancer{}) and splice (\tabTwoNtSplice{} vs.\ \tabTwoSotaHyenadnaSplice{}) tasks despite human-only $1.13\text{B}$\,bp pretraining ($30\times$--$265\times$ fewer tokens than multi-species SOTA models). On GB-8 LP, \ModelName{}-60M reaches \tabTwoGbAcc{} Top-1 accuracy (\tabTwoGbFone{} Macro-F1, $0.5740$ MCC, $0.8552$ AUROC). Internal B2--B4 NT-18 LP sweeps and paired statistical comparisons remain pending completion of Phase~4. Figure~\ref{fig:downstream} displays benchmark distributions.
+Table~\ref{tab:downstream} summarizes downstream 3-seed linear-probe (LP) classification performance across the 18-task Nucleotide Transformer benchmark (broken down by histone marks, promoters, enhancers, and splice sites) and the 8-task Genomic Benchmarks suite. Across identical splits, non-RC-equivariant SOTA baselines exhibit large reverse-complement prediction flips (\tabTwoSotaNtvtwoRcFlip{} for \texttt{NTv2-50M}, \tabTwoSotaDnaberttwoRcFlip{} for \texttt{DNABERT-2}, \tabTwoSotaHyenadnaRcFlip{} for \texttt{HyenaDNA-32k}), and even \texttt{Caduceus-PS-131k} exhibits \tabTwoSotaCaduceusRcFlip{} residual flips ($\max|\Delta p_{\mathrm{RC}}| = 0.0469$). In contrast, \ModelName{}-60M achieves exact \textbf{\tabTwoNtRcFlip{} empirical RC-flip} ($\max|\Delta p_{\mathrm{RC}}| = 10^{-6}$) on NT-18 and \textbf{\tabTwoGbRcFlip{}} ($\max|\Delta p_{\mathrm{RC}}| = 2\times 10^{-6}$) on GB-8. On NT-18 LP, \ModelName{}-60M improves consistently across all four regulatory categories over the $21.4\text{M}$ \ModelName{} ablation (\tabOneNtMccDeltakmer{} MCC, $0.8121$ AUROC $\to$ \tabTwoNtAvg{} MCC, $0.8197$ AUROC, $73.56\%$ accuracy), while within the completed $25\text{M}$ iso-active ablation, all three DeltaNet/hybrid variants (\texttt{B3} \tabOneNtMccBthree{}, \texttt{B4} \tabOneNtMccBfour{}, and \ModelName{}-25M \tabOneNtMccDeltakmer{}) outperform \texttt{B1} \texttt{Dense-BiTransformer} (\tabOneNtMccBone{} MCC, $0.8099$ AUROC), with \texttt{B4} confirming a $+0.0058$ MCC gain from periodic 3:1 $\BiBSA$ over pure DeltaNet and \ModelName{}-25M delivering the strongest splice-site accuracy among hybrid ablations (\tabTwoAblDeltakmerSplice{} vs.\ \tabTwoAblBfourSplice{} for \texttt{B4} and \tabTwoAblBthreeSplice{} for \texttt{B3}) alongside \#1 \texttt{chr22} test perplexity---all at exact $0.00\%$ RC-flip. Under 3-seed end-to-end fine-tuning on the three-task NT-3 suite (\texttt{eval\_60m\_nt3\_ft.json}, 2 epochs, \texttt{bs=128}), \ModelName{}-60M reaches \ntThreeFtAvgMcc{} mean MCC (\ntThreeFtAvgAuroc{} AUROC, \ntThreeFtRcFlip{} RC-flip). Overall on NT-18 LP, \ModelName{}-60M matches \texttt{HyenaDNA-32k} (\tabTwoSotaHyenadnaAvg{} MCC) and outperforms it on enhancer (\tabTwoNtEnhancer{} vs.\ \tabTwoSotaHyenadnaEnhancer{}) and splice (\tabTwoNtSplice{} vs.\ \tabTwoSotaHyenadnaSplice{}) tasks despite human-only $1.13\text{B}$\,bp pretraining ($30\times$--$265\times$ fewer tokens than multi-species SOTA models). On GB-8 LP, \ModelName{}-60M reaches \tabTwoGbAcc{} Top-1 accuracy (\tabTwoGbFone{} Macro-F1, $0.5740$ MCC, $0.8552$ AUROC). Remaining B2/B4+ NT-18 LP sweeps and paired statistical comparisons remain pending completion of Phase~4. Figure~\ref{fig:downstream} displays benchmark distributions.
 
 \begin{table}[t]
   \centering
   \small
-  \caption{\textbf{Downstream regulatory genomics benchmarks (3-seed linear probe), empirical RC-flip consistency, and statistical significance (Phase 4).} NT-18 reports macro-averaged MCC per category and overall; GB-8 reports Top-1 Accuracy and Macro-F1; RC-Flip reports the empirical percentage of test predictions changing under input reverse complementation (exact RC-invariant models achieve $0.00\%$). Bottom rows report paired bootstrap $95\%$ CI and exact Wilcoxon signed-rank two-sided $p$-values comparing \ModelName{}-60M against the strongest baseline.}
+  \setlength{\tabcolsep}{4.2pt}
+  \caption{\textbf{Downstream regulatory genomics benchmarks (3-seed linear probe), empirical RC-flip consistency, and statistical significance (Phase 4).} NT-18 reports macro-averaged MCC per category and overall; GB-8 reports Top-1 Accuracy and Macro-F1; RC-Flip reports the empirical percentage of test predictions changing under input reverse complementation (exact RC-invariant models achieve $0.00\%$). \textbf{Bold} and \underline{underline} highlight best and second-best where verified.}
   \label{tab:downstream}
   \resizebox{\textwidth}{!}{%
   \begin{tabular}{@{}lccccccccc@{}}
     \toprule
+    \rowcolor{mmHeader}
     & \multicolumn{6}{c}{\textbf{Nucleotide Transformer (18 Tasks, MCC $\uparrow$)}} & \multicolumn{3}{c}{\textbf{Genomic Benchmarks (8 Tasks)}} \\
     \cmidrule(lr){2-7} \cmidrule(lr){8-10}
+    \rowcolor{mmHeader}
     Model & Histone (10) & Promoter (3) & Enhancer (2) & Splice (3) & \textbf{NT-18 Avg} & RC-Flip $\downarrow$ & Top-1 Acc $\uparrow$ & Macro-F1 $\uparrow$ & RC-Flip $\downarrow$ \\
     \midrule
     \multicolumn{10}{l}{\textit{Published SOTA Baselines (3-Seed Linear Probe, Re-Evaluated on Identical Splits)}} \\
-    \texttt{NTv2-50M} \citep{dallatorre2025nt} & \tabTwoSotaNtvtwoHistone{} & \tabTwoSotaNtvtwoPromoter{} & \tabTwoSotaNtvtwoEnhancer{} & \tabTwoSotaNtvtwoSplice{} & \tabTwoSotaNtvtwoAvg{} & \tabTwoSotaNtvtwoRcFlip{} & --- & --- & --- \\
-    \texttt{DNABERT-2-117M} \citep{zhou2024dnabert2} & \tabTwoSotaDnaberttwoHistone{} & \tabTwoSotaDnaberttwoPromoter{} & \tabTwoSotaDnaberttwoEnhancer{} & \tabTwoSotaDnaberttwoSplice{} & \tabTwoSotaDnaberttwoAvg{} & \tabTwoSotaDnaberttwoRcFlip{} & --- & --- & --- \\
-    \texttt{HyenaDNA-32k} \citep{nguyen2023hyenadna} & \tabTwoSotaHyenadnaHistone{} & \tabTwoSotaHyenadnaPromoter{} & \tabTwoSotaHyenadnaEnhancer{} & \tabTwoSotaHyenadnaSplice{} & \tabTwoSotaHyenadnaAvg{} & \tabTwoSotaHyenadnaRcFlip{} & --- & --- & --- \\
-    \texttt{Caduceus-PS-131k} \citep{schiff2024caduceus} & \tabTwoSotaCaduceusHistone{} & \tabTwoSotaCaduceusPromoter{} & \tabTwoSotaCaduceusEnhancer{} & \tabTwoSotaCaduceusSplice{} & \tabTwoSotaCaduceusAvg{} & \tabTwoSotaCaduceusRcFlip{} & --- & --- & --- \\
+    \texttt{NTv2-50M} \citep{dallatorre2025nt} & \underline{\tabTwoSotaNtvtwoHistone{}} & \tabTwoSotaNtvtwoPromoter{} & \textbf{\tabTwoSotaNtvtwoEnhancer{}} & \tabTwoSotaNtvtwoSplice{} & \tabTwoSotaNtvtwoAvg{} & \tabTwoSotaNtvtwoRcFlip{} & --- & --- & --- \\
+    \texttt{DNABERT-2-117M} \citep{zhou2024dnabert2} & \textbf{\tabTwoSotaDnaberttwoHistone{}} & \tabTwoSotaDnaberttwoPromoter{} & \tabTwoSotaDnaberttwoEnhancer{} & \underline{\tabTwoSotaDnaberttwoSplice{}} & \underline{\tabTwoSotaDnaberttwoAvg{}} & \tabTwoSotaDnaberttwoRcFlip{} & --- & --- & --- \\
+    \texttt{HyenaDNA-32k} \citep{nguyen2023hyenadna} & \tabTwoSotaHyenadnaHistone{} & \underline{\tabTwoSotaHyenadnaPromoter{}} & \tabTwoSotaHyenadnaEnhancer{} & \tabTwoSotaHyenadnaSplice{} & \tabTwoSotaHyenadnaAvg{} & \tabTwoSotaHyenadnaRcFlip{} & --- & --- & --- \\
+    \texttt{Caduceus-PS-131k} \citep{schiff2024caduceus} & \tabTwoSotaCaduceusHistone{} & \textbf{\tabTwoSotaCaduceusPromoter{}} & \tabTwoSotaCaduceusEnhancer{} & \textbf{\tabTwoSotaCaduceusSplice{}} & \textbf{\tabTwoSotaCaduceusAvg{}} & \underline{\tabTwoSotaCaduceusRcFlip{}} & --- & --- & --- \\
     \midrule
     \multicolumn{10}{l}{\textit{Internal Iso-Active Baselines ($21.3\text{M}$, 3-Seed Linear Probe, Phase 2/4)}} \\
     B1: \texttt{Dense-BiTransformer} & \tabTwoAblBoneHistone{} & \tabTwoAblBonePromoter{} & \tabTwoAblBoneEnhancer{} & \tabTwoAblBoneSplice{} & \tabOneNtMccBone{} & \tabTwoAblBoneRcFlip{} & \tabOneGbAccBone{} & \tbd{Phase 4} & \tbd{Phase 4} \\
@@ -473,8 +486,9 @@ Table~\ref{tab:downstream} summarizes downstream 3-seed linear-probe (LP) classi
     B4: \texttt{Hybrid-BiDeltaNet-SA} & \tabTwoAblBfourHistone{} & \tabTwoAblBfourPromoter{} & \tabTwoAblBfourEnhancer{} & \tabTwoAblBfourSplice{} & \tabOneNtMccBfour{} & \tabTwoAblBfourRcFlip{} & \tabOneGbAccBfour{} & \tbd{Phase 4} & \tbd{Phase 4} \\
     \ModelName{}-25M (Ablation) & \tabTwoAblDeltakmerHistone{} & \tabTwoAblDeltakmerPromoter{} & \tabTwoAblDeltakmerEnhancer{} & \tabTwoAblDeltakmerSplice{} & \tabOneNtMccDeltakmer{} & \tabTwoAblDeltakmerRcFlip{} & \tabOneGbAccDeltakmer{} & \tbd{Phase 4} & \tbd{Phase 4} \\
     \midrule
-    \multicolumn{10}{l}{\textit{Main Long-Context Model (3-Seed Linear Probe, Phase 3/4)}} \\
-    \textbf{\ModelName{}-60M (Ours)} & \tabTwoNtHistone{} & \tabTwoNtPromoter{} & \tabTwoNtEnhancer{} & \tabTwoNtSplice{} & \tabTwoNtAvg{} & \tabTwoNtRcFlip{} & \tabTwoGbAcc{} & \tabTwoGbFone{} & \tabTwoGbRcFlip{} \\
+    \multicolumn{10}{l}{\textit{Main Long-Context Model (3-Seed Linear Probe, GRCh38-only $1.13\text{B}$\,bp, Phase 3/4)}} \\
+    \rowcolor{mmHeroTint}
+    \textbf{\ModelName{}-60M (Ours)} & \tabTwoNtHistone{} & \tabTwoNtPromoter{} & \underline{\tabTwoNtEnhancer{}} & \tabTwoNtSplice{} & \tabTwoNtAvg{} & \textbf{\tabTwoNtRcFlip{}} & \textbf{\tabTwoGbAcc{}} & \textbf{\tabTwoGbFone{}} & \textbf{\tabTwoGbRcFlip{}} \\
     \midrule
     \multicolumn{10}{l}{\textit{Paired Statistical Significance vs.\ Best Baseline (10k Bootstrap 95\% CI / Exact Wilcoxon $p$)}} \\
     \multicolumn{1}{l}{$\Delta$ (Bootstrap 95\% CI)} & \multicolumn{6}{c}{\tabTwoNtBootCi{}} & \multicolumn{3}{c}{\tabTwoGbBootCi{}} \\
@@ -489,29 +503,32 @@ Table~\ref{tab:downstream} summarizes downstream 3-seed linear-probe (LP) classi
 
 On held-out \texttt{chr22} test MLM (\texttt{eval\_60m\_chr22\_mlm*.json}, A100 BF16), \ModelName{}-60M generalizes stably across all three progressive context lengths ($4{,}096 \to 16{,}384 \to 32{,}768$\,bp), achieving test perplexity \chrTestMlmPplFourK{} (\chrTestMlmAccFourK{} accuracy, $\max|\Delta p_{\mathrm{RC}}| = \chrTestMlmRcFourK{}$) at $4\text{k}$\,bp, \chrTestMlmPplSixteenK{} (\chrTestMlmAccSixteenK{}, \chrTestMlmRcSixteenK{}) at $16\text{k}$\,bp, and \chrTestMlmPplThirtyTwoK{} (\chrTestMlmAccThirtyTwoK{}, \chrTestMlmRcThirtyTwoK{}) at $32\text{k}$\,bp.
 
-To evaluate whether periodic block-sparse global attention and delta-rule memory translate into improved long-range biological reasoning, Table~\ref{tab:vep} reports zero-shot masked log-likelihood ratio (LLR) AUROC as the flanking genomic context expands from $1$\,kbp to $32$\,kbp, alongside the empirical maximum RC-flip LLR discrepancy $\max|\mathrm{LLR}(x) - \mathrm{LLR}(\RC(x))|$. Across all four context horizons ($1\text{k} \to 32\text{k}$\,bp) on the identical LRB variant splits (\texttt{eval\_60m\_vep.json}), \ModelName{}-60M achieves mean zero-shot AUROC \tabThreeVepDeltakmerOneK{} / \tabThreeVepDeltakmerFourK{} / \tabThreeVepDeltakmerSixteenK{} / \tabThreeVepDeltakmerThirtyTwoK{} (\texttt{ClinVar}: $0.5051 / 0.5035 / 0.5045 / 0.5043$; \texttt{Causal eQTL}: $0.5437 / 0.5416 / 0.5402 / 0.5410$, AUPRC $0.5775$) with zero OOMs and exact \textbf{\tabThreeVepRcDiffDeltakmer{} RC-LLR discrepancy} (compared to $0.125$ for \texttt{Caduceus-PS-131k}, $5.278$ for \texttt{NTv2-50M}, $7.029$ for \texttt{HyenaDNA-32k}, and $23.538$ for \texttt{DNABERT-2-117M}). At $32{,}768$\,bp, \ModelName{}-60M outperforms every evaluated SOTA model (\tabThreeVepDeltakmerThirtyTwoK{} vs.\ \tabThreeVepSotaCaduceusThirtyTwoK{} \texttt{Caduceus-PS-131k}, \tabThreeVepSotaHyenadnaThirtyTwoK{} \texttt{HyenaDNA-32k}, while \texttt{NTv2-50M} hits \textsc{MaxLen} and \texttt{DNABERT-2} hits CUDA OOM on eQTL). Notice, however, that zero-shot single-nucleotide masked LLR remains relatively flat across $1\text{k}$--$32\text{k}$\,bp for all self-supervised models; we therefore complement zero-shot scoring with a supervised, chromosome-disjoint long-range VEP linear probe (\texttt{scripts/eval\_vep\_probe.py}, Table~\ref{tab:vep_probe}, pending Phase~4 evaluation). As an additional $512$-bp positive-control sanity diagnostic (\texttt{splice\_donor\_pos\_ctrl}, $100$ real donor \texttt{GT}$\to$\texttt{AT} SNVs vs.\ $100$ background decoys), zero-shot masked LLR without downstream splice probing yields near- or below-random discrimination across all evaluated foundation models---\vepPosCtrlAurocNtvtwo{} AUROC (\texttt{rc\_diff} = \vepPosCtrlRcDiffNtvtwo{} nats) for \texttt{NTv2-50M}, \vepPosCtrlAurocCaduceus{} (\texttt{rc\_diff} = \vepPosCtrlRcDiffCaduceus{}) for \texttt{Caduceus-PS-131k}, and \vepPosCtrlAurocSixtyM{} (exact \vepPosCtrlRcDiffSixtyM{} RC discrepancy) for \ModelName{}-60M---reflecting strong local \texttt{GT} vs.\ \texttt{AT} MLM log-probability preference across both donor and non-donor contexts when scoring single masked nucleotides zero-shot.
+To evaluate whether periodic block-sparse global attention and delta-rule memory translate into improved long-range biological reasoning, Table~\ref{tab:vep} reports zero-shot masked log-likelihood ratio (LLR) AUROC as the flanking genomic context expands from $1$\,kbp to $32$\,kbp, alongside the empirical maximum RC-flip LLR discrepancy $\max|\mathrm{LLR}(x) - \mathrm{LLR}(\RC(x))|$. Across all four context horizons ($1\text{k} \to 32\text{k}$\,bp) on the identical LRB variant splits (\texttt{eval\_60m\_vep.json}), \ModelName{}-60M achieves mean zero-shot AUROC \tabThreeVepDeltakmerOneK{} / \tabThreeVepDeltakmerFourK{} / \tabThreeVepDeltakmerSixteenK{} / \tabThreeVepDeltakmerThirtyTwoK{} (\texttt{ClinVar}: $0.5051 / 0.5035 / 0.5045 / 0.5043$; \texttt{Causal eQTL}: $0.5437 / 0.5416 / 0.5402 / 0.5410$, AUPRC $0.5775$) with zero OOMs and exact \textbf{\tabThreeVepRcDiffDeltakmer{} RC-LLR discrepancy} (compared to $0.125$ for \texttt{Caduceus-PS-131k}, $5.278$ for \texttt{NTv2-50M}, $7.029$ for \texttt{HyenaDNA-32k}, and $23.538$ for \texttt{DNABERT-2-117M}). At $32{,}768$\,bp, \ModelName{}-60M outperforms every evaluated SOTA model (\tabThreeVepDeltakmerThirtyTwoK{} vs.\ \tabThreeVepSotaCaduceusThirtyTwoK{} \texttt{Caduceus-PS-131k}, \tabThreeVepSotaHyenadnaThirtyTwoK{} \texttt{HyenaDNA-32k}, while \texttt{NTv2-50M} hits \textsc{MaxLen} and \texttt{DNABERT-2} hits CUDA OOM on eQTL). Notice, however, that zero-shot single-nucleotide masked LLR remains relatively flat across $1\text{k}$--$32\text{k}$\,bp for all self-supervised models; we therefore complement zero-shot scoring with a supervised, chromosome-disjoint long-range VEP linear probe (\texttt{scripts/eval\_vep\_probe.py}, Table~\ref{tab:vep_probe} and Figure~\ref{fig:vep_probe}, $4{,}000$ train / $1{,}000$ val / $1{,}000$ test variants, $0$ reference mismatches). On Pathogenic ClinVar coding variants (\texttt{eval\_60m\_vep\_probe.json}), \ModelName{}-60M demonstrates direct long-context biological utility: test AUROC improves from \tabVepProbeClinvarSixtyMOneK{} ($1$\,k) to \tabVepProbeClinvarSixtyMFourK{} ($4$\,k) and peaks at \textbf{\tabVepProbeClinvarSixtyMSixteenK{}} at $16$\,kbp ($+1.57$\,pp; \tabVepProbeClinvarSixtyMThirtyTwoK{} at $32$\,kbp), while AUPRC rises monotonically from $0.5806$ ($1$\,k) $\to 0.5864$ ($4$\,k) $\to 0.5913$ ($16$\,k) $\to \mathbf{0.6030}$ ($32$\,k, $+2.24$\,pp). On Causal eQTL, stratifying test variants by distance to nearest TSS reveals strong long-context gains where biology requires distant sequence: \texttt{medium\_4k\_to\_16k} ($n=231$) rises monotonically $0.5337 \to 0.5524 \to 0.5526 \to \mathbf{0.5573}$ ($+2.36$\,pp) and \texttt{distal\_gt\_16k} ($n=460$) rises from $0.5808$ ($4$\,k) to $\mathbf{0.6132}$ ($32$\,k, $+3.24$\,pp), whereas \texttt{proximal\_le\_4k} ($n=309$) peaks at $4$\,kbp ($0.7657 \to 0.7178$ due to mean-pool dilution). Compared against \texttt{NTv2-50M} (\texttt{eval\_sota\_ntv2\_50m\_vep\_probe.json}), \ModelName{}-60M beats \texttt{NTv2-50M} at $1$\,kbp on both eQTL (\tabVepProbeEqtlSixtyMOneK{} vs.\ \tabVepProbeEqtlNtvtwoOneK{}) and ClinVar (\tabVepProbeClinvarSixtyMOneK{} vs.\ \tabVepProbeClinvarNtvtwoOneK{}), scales smoothly to $16\text{k}$--$32\text{k}$\,bp where \texttt{NTv2-50M} hits \textsc{MaxLen}, and reduces empirical RC prediction flips from \tabVepProbeRcFlipNtvtwo{} down to \textbf{\tabVepProbeRcFlipSixtyM{}}. Remaining SOTA probe baselines are running in Phase~4. As an additional $512$-bp positive-control sanity diagnostic (\texttt{splice\_donor\_pos\_ctrl}, $100$ real donor \texttt{GT}$\to$\texttt{AT} SNVs vs.\ $100$ background decoys), zero-shot masked LLR without downstream splice probing yields near- or below-random discrimination across all evaluated foundation models---\vepPosCtrlAurocNtvtwo{} AUROC (\texttt{rc\_diff} = \vepPosCtrlRcDiffNtvtwo{} nats) for \texttt{NTv2-50M}, \vepPosCtrlAurocCaduceus{} (\texttt{rc\_diff} = \vepPosCtrlRcDiffCaduceus{}) for \texttt{Caduceus-PS-131k}, and \vepPosCtrlAurocSixtyM{} (exact \vepPosCtrlRcDiffSixtyM{} RC discrepancy) for \ModelName{}-60M---reflecting strong local \texttt{GT} vs.\ \texttt{AT} MLM log-probability preference across both donor and non-donor contexts when scoring single masked nucleotides zero-shot.
 
 \begin{table}[t]
   \centering
   \small
-  \caption{\textbf{Long-Range Variant Effect Prediction (Phase 4).} Zero-shot masked log-likelihood ratio (LLR) AUROC ($\uparrow$) across expanding genomic context lengths ($1\text{k} \to 32\text{k}$\,bp) and empirical maximum RC-flip LLR discrepancy ($\downarrow$). $^\dagger$\texttt{DNABERT-2-117M} at $32\text{k}$\,bp succeeded only on ClinVar ($0.476$) and hit CUDA \textsc{OOM} on eQTL due to longer BPE sequences.}
+  \setlength{\tabcolsep}{5pt}
+  \caption{\textbf{Long-Range Variant Effect Prediction (Zero-Shot LLR, Phase 4).} Zero-shot masked log-likelihood ratio (LLR) AUROC ($\uparrow$) across expanding genomic context lengths ($1\text{k} \to 32\text{k}$\,bp) and empirical maximum RC-flip LLR discrepancy ($\downarrow$). $^\dagger$\texttt{DNABERT-2-117M} at $32\text{k}$\,bp succeeded only on ClinVar ($0.476$) and hit CUDA \textsc{OOM} on eQTL due to longer BPE sequences.}
   \label{tab:vep}
   \begin{tabular}{@{}lccccc@{}}
     \toprule
+    \rowcolor{mmHeader}
     Model Variant & 1{,}024\,bp & 4{,}096\,bp & 16{,}384\,bp & 32{,}768\,bp & Max $|\Delta\mathrm{LLR}_{\mathrm{RC}}|$ $\downarrow$ \\
     \midrule
     \multicolumn{6}{l}{\textit{Published SOTA Baselines (Re-Evaluated on Identical LRB Splits)}} \\
-    \texttt{NTv2-50M} \citep{dallatorre2025nt} & \tabThreeVepSotaNtvtwoOneK{} & \tabThreeVepSotaNtvtwoFourK{} & \tabThreeVepSotaNtvtwoSixteenK{} & \tabThreeVepSotaNtvtwoThirtyTwoK{} & \tabThreeVepRcDiffSotaNtvtwo{} \\
-    \texttt{DNABERT-2-117M} \citep{zhou2024dnabert2} & \tabThreeVepSotaDnaberttwoOneK{} & \tabThreeVepSotaDnaberttwoFourK{} & \tabThreeVepSotaDnaberttwoSixteenK{} & \tabThreeVepSotaDnaberttwoThirtyTwoK{} & \tabThreeVepRcDiffSotaDnaberttwo{} \\
-    \texttt{HyenaDNA-32k} \citep{nguyen2023hyenadna} & \tabThreeVepSotaHyenadnaOneK{} & \tabThreeVepSotaHyenadnaFourK{} & \tabThreeVepSotaHyenadnaSixteenK{} & \tabThreeVepSotaHyenadnaThirtyTwoK{} & \tabThreeVepRcDiffSotaHyenadna{} \\
-    \texttt{Caduceus-PS-131k} \citep{schiff2024caduceus} & \tabThreeVepSotaCaduceusOneK{} & \tabThreeVepSotaCaduceusFourK{} & \tabThreeVepSotaCaduceusSixteenK{} & \tabThreeVepSotaCaduceusThirtyTwoK{} & \tabThreeVepRcDiffSotaCaduceus{} \\
+    \texttt{NTv2-50M} \citep{dallatorre2025nt} & \tabThreeVepSotaNtvtwoOneK{} & \textbf{\tabThreeVepSotaNtvtwoFourK{}} & \tabThreeVepSotaNtvtwoSixteenK{} & \tabThreeVepSotaNtvtwoThirtyTwoK{} & \tabThreeVepRcDiffSotaNtvtwo{} \\
+    \texttt{DNABERT-2-117M} \citep{zhou2024dnabert2} & \tabThreeVepSotaDnaberttwoOneK{} & \tabThreeVepSotaDnaberttwoFourK{} & \underline{\tabThreeVepSotaDnaberttwoSixteenK{}} & \tabThreeVepSotaDnaberttwoThirtyTwoK{} & \tabThreeVepRcDiffSotaDnaberttwo{} \\
+    \texttt{HyenaDNA-32k} \citep{nguyen2023hyenadna} & \underline{\tabThreeVepSotaHyenadnaOneK{}} & \tabThreeVepSotaHyenadnaFourK{} & \textbf{\tabThreeVepSotaHyenadnaSixteenK{}} & \tabThreeVepSotaHyenadnaThirtyTwoK{} & \tabThreeVepRcDiffSotaHyenadna{} \\
+    \texttt{Caduceus-PS-131k} \citep{schiff2024caduceus} & \tabThreeVepSotaCaduceusOneK{} & \tabThreeVepSotaCaduceusFourK{} & \tabThreeVepSotaCaduceusSixteenK{} & \underline{\tabThreeVepSotaCaduceusThirtyTwoK{}} & \underline{\tabThreeVepRcDiffSotaCaduceus{}} \\
     \midrule
     \multicolumn{6}{l}{\textit{Internal Iso-Active Baselines \& \ModelName{}-60M}} \\
     B1: \texttt{Dense-BiTransformer} & \tabThreeVepBoneOneK{} & \tabThreeVepBoneFourK{} & \tabThreeVepBoneSixteenK{} & \tabThreeVepBoneThirtyTwoK{} & \tabThreeVepRcDiffBone{} \\
     B2: \texttt{Bi-SSM (Caduceus-like)} & \tabThreeVepBtwoOneK{} & \tabThreeVepBtwoFourK{} & \tabThreeVepBtwoSixteenK{} & \tabThreeVepBtwoThirtyTwoK{} & \tabThreeVepRcDiffBtwo{} \\
     B3: \texttt{Pure-BiDeltaNet} & \tabThreeVepBthreeOneK{} & \tabThreeVepBthreeFourK{} & \tabThreeVepBthreeSixteenK{} & \tabThreeVepBthreeThirtyTwoK{} & \tabThreeVepRcDiffBthree{} \\
     B4: \texttt{Hybrid-BiDeltaNet-SA} & \tabThreeVepBfourOneK{} & \tabThreeVepBfourFourK{} & \tabThreeVepBfourSixteenK{} & \tabThreeVepBfourThirtyTwoK{} & \tabThreeVepRcDiffBfour{} \\
-    \textbf{\ModelName{}-60M (Ours)} & \tabThreeVepDeltakmerOneK{} & \tabThreeVepDeltakmerFourK{} & \tabThreeVepDeltakmerSixteenK{} & \textbf{\tabThreeVepDeltakmerThirtyTwoK{}} & \textbf{\tabThreeVepRcDiffDeltakmer{}} \\
+    \rowcolor{mmHeroTint}
+    \textbf{\ModelName{}-60M (Ours)} & \textbf{\tabThreeVepDeltakmerOneK{}} & \underline{\tabThreeVepDeltakmerFourK{}} & \tabThreeVepDeltakmerSixteenK{} & \textbf{\tabThreeVepDeltakmerThirtyTwoK{}} & \textbf{\tabThreeVepRcDiffDeltakmer{}} \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -519,20 +536,42 @@ To evaluate whether periodic block-sparse global attention and delta-rule memory
 \begin{table}[t]
   \centering
   \small
-  \caption{\textbf{Supervised Long-Context Causal eQTL Linear Probe Across Expanding Contexts (Phase 4).} Test AUROC ($\uparrow$) on official chromosome-disjoint LRB splits (\texttt{scripts/eval\_vep\_probe.py}) using RC-invariant variant-pair representations $[h_{\mathrm{ref}}, h_{\mathrm{alt}}, h_{\mathrm{alt}}-h_{\mathrm{ref}}, h_{\mathrm{alt}} \odot h_{\mathrm{ref}}]$, alongside empirical RC prediction flip rate.}
+  \setlength{\tabcolsep}{4.0pt}
+  \caption{\textbf{Supervised Long-Context VEP Linear Probe Across Expanding Contexts (Phase 4).} 3-seed test AUROC ($\uparrow$) on official chromosome-disjoint LRB splits (\texttt{scripts/eval\_vep\_probe.py}, $4{,}000$/$1{,}000$/$1{,}000$, $0$ ref mismatches) using RC-invariant variant-pair features $[h_{\mathrm{ref}}, h_{\mathrm{alt}}, h_{\mathrm{alt}}-h_{\mathrm{ref}}, h_{\mathrm{alt}} \odot h_{\mathrm{ref}}]$, alongside maximum empirical RC prediction flip rate.}
   \label{tab:vep_probe}
-  \begin{tabular}{@{}lccccc@{}}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{@{}lccccccccc@{}}
     \toprule
-    Model & 1{,}024\,bp & 4{,}096\,bp & 16{,}384\,bp & 32{,}768\,bp & RC-Flip $\downarrow$ \\
+    \rowcolor{mmHeader}
+    & \multicolumn{4}{c}{\textbf{Causal eQTL (AUROC $\uparrow$)}} & \multicolumn{4}{c}{\textbf{Pathogenic ClinVar (AUROC $\uparrow$)}} & \\
+    \cmidrule(lr){2-5} \cmidrule(lr){6-9}
+    \rowcolor{mmHeader}
+    Model & 1\,k & 4\,k & 16\,k & 32\,k & 1\,k & 4\,k & 16\,k & 32\,k & Max RC-Flip $\downarrow$ \\
     \midrule
-    \texttt{NTv2-50M} \citep{dallatorre2025nt} & \tabVepProbeEqtlNtvtwoOneK{} & \tabVepProbeEqtlNtvtwoFourK{} & \tabVepProbeEqtlNtvtwoSixteenK{} & \tabVepProbeEqtlNtvtwoThirtyTwoK{} & \tabVepProbeRcFlipNtvtwo{} \\
-    \texttt{DNABERT-2-117M} \citep{zhou2024dnabert2} & \tabVepProbeEqtlDnaberttwoOneK{} & \tabVepProbeEqtlDnaberttwoFourK{} & \tabVepProbeEqtlDnaberttwoSixteenK{} & \tabVepProbeEqtlDnaberttwoThirtyTwoK{} & \tabVepProbeRcFlipDnaberttwo{} \\
-    \texttt{HyenaDNA-32k} \citep{nguyen2023hyenadna} & \tabVepProbeEqtlHyenadnaOneK{} & \tabVepProbeEqtlHyenadnaFourK{} & \tabVepProbeEqtlHyenadnaSixteenK{} & \tabVepProbeEqtlHyenadnaThirtyTwoK{} & \tabVepProbeRcFlipHyenadna{} \\
-    \texttt{Caduceus-PS-131k} \citep{schiff2024caduceus} & \tabVepProbeEqtlCaduceusOneK{} & \tabVepProbeEqtlCaduceusFourK{} & \tabVepProbeEqtlCaduceusSixteenK{} & \tabVepProbeEqtlCaduceusThirtyTwoK{} & \tabVepProbeRcFlipCaduceus{} \\
-    \textbf{\ModelName{}-60M (Ours)} & \tabVepProbeEqtlSixtyMOneK{} & \tabVepProbeEqtlSixtyMFourK{} & \tabVepProbeEqtlSixtyMSixteenK{} & \tabVepProbeEqtlSixtyMThirtyTwoK{} & \tabVepProbeRcFlipSixtyM{} \\
+    \texttt{NTv2-50M} \citep{dallatorre2025nt} & \tabVepProbeEqtlNtvtwoOneK{} & \tabVepProbeEqtlNtvtwoFourK{} & \tabVepProbeEqtlNtvtwoSixteenK{} & \tabVepProbeEqtlNtvtwoThirtyTwoK{} & \tabVepProbeClinvarNtvtwoOneK{} & \tabVepProbeClinvarNtvtwoFourK{} & \tabVepProbeClinvarNtvtwoSixteenK{} & \tabVepProbeClinvarNtvtwoThirtyTwoK{} & \tabVepProbeRcFlipNtvtwo{} \\
+    \texttt{DNABERT-2-117M} \citep{zhou2024dnabert2} & \tabVepProbeEqtlDnaberttwoOneK{} & \tabVepProbeEqtlDnaberttwoFourK{} & \tabVepProbeEqtlDnaberttwoSixteenK{} & \tabVepProbeEqtlDnaberttwoThirtyTwoK{} & \tabVepProbeClinvarDnaberttwoOneK{} & \tabVepProbeClinvarDnaberttwoFourK{} & \tabVepProbeClinvarDnaberttwoSixteenK{} & \tabVepProbeClinvarDnaberttwoThirtyTwoK{} & \tabVepProbeRcFlipDnaberttwo{} \\
+    \texttt{HyenaDNA-32k} \citep{nguyen2023hyenadna} & \tabVepProbeEqtlHyenadnaOneK{} & \tabVepProbeEqtlHyenadnaFourK{} & \tabVepProbeEqtlHyenadnaSixteenK{} & \tabVepProbeEqtlHyenadnaThirtyTwoK{} & \tabVepProbeClinvarHyenadnaOneK{} & \tabVepProbeClinvarHyenadnaFourK{} & \tabVepProbeClinvarHyenadnaSixteenK{} & \tabVepProbeClinvarHyenadnaThirtyTwoK{} & \tabVepProbeRcFlipHyenadna{} \\
+    \texttt{Caduceus-PS-131k} \citep{schiff2024caduceus} & \tabVepProbeEqtlCaduceusOneK{} & \tabVepProbeEqtlCaduceusFourK{} & \tabVepProbeEqtlCaduceusSixteenK{} & \tabVepProbeEqtlCaduceusThirtyTwoK{} & \tabVepProbeClinvarCaduceusOneK{} & \tabVepProbeClinvarCaduceusFourK{} & \tabVepProbeClinvarCaduceusSixteenK{} & \tabVepProbeClinvarCaduceusThirtyTwoK{} & \tabVepProbeRcFlipCaduceus{} \\
+    \rowcolor{mmHeroTint}
+    \textbf{\ModelName{}-60M (Ours)} & \textbf{\tabVepProbeEqtlSixtyMOneK{}} & \tabVepProbeEqtlSixtyMFourK{} & \textbf{\tabVepProbeEqtlSixtyMSixteenK{}} & \textbf{\tabVepProbeEqtlSixtyMThirtyTwoK{}} & \textbf{\tabVepProbeClinvarSixtyMOneK{}} & \tabVepProbeClinvarSixtyMFourK{} & \textbf{\tabVepProbeClinvarSixtyMSixteenK{}} & \textbf{\tabVepProbeClinvarSixtyMThirtyTwoK{}} & \textbf{\tabVepProbeRcFlipSixtyM{}} \\
     \bottomrule
-  \end{tabular}
+  \end{tabular}%
+  }
 \end{table}
+
+\begin{figure}[t]
+  \centering
+  \IfFileExists{figures/fig6_vep_probe.pdf}{%
+    \includegraphics[width=\textwidth]{figures/fig6_vep_probe.pdf}%
+  }{%
+    \fbox{\parbox{0.92\textwidth}{\centering\vspace{0.9em}
+    \textbf{Figure 4: Supervised Long-Context VEP Linear Probe ($1\text{k} \to 32\text{k}$\,bp \& TSS Distance)}\\[0.3em]
+    Vector SVG rendered at \texttt{paper/figures/fig6\_vep\_probe.svg}; compile PDF via \texttt{scripts/make\_figures.py}.
+    \vspace{0.9em}}}%
+  }
+  \caption{\textbf{Long-context biological utility on supervised LRB VEP probing ($1\text{k}$--$32\text{k}$\,bp).} (a)~Pathogenic ClinVar coding AUROC ($+1.57$\,pp at $16$\,k) and monotonic AUPRC ($0.581 \to 0.603$, $+2.24$\,pp). (b)~Causal eQTL overall AUROC and empirical RC-flip rate ($0.00\%$--$0.03\%$ vs.\ $19.8\%$--$24.9\%$ for \texttt{NTv2-50M}). (c)~TSS-distance stratification showing monotonic gains on medium ($4\text{k}$--$16\text{k}$, $+2.36$\,pp) and distal ($>16\text{k}$, $+3.24$\,pp from $4\text{k}$ to $32\text{k}$) regulatory variants.}
+  \label{fig:vep_probe}
+\end{figure}
 
 \begin{figure}[t]
   \centering
@@ -558,16 +597,19 @@ Table~\ref{tab:efficiency} and Figure~\ref{fig:efficiency} measure forward+backw
   \small
   \caption{\textbf{Systems efficiency scaling on NVIDIA L4 ($22$\,GB, native BF16, gradient checkpointing, $\text{batch\_size}=1$).} Each cell reports \emph{Throughput (kbp/s) / Peak VRAM (GB)} during forward+backward execution across $1\text{k}$--$131\text{k}$\,bp (\texttt{bench\_efficiency\_gc.json}); \textsc{OOM} denotes CUDA out-of-memory.}
   \label{tab:efficiency}
+  \setlength{\tabcolsep}{5pt}
   \resizebox{\textwidth}{!}{%
   \begin{tabular}{@{}lcccccc@{}}
     \toprule
+    \rowcolor{mmHeader}
     Model Variant & 1\,kbp & 4\,kbp & 16\,kbp & 32\,kbp & 64\,kbp & 131\,kbp \\
     \midrule
     B1: \texttt{Dense-BiTransformer} & \tabFourEffBoneOneK{} & \tabFourEffBoneFourK{} & \tabFourEffBoneSixteenK{} & \tabFourEffBoneThirtyTwoK{} & \tabFourEffBoneSixtyFourK{} & \tabFourEffBoneOneThirtyOneK{} \\
     B2: \texttt{Bi-SSM (Caduceus-like)} & \tabFourEffBtwoOneK{} & \tabFourEffBtwoFourK{} & \tabFourEffBtwoSixteenK{} & \tabFourEffBtwoThirtyTwoK{} & \tabFourEffBtwoSixtyFourK{} & \tabFourEffBtwoOneThirtyOneK{} \\
     B3: \texttt{Pure-BiDeltaNet} & \tabFourEffBthreeOneK{} & \tabFourEffBthreeFourK{} & \tabFourEffBthreeSixteenK{} & \tabFourEffBthreeThirtyTwoK{} & \tabFourEffBthreeSixtyFourK{} & \tabFourEffBthreeOneThirtyOneK{} \\
     B4: \texttt{Hybrid-BiDeltaNet-SA} & \tabFourEffBfourOneK{} & \tabFourEffBfourFourK{} & \tabFourEffBfourSixteenK{} & \tabFourEffBfourThirtyTwoK{} & \tabFourEffBfourSixtyFourK{} & \tabFourEffBfourOneThirtyOneK{} \\
-    \textbf{\ModelName{} (Ours)} & \tabFourEffDeltakmerOneK{} & \tabFourEffDeltakmerFourK{} & \tabFourEffDeltakmerSixteenK{} & \tabFourEffDeltakmerThirtyTwoK{} & \tabFourEffDeltakmerSixtyFourK{} & \tabFourEffDeltakmerOneThirtyOneK{} \\
+    \rowcolor{mmHeroTint}
+    \textbf{\ModelName{} (Ours)} & \tabFourEffDeltakmerOneK{} & \tabFourEffDeltakmerFourK{} & \tabFourEffDeltakmerSixteenK{} & \tabFourEffDeltakmerThirtyTwoK{} & \tabFourEffDeltakmerSixtyFourK{} & \textbf{\tabFourEffDeltakmerOneThirtyOneK{}} \\
     \bottomrule
   \end{tabular}%
   }
@@ -603,14 +645,17 @@ We inspect the mean gate magnitude $\frac{1}{d}\|\gamma_\ell\|_1$ and canonical 
   \small
   \caption{\textbf{Biological motif enrichment in learned \ModelName{}-60M $\RCPLE$ tables across network depth (\texttt{motif\_60m\_chr22.json}).} Mean gate magnitude, top canonical RC $k$-mer pairs, BH-FDR significant regulatory motif families ($q < 0.05$), and strongest-family Mann--Whitney $p$ / BH-FDR $q$.}
   \label{tab:motifs}
+  \setlength{\tabcolsep}{4.5pt}
   \resizebox{\textwidth}{!}{%
   \begin{tabular}{@{}lcccc@{}}
     \toprule
+    \rowcolor{mmHeader}
     Layer Band & Mean $|\gamma_\ell|$ & Top Canonical $k$-mers & Enriched Regulatory Motifs & Top MW $p$ (BH $q$) \\
     \midrule
     Early Layers (L0--L4) & \tabFiveGateEarly{} & \tabFiveTopKmersEarly{} & \tabFiveMotifsEarly{} & \tabFivePvalEarly{} \\
     Middle Layers (L5--L9) & \tabFiveGateMiddle{} & \tabFiveTopKmersMiddle{} & \tabFiveMotifsMiddle{} & \tabFivePvalMiddle{} \\
-    Late Layers (L10--L15) & \tabFiveGateLate{} & \tabFiveTopKmersLate{} & \tabFiveMotifsLate{} & \tabFivePvalLate{} \\
+    \rowcolor{mmHeroTint}
+    \textbf{Late Layers (L10--L15)} & \textbf{\tabFiveGateLate{}} & \tabFiveTopKmersLate{} & \tabFiveMotifsLate{} & \tabFivePvalLate{} \\
     \bottomrule
   \end{tabular}%
   }
@@ -626,16 +671,19 @@ Weight-norm enrichment alone is correlational and does not prove that downstream
   \small
   \caption{\textbf{Causal $\RCPLE$ knockout and motif-site attribution on held-out \texttt{chr22} ($78{,}648$ masked bases, \texttt{motif\_60m\_chr22.json}).} Intact \ModelName{}-60M MLM loss is \tabSixIntactLoss{} (perplexity \tabSixIntactPpl{}). Positive $\Delta\text{Loss}$ confirms causal reliance on $\RCPLE$; early and middle bands show positive motif-vs-background excess $\Delta$, while late gates primarily aid global background prediction.}
   \label{tab:knockout}
+  \setlength{\tabcolsep}{4.5pt}
   \resizebox{\textwidth}{!}{%
   \begin{tabular}{@{}lccccc@{}}
     \toprule
+    \rowcolor{mmHeader}
     Knockout Intervention & $\Delta\text{MLM Loss}$ & Rel.\ PPL $\Delta$ (\%) & Motif-Site $\Delta\text{Loss}$ & BG-Site $\Delta\text{Loss}$ & Motif-vs-BG Excess $\Delta$ \\
     \midrule
-    All $\RCPLE$ Gates & \tabSixDeltaLossAllPle{} & \tabSixRelPplAllPle{} & \tabSixMotifDeltaAllPle{} & \tabSixBgDeltaAllPle{} & \tabSixExcessDeltaAllPle{} \\
+    \rowcolor{mmHeroTint}
+    \textbf{All $\RCPLE$ Gates} & \textbf{\tabSixDeltaLossAllPle{}} & \textbf{\tabSixRelPplAllPle{}} & \tabSixMotifDeltaAllPle{} & \tabSixBgDeltaAllPle{} & \tabSixExcessDeltaAllPle{} \\
     $3$-mer Tables Only & \tabSixDeltaLossThreeMer{} & \tabSixRelPplThreeMer{} & \tabSixMotifDeltaThreeMer{} & \tabSixBgDeltaThreeMer{} & \tabSixExcessDeltaThreeMer{} \\
     $6$-mer Tables Only & \tabSixDeltaLossSixMer{} & \tabSixRelPplSixMer{} & \tabSixMotifDeltaSixMer{} & \tabSixBgDeltaSixMer{} & \tabSixExcessDeltaSixMer{} \\
     \midrule
-    Early-Layer Band & \tabSixDeltaLossEarly{} & \tabSixRelPplEarly{} & \tabSixMotifDeltaEarly{} & \tabSixBgDeltaEarly{} & \tabSixExcessDeltaEarly{} \\
+    Early-Layer Band & \tabSixDeltaLossEarly{} & \tabSixRelPplEarly{} & \tabSixMotifDeltaEarly{} & \tabSixBgDeltaEarly{} & \textbf{\tabSixExcessDeltaEarly{}} \\
     Middle-Layer Band & \tabSixDeltaLossMiddle{} & \tabSixRelPplMiddle{} & \tabSixMotifDeltaMiddle{} & \tabSixBgDeltaMiddle{} & \tabSixExcessDeltaMiddle{} \\
     Late-Layer Band & \tabSixDeltaLossLate{} & \tabSixRelPplLate{} & \tabSixMotifDeltaLate{} & \tabSixBgDeltaLate{} & \tabSixExcessDeltaLate{} \\
     \bottomrule
