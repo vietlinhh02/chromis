@@ -3,8 +3,8 @@
 > **Scientific Integrity Rule**: Every numerical metric recorded here MUST originate strictly from an actual verified JSON run log in `experiments/logs/*.json`. Never fabricate, guess, or placeholder-fill fake experimental numbers. Not-yet-run metrics are marked explicitly as `TBD (pending Phase X)`.
 
 ## Current Status
-- **Active Phase**: Phase 3A (`DeltaKmer-60M` Stage 1 `4k` & Stage 2 `16k` **COMPLETE**, Stage 3 `32k` running on A100) + Phase 4 SOTA Baselines (**7/8 COMPLETE**: 4/4 SOTA VEP + 3/4 SOTA NT-18 LP; `Caduceus-PS` NT-18 & 6× Phase 2 `chr22`/NT-18 launching on L4)
-- **Colab Units Spent**: `283.74 / 2500.0` ledger (`11.35%`; Phase 0 `0.63` + Phase 1 `20.78` + Phase 2 `143.76` + Phase 3A `109.61` + Phase 4 `8.96`; live `colab usage` remaining balance at Stage 2 end: `248.61u`; source of truth: `experiments/BUDGET_LEDGER.csv`)
+- **Active Phase**: Phase 3A **COMPLETE (`DeltaKmer-60M` `4k -> 16k -> 32k` bp, `val_ppl=2.4377`)** & Phase 3A Exit Gate **PASSED**; Phase 4 Best-Paper Eval running in parallel (`60M` on A100 + SOTA/Ablations on L4)
+- **Colab Units Spent**: `329.40 / 2500.0` ledger (`13.18%`; Phase 0 `0.63` + Phase 1 `20.78` + Phase 2 `143.76` + Phase 3 `134.55` + Phase 4 `29.68`; live `colab usage` remaining balance after Phase 3A: `225.35u`; source of truth: `experiments/BUDGET_LEDGER.csv`)
 - **Paper & Figures Sync**: Run `python3 scripts/make_figures.py` after each completed phase to regenerate `paper/generated_tables.tex` and `paper/figures/` strictly from `experiments/logs/*.json`.
 
 ---
@@ -92,17 +92,18 @@ Source logs: `experiments/logs/train_phase2_calibration.json`, `train_ablation_d
 
 ---
 
-## Phase 3: Main Model (`DeltaKmer-60M`, Progressive Long-Context on A100 — Stages 1–2 Complete, Stage 3 Running)
-Source logs: `experiments/logs/train_phase3a_calibration.json`, `train_deltakmer_60m_stage1.json`, `train_deltakmer_60m_stage2.json`, `experiments/BUDGET_LEDGER.csv` (NVIDIA A100-SXM4-40GB, `bf16`, FLA `12/12`, `--grad-checkpoint`, `65.23M` active / `13.97M` RC-PLE = `79.20M` total, `262,144 bp/step`).
+## Phase 3: Main Model (`DeltaKmer-60M`, Progressive Long-Context on A100 — PASSED, 134.55 / 800.0 units ledger)
+Source logs: `experiments/logs/train_phase3a_calibration.json`, `train_phase3a_summary.json`, `train_deltakmer_60m_stage1.json`, `train_deltakmer_60m_stage2.json`, `train_deltakmer_60m_stage3.json`, `experiments/BUDGET_LEDGER.csv` (NVIDIA A100-SXM4-40GB, `bf16`, FLA `12/12`, `--grad-checkpoint`, `65.23M` active / `13.97M` RC-PLE = `79.20M` total, `262,144 bp/step`, **`1,127,219,200` bp = `1.13B` bp cumulative across 4,300 steps**, zero NaNs).
 - **A100 $O(L)$ Calibration**: `4,096 bp` -> `33.48 kbp/s` (`10.925 GB`); `16,384 bp` -> `33.44 kbp/s` (`10.927 GB`); `32,768 bp` -> `32.53 kbp/s` (`10.929 GB`).
 - **Stage 1 Val Trajectory (`4,096 bp`, `589.82M bp`, zero NaNs)**: `3.0968 (250) -> 2.9000 (500) -> 2.8297 (750) -> 2.7949 (1000) -> 2.7588 (1250) -> 2.7315 (1500) -> 2.7136 (1750) -> 2.6997 (2000) -> 2.6913 (2250)`.
 - **Stage 2 Val Trajectory (`16,384 bp`, `327.68M bp`, zero NaNs, zero shock from Stage 1)**: `2.6730 (250) -> 2.6568 (500) -> 2.6361 (750) -> 2.6263 (1000) -> 2.6179 (1250)`.
+- **Stage 3 Val Trajectory (`32,768 bp`, `209.72M bp`, zero NaNs)**: `2.4552 (200) -> 2.4475 (400) -> 2.4425 (600) -> 2.4377 (800)`.
 
 | Stage | Seq Len (bp) | Steps / Tokens (bp) | Peak / Min LR | Mean Thr. / Peak VRAM | Val Loss | Val PPL | Checkpoint Backup |
 |-------|--------------|---------------------|---------------|-----------------------|----------|---------|-------------------|
 | Stage 1 | 4,096 | `2,250` / `589.82M` | `4e-4` / `4e-5` | `30.15 kbp/s` / `11.218 GB` | `0.99003` | `2.6913` | `main_60m/stage1_4k_best.pt` |
 | Stage 2 | 16,384 | `1,250` / `327.68M` | `2e-4` / `2e-5` | `30.33 kbp/s` / `11.821 GB` | `0.96236` | `2.6179` | `main_60m/stage2_16k_best.pt` |
-| Stage 3 | 32,768 | `800` / `209.72M` (locked) | `1e-4` / `1e-5` | TBD (pending Phase 3) | TBD (pending Phase 3) | TBD (pending Phase 3) | TBD (pending Phase 3) |
+| Stage 3 | 32,768 | `800` / `209.72M` | `1e-4` / `1e-5` | `28.82 kbp/s` / `11.823 GB` | **`0.89106`** | **`2.4377`** | `main_60m/deltakmer_60m_best.pt` + `final.pt` |
 
 ---
 
