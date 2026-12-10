@@ -48,7 +48,7 @@
 \newcommand{\RCPLE}{\operatorname{RC\text{-}PLE}}
 \newcommand{\SiLU}{\operatorname{SiLU}}
 \newcommand{\softmax}{\operatorname{softmax}}
-\newcommand{\ModelName}{\textsc{DeltaKmer}}
+\newcommand{\ModelName}{\textsc{Chromis}}
 
 % Auto-generated experimental metric macros from experiments/logs/*.json
 \input{generated_tables}
@@ -56,7 +56,7 @@
 \title{\textbf{\ModelName{}: Bidirectional Hybrid Gated DeltaNet with Block-Sparse Attention and Reverse-Complement Per-Layer $k$-mer Embeddings for Long-Range Genomic Modeling}}
 
 \author{
-  DeltaKmer Research Team\\
+  Chromis Research Team\\
   \texttt{https://github.com/vietlinhh02/deltakmer-dna}
 }
 \date{}
@@ -386,7 +386,7 @@ To ensure strict capacity parity across fundamentally different sequence mixers 
   \item \textbf{B2 (\texttt{Bi-SSM}):} Caduceus-style exact RC-equivariant bidirectional Mamba-2/SSD SSM at all $12$ layers; no sparse attention; no $\RCPLE$.
   \item \textbf{B3 (\texttt{Pure-BiDeltaNet}):} Exact RC-equivariant $\BiGDN$ at all $12$ layers; no sparse attention; no $\RCPLE$.
   \item \textbf{B4 (\texttt{Hybrid-BiDeltaNet-SA}):} 3:1 hybrid macro-block ($3\times \BiGDN + 1\times \BiBSA$, $B=64$, $K=8$); no $\RCPLE$.
-  \item \textbf{B4+ (\texttt{DeltaKmer-InputOnly}):} Identical 3:1 hybrid backbone with \texttt{ple\_injection\_mode="input\_only"}, injecting $\RCPLE$ solely at layer $0$ entry (zero PLE tables in layers $1\dots N-1$) to isolate whether \emph{per-layer} injection outperforms standard input-level $k$-mer augmentation.
+  \item \textbf{B4+ (\ModelName{}-InputOnly):} Identical 3:1 hybrid backbone with \texttt{ple\_injection\_mode="input\_only"}, injecting $\RCPLE$ solely at layer $0$ entry (zero PLE tables in layers $1\dots N-1$) to isolate whether \emph{per-layer} injection outperforms standard input-level $k$-mer augmentation.
   \item \textbf{Ours (\ModelName{}):} 3:1 hybrid macro-block ($3\times \BiGDN + 1\times \BiBSA$) plus \emph{per-layer} leak-free $\RCPLE$ (\texttt{ple\_injection\_mode="per\_layer"}, $k \in \{3, 6\}$, $d_{\mathrm{ple}} = 128$).
 \end{itemize}
 
@@ -430,7 +430,7 @@ Table~\ref{tab:ablation} compares the six iso-active parameter-matched variants 
     B2 & \texttt{Bi-SSM (Caduceus-like)} & \tabOneActiveBtwo{} & \tabOnePleBtwo{} & \tabOneTokensBtwo{} & \tabOneValPplBtwo{} & \underline{\tabOneChrPplBtwo{}} & \tabOneNtMccBtwo{} & \tabOneGbAccBtwo{} & \tabOneThrBtwo{} \\
     B3 & \texttt{Pure-BiDeltaNet} & \tabOneActiveBthree{} & \tabOnePleBthree{} & \tabOneTokensBthree{} & \tabOneValPplBthree{} & \tabOneChrPplBthree{} & \tabOneNtMccBthree{} & \tabOneGbAccBthree{} & \underline{\tabOneThrBthree{}} \\
     B4 & \texttt{Hybrid-BiDeltaNet-SA (3:1)} & \tabOneActiveBfour{} & \tabOnePleBfour{} & \tabOneTokensBfour{} & \underline{\tabOneValPplBfour{}} & \tabOneChrPplBfour{} & \textbf{\tabOneNtMccBfour{}} & \tabOneGbAccBfour{} & \tabOneThrBfour{} \\
-    B4+ & \texttt{DeltaKmer (Input-Only PLE)} & \tabOneActiveInputPle{} & \tabOnePleInputPle{} & \tabOneTokensInputPle{} & \tabOneValPplInputPle{} & \tabOneChrPplInputPle{} & \tabOneNtMccInputPle{} & \tabOneGbAccInputPle{} & \tabOneThrInputPle{} \\
+    B4+ & \ModelName{} (Input-Only PLE) & \tabOneActiveInputPle{} & \tabOnePleInputPle{} & \tabOneTokensInputPle{} & \tabOneValPplInputPle{} & \tabOneChrPplInputPle{} & \tabOneNtMccInputPle{} & \tabOneGbAccInputPle{} & \tabOneThrInputPle{} \\
     \midrule
     \rowcolor{mmHeroTint}
     \textbf{Ours} & \textbf{\ModelName{} (3:1 + Per-Layer $\RCPLE$)} & \tabOneActiveDeltakmer{} & \tabOnePleDeltakmer{} & \tabOneTokensDeltakmer{} & \textbf{\tabOneValPplDeltakmer{}} & \textbf{\tabOneChrPplDeltakmer{}} & \underline{\tabOneNtMccDeltakmer{}} & \tabOneGbAccDeltakmer{} & \tabOneThrDeltakmer{} \\

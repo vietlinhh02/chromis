@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="415" viewBox="0 0 1120 415">
-<title>DeltaKmer Pretraining Convergence &amp; Progressive Context Scaling</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="504" viewBox="0 0 1140 504">
+<title>Chromis Pretraining Convergence &amp; Progressive Context Scaling</title>
 <defs>
 <style>@import url('https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap');</style>
 <marker id="mmArrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M 0 1.4 L 9 5 L 0 8.6 z" fill="#8C8C8C"/></marker>
@@ -7,144 +7,145 @@
 <marker id="mmArrowPle" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M 0 1.4 L 9 5 L 0 8.6 z" fill="#C67B34"/></marker>
 <marker id="mmArrowGdn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M 0 1.4 L 9 5 L 0 8.6 z" fill="#7C56D4"/></marker>
 </defs>
-<rect x="0" y="0" width="1120" height="415" fill="#FFFFFF"/>
-<text x="28.0" y="30.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15.0" font-weight="700" fill="#202226">Pretraining Convergence &amp; Progressive Long-Context Scaling (GRCh38)</text>
-<text x="28.0" y="47.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="10.2" font-weight="400" fill="#6D717E">Iso-active 21.3M six-way ablation (4k bp) and 65.2M DeltaKmer progressive 4k → 16k → 32k bp curriculum</text>
-<line x1="28.0" y1="58.0" x2="1092.0" y2="58.0" stroke="#E6E6EC" stroke-width="0.90"/>
-<rect x="28.0" y="68.0" width="526.0" height="330.0" rx="10.0" fill="#FFFFFF" stroke="#D7D9E2" stroke-width="0.80"/>
-<text x="44.0" y="90.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#202226">(a) Phase 2 Iso-Active Ablation (Val PPL, 4k bp)</text>
-<rect x="400.0" y="76.0" width="140.0" height="19.0" rx="9.5" fill="#FFF2F2" stroke="#E5B0AE" stroke-width="0.85"/>
-<text x="470.0" y="88.9" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="700" fill="#A4312E">chr22 Test #1: 2.3378 PPL</text>
-<line x1="74.0" y1="331.5" x2="539.0" y2="331.5" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="66.0" y="335.0" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="400" fill="#6D717E">2.80</text>
-<line x1="74.0" y1="257.0" x2="539.0" y2="257.0" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="66.0" y="260.5" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="400" fill="#6D717E">3.00</text>
-<line x1="74.0" y1="182.5" x2="539.0" y2="182.5" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="66.0" y="186.0" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="400" fill="#6D717E">3.20</text>
-<line x1="74.0" y1="108.0" x2="539.0" y2="108.0" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="66.0" y="111.5" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="400" fill="#6D717E">3.40</text>
-<line x1="74.0" y1="344.0" x2="539.0" y2="344.0" stroke="#D7D9E2" stroke-width="0.90"/>
-<line x1="74.0" y1="104.0" x2="74.0" y2="344.0" stroke="#D7D9E2" stroke-width="0.90"/>
-<line x1="106.4" y1="344.0" x2="106.4" y2="348.0" stroke="#D7D9E2" stroke-width="0.80"/>
-<text x="106.4" y="361.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="400" fill="#6D717E">66M</text>
-<line x1="243.4" y1="344.0" x2="243.4" y2="348.0" stroke="#D7D9E2" stroke-width="0.80"/>
-<text x="243.4" y="361.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="400" fill="#6D717E">131M</text>
-<line x1="380.2" y1="344.0" x2="380.2" y2="348.0" stroke="#D7D9E2" stroke-width="0.80"/>
-<text x="380.2" y="361.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="400" fill="#6D717E">197M</text>
-<line x1="517.0" y1="344.0" x2="517.0" y2="348.0" stroke="#D7D9E2" stroke-width="0.80"/>
-<text x="517.0" y="361.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="400" fill="#6D717E">262M</text>
-<text x="306.5" y="380.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.6" font-weight="600" fill="#28292D">GRCh38 Training Tokens (bp)</text>
-<text x="44.0" y="224.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.6" font-weight="600" fill="#28292D" transform="rotate(-90.0 44.0 224.0)">Validation Perplexity ↓</text>
-<polyline points="106.4,118.9 243.3,222.1 380.2,287.7 517.1,304.7" fill="none" stroke="#B2B5C0" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5,3"/>
-<circle cx="106.4" cy="118.9" r="2.5" fill="#B2B5C0" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="243.3" cy="222.1" r="2.5" fill="#B2B5C0" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="380.2" cy="287.7" r="2.5" fill="#B2B5C0" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="517.1" cy="304.7" r="2.5" fill="#B2B5C0" stroke="#FFFFFF" stroke-width="1.00"/>
-<polyline points="106.4,220.0 243.3,297.1 380.2,319.4 517.1,329.1" fill="none" stroke="#8E929E" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6,3,1.5,3"/>
-<circle cx="106.4" cy="220.0" r="2.5" fill="#8E929E" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="243.3" cy="297.1" r="2.5" fill="#8E929E" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="380.2" cy="319.4" r="2.5" fill="#8E929E" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="517.1" cy="329.1" r="2.5" fill="#8E929E" stroke="#FFFFFF" stroke-width="1.00"/>
-<polyline points="106.4,220.2 243.3,290.9 380.2,314.2 517.1,324.1" fill="none" stroke="#787A86" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2.5,2.5"/>
-<circle cx="106.4" cy="220.2" r="2.5" fill="#787A86" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="243.3" cy="290.9" r="2.5" fill="#787A86" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="380.2" cy="314.2" r="2.5" fill="#787A86" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="517.1" cy="324.1" r="2.5" fill="#787A86" stroke="#FFFFFF" stroke-width="1.00"/>
-<polyline points="106.4,209.9 243.3,288.8 380.2,312.0 517.1,324.7" fill="none" stroke="#6D717E" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="106.4" cy="209.9" r="2.5" fill="#6D717E" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="243.3" cy="288.8" r="2.5" fill="#6D717E" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="380.2" cy="312.0" r="2.5" fill="#6D717E" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="517.1" cy="324.7" r="2.5" fill="#6D717E" stroke="#FFFFFF" stroke-width="1.00"/>
-<polyline points="106.4,228.6 243.3,292.0 380.2,314.9 517.1,323.7" fill="none" stroke="#4C4E57" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4,2.5"/>
-<circle cx="106.4" cy="228.6" r="2.5" fill="#4C4E57" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="243.3" cy="292.0" r="2.5" fill="#4C4E57" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="380.2" cy="314.9" r="2.5" fill="#4C4E57" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="517.1" cy="323.7" r="2.5" fill="#4C4E57" stroke="#FFFFFF" stroke-width="1.00"/>
-<polyline points="106.4,228.7 243.3,294.6 380.2,314.9 517.1,325.2" fill="none" stroke="#DE4C48" stroke-width="2.60" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="106.4" cy="228.7" r="3.8" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="243.3" cy="294.6" r="3.8" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="380.2" cy="314.9" r="3.8" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="517.1" cy="325.2" r="3.8" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<rect x="251.0" y="110.0" width="276.0" height="106.0" rx="6.0" fill="#FFFFFF" fill-opacity="0.95" stroke="#E6E6EC" stroke-width="0.75"/>
-<line x1="259.0" y1="121.0" x2="277.0" y2="121.0" stroke="#B2B5C0" stroke-width="1.40" stroke-dasharray="5,3"/>
-<circle cx="268.0" cy="121.0" r="2.0" fill="#B2B5C0" stroke="#FFFFFF" stroke-width="1.00"/>
-<text x="283.0" y="124.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#28292D">B1: Dense-BiTransformer  (chr22 2.443)</text>
-<line x1="259.0" y1="137.0" x2="277.0" y2="137.0" stroke="#8E929E" stroke-width="1.40" stroke-dasharray="6,3,1.5,3"/>
-<circle cx="268.0" cy="137.0" r="2.0" fill="#8E929E" stroke="#FFFFFF" stroke-width="1.00"/>
-<text x="283.0" y="140.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#28292D">B2: Bi-SSM (Caduceus-like)  (chr22 2.351)</text>
-<line x1="259.0" y1="153.0" x2="277.0" y2="153.0" stroke="#787A86" stroke-width="1.40" stroke-dasharray="2.5,2.5"/>
-<circle cx="268.0" cy="153.0" r="2.0" fill="#787A86" stroke="#FFFFFF" stroke-width="1.00"/>
-<text x="283.0" y="156.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#28292D">B3: Pure-BiDeltaNet  (chr22 2.359)</text>
-<line x1="259.0" y1="169.0" x2="277.0" y2="169.0" stroke="#6D717E" stroke-width="1.40"/>
-<circle cx="268.0" cy="169.0" r="2.0" fill="#6D717E" stroke="#FFFFFF" stroke-width="1.00"/>
-<text x="283.0" y="172.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#28292D">B4: Hybrid-BiDeltaNet-SA  (chr22 2.359)</text>
-<line x1="259.0" y1="185.0" x2="277.0" y2="185.0" stroke="#4C4E57" stroke-width="1.40" stroke-dasharray="4,2.5"/>
-<circle cx="268.0" cy="185.0" r="2.0" fill="#4C4E57" stroke="#FFFFFF" stroke-width="1.00"/>
-<text x="283.0" y="188.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#28292D">B4+: Input-Only PLE  (chr22 2.356)</text>
-<line x1="259.0" y1="201.0" x2="277.0" y2="201.0" stroke="#DE4C48" stroke-width="2.40"/>
-<circle cx="268.0" cy="201.0" r="2.8" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<text x="283.0" y="204.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="700" fill="#A4312E">DeltaKmer (Ours)  (chr22 2.338)</text>
-<rect x="572.0" y="68.0" width="520.0" height="330.0" rx="10.0" fill="#FFFFFF" stroke="#D7D9E2" stroke-width="0.80"/>
-<text x="588.0" y="90.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#202226">(b) DeltaKmer-60M Progressive Curriculum (4k → 16k → 32k)</text>
-<rect x="938.0" y="76.0" width="140.0" height="19.0" rx="9.5" fill="#FFF2F2" stroke="#E5B0AE" stroke-width="0.85"/>
-<text x="1008.0" y="88.9" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="700" fill="#A4312E">Final 32k Val PPL: 2.4377</text>
-<rect x="626.0" y="104.0" width="224.3" height="240.0" rx="0.0" fill="#FFFFFF" stroke="none" stroke-width="0.80"/>
-<text x="738.1" y="119.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="700" fill="#6D717E">Stage 1 (4k)</text>
-<rect x="850.3" y="104.0" width="124.6" height="240.0" rx="0.0" fill="#F8F9FB" stroke="none" stroke-width="0.80"/>
-<line x1="850.3" y1="104.0" x2="850.3" y2="344.0" stroke="#D7D9E2" stroke-width="0.90" stroke-dasharray="4,3"/>
-<text x="912.5" y="119.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="700" fill="#6D717E">Stage 2 (16k)</text>
-<rect x="974.8" y="104.0" width="79.7" height="240.0" rx="0.0" fill="#FFF2F2" stroke="none" stroke-width="0.80"/>
-<line x1="974.8" y1="104.0" x2="974.8" y2="344.0" stroke="#E5B0AE" stroke-width="0.90" stroke-dasharray="4,3"/>
-<text x="1014.7" y="119.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="700" fill="#A4312E">Stage 3 (32k)</text>
-<line x1="626.0" y1="337.3" x2="1076.0" y2="337.3" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="618.0" y="340.8" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="400" fill="#6D717E">2.40</text>
-<line x1="626.0" y1="277.2" x2="1076.0" y2="277.2" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="618.0" y="280.7" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="400" fill="#6D717E">2.60</text>
-<line x1="626.0" y1="217.2" x2="1076.0" y2="217.2" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="618.0" y="220.7" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="400" fill="#6D717E">2.80</text>
-<line x1="626.0" y1="157.1" x2="1076.0" y2="157.1" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="618.0" y="160.6" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="400" fill="#6D717E">3.00</text>
-<line x1="626.0" y1="97.0" x2="1076.0" y2="97.0" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="618.0" y="100.5" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="400" fill="#6D717E">3.20</text>
-<line x1="626.0" y1="344.0" x2="1076.0" y2="344.0" stroke="#D7D9E2" stroke-width="0.90"/>
-<line x1="626.0" y1="104.0" x2="626.0" y2="344.0" stroke="#D7D9E2" stroke-width="0.90"/>
-<line x1="626.0" y1="344.0" x2="626.0" y2="348.0" stroke="#D7D9E2" stroke-width="0.80"/>
-<text x="626.0" y="361.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="400" fill="#6D717E">0M</text>
-<line x1="721.1" y1="344.0" x2="721.1" y2="348.0" stroke="#D7D9E2" stroke-width="0.80"/>
-<text x="721.1" y="361.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="400" fill="#6D717E">250M</text>
-<line x1="816.1" y1="344.0" x2="816.1" y2="348.0" stroke="#D7D9E2" stroke-width="0.80"/>
-<text x="816.1" y="361.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="400" fill="#6D717E">500M</text>
-<line x1="911.2" y1="344.0" x2="911.2" y2="348.0" stroke="#D7D9E2" stroke-width="0.80"/>
-<text x="911.2" y="361.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="400" fill="#6D717E">750M</text>
-<line x1="1006.2" y1="344.0" x2="1006.2" y2="348.0" stroke="#D7D9E2" stroke-width="0.80"/>
-<text x="1006.2" y="361.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="400" fill="#6D717E">1.00B</text>
-<line x1="1101.3" y1="344.0" x2="1101.3" y2="348.0" stroke="#D7D9E2" stroke-width="0.80"/>
-<text x="1101.3" y="361.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="400" fill="#6D717E">1.25B</text>
-<text x="851.0" y="380.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.6" font-weight="600" fill="#28292D">Cumulative GRCh38 Tokens (bp)</text>
-<polygon points="650.9,344.0 650.9,128.0 675.8,187.1 700.8,208.2 725.7,218.7 750.6,229.5 775.5,237.7 800.4,243.1 825.3,247.3 850.3,249.8 875.2,255.3 900.1,260.2 925.0,266.4 949.9,269.3 974.8,271.9 994.8,320.7 1014.7,323.0 1034.6,324.5 1054.6,326.0 1054.6,344.0" fill="#DE4C48" fill-opacity="0.07" stroke="none"/>
-<polyline points="650.9,128.0 675.8,187.1 700.8,208.2 725.7,218.7 750.6,229.5 775.5,237.7 800.4,243.1 825.3,247.3 850.3,249.8 875.2,255.3 900.1,260.2 925.0,266.4 949.9,269.3 974.8,271.9 994.8,320.7 1014.7,323.0 1034.6,324.5 1054.6,326.0" fill="none" stroke="#DE4C48" stroke-width="2.50" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="850.3" cy="249.8" r="4.0" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<text x="846.3" y="240.8" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="700" fill="#A4312E">2.691</text>
-<circle cx="974.8" cy="271.9" r="4.0" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<text x="970.8" y="262.9" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="700" fill="#A4312E">2.618</text>
-<circle cx="1054.6" cy="326.0" r="4.0" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<text x="1050.6" y="317.0" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="700" fill="#A4312E">2.438</text>
-<circle cx="650.9" cy="128.0" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="675.8" cy="187.1" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="700.8" cy="208.2" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="725.7" cy="218.7" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="750.6" cy="229.5" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="775.5" cy="237.7" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="800.4" cy="243.1" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="825.3" cy="247.3" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="850.3" cy="249.8" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="875.2" cy="255.3" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="900.1" cy="260.2" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="925.0" cy="266.4" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="949.9" cy="269.3" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="974.8" cy="271.9" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="994.8" cy="320.7" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="1014.7" cy="323.0" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="1034.6" cy="324.5" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="1054.6" cy="326.0" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
+<rect x="0" y="0" width="1140" height="504" fill="#FFFFFF"/>
+<text x="28.0" y="34.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="17.0" font-weight="700" fill="#202226">Pretraining Convergence &amp; Progressive Long-Context Scaling (GRCh38)</text>
+<text x="28.0" y="54.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="11.0" font-weight="400" fill="#6D717E">Iso-active 21.3M six-way ablation (4k bp) and 65.2M Chromis progressive 4k → 16k → 32k bp curriculum</text>
+<line x1="28.0" y1="66.0" x2="1112.0" y2="66.0" stroke="#E6E6EC" stroke-width="0.90"/>
+<rect x="28.0" y="78.0" width="534.0" height="408.0" rx="10.0" fill="#FFFFFF" stroke="#D7D9E2" stroke-width="0.85"/>
+<text x="46.0" y="102.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="12.0" font-weight="700" fill="#202226">(a) Phase 2 Iso-Active Ablation (Val PPL, 4k bp)</text>
+<rect x="46.0" y="112.0" width="248.0" height="22.0" rx="11.0" fill="#FFF2F2" stroke="#E5B0AE" stroke-width="0.85"/>
+<text x="170.0" y="126.7" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.6" font-weight="700" fill="#A4312E">Held-out chr22 Test #1: 2.3378 PPL</text>
+<line x1="86.0" y1="347.3" x2="542.0" y2="347.3" stroke="#E6E6EC" stroke-width="0.70"/>
+<text x="78.0" y="350.8" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.2" font-weight="400" fill="#6D717E">2.80</text>
+<line x1="86.0" y1="283.3" x2="542.0" y2="283.3" stroke="#E6E6EC" stroke-width="0.70"/>
+<text x="78.0" y="286.8" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.2" font-weight="400" fill="#6D717E">3.00</text>
+<line x1="86.0" y1="219.4" x2="542.0" y2="219.4" stroke="#E6E6EC" stroke-width="0.70"/>
+<text x="78.0" y="222.9" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.2" font-weight="400" fill="#6D717E">3.20</text>
+<line x1="86.0" y1="155.5" x2="542.0" y2="155.5" stroke="#E6E6EC" stroke-width="0.70"/>
+<text x="78.0" y="159.0" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.2" font-weight="400" fill="#6D717E">3.40</text>
+<line x1="86.0" y1="358.0" x2="542.0" y2="358.0" stroke="#D7D9E2" stroke-width="0.90"/>
+<line x1="86.0" y1="152.0" x2="86.0" y2="358.0" stroke="#D7D9E2" stroke-width="0.90"/>
+<line x1="117.7" y1="358.0" x2="117.7" y2="362.0" stroke="#D7D9E2" stroke-width="0.80"/>
+<text x="117.7" y="376.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.2" font-weight="400" fill="#6D717E">66M</text>
+<line x1="252.1" y1="358.0" x2="252.1" y2="362.0" stroke="#D7D9E2" stroke-width="0.80"/>
+<text x="252.1" y="376.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.2" font-weight="400" fill="#6D717E">131M</text>
+<line x1="386.3" y1="358.0" x2="386.3" y2="362.0" stroke="#D7D9E2" stroke-width="0.80"/>
+<text x="386.3" y="376.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.2" font-weight="400" fill="#6D717E">197M</text>
+<line x1="520.4" y1="358.0" x2="520.4" y2="362.0" stroke="#D7D9E2" stroke-width="0.80"/>
+<text x="520.4" y="376.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.2" font-weight="400" fill="#6D717E">262M</text>
+<text x="314.0" y="396.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.8" font-weight="600" fill="#28292D">GRCh38 Training Tokens (bp)</text>
+<text x="46.0" y="255.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.8" font-weight="600" fill="#28292D" transform="rotate(-90.0 46.0 255.0)">Validation Perplexity ↓</text>
+<polyline points="117.8,164.8 252.1,253.4 386.3,309.7 520.5,324.2" fill="none" stroke="#B2B5C0" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5,3"/>
+<circle cx="117.8" cy="164.8" r="2.6" fill="#B2B5C0" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="252.1" cy="253.4" r="2.6" fill="#B2B5C0" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="386.3" cy="309.7" r="2.6" fill="#B2B5C0" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="520.5" cy="324.2" r="2.6" fill="#B2B5C0" stroke="#FFFFFF" stroke-width="1.00"/>
+<polyline points="117.8,251.6 252.1,317.8 386.3,336.9 520.5,345.2" fill="none" stroke="#8E929E" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6,3,1.5,3"/>
+<circle cx="117.8" cy="251.6" r="2.6" fill="#8E929E" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="252.1" cy="317.8" r="2.6" fill="#8E929E" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="386.3" cy="336.9" r="2.6" fill="#8E929E" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="520.5" cy="345.2" r="2.6" fill="#8E929E" stroke="#FFFFFF" stroke-width="1.00"/>
+<polyline points="117.8,251.8 252.1,312.4 386.3,332.4 520.5,340.9" fill="none" stroke="#787A86" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2.5,2.5"/>
+<circle cx="117.8" cy="251.8" r="2.6" fill="#787A86" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="252.1" cy="312.4" r="2.6" fill="#787A86" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="386.3" cy="332.4" r="2.6" fill="#787A86" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="520.5" cy="340.9" r="2.6" fill="#787A86" stroke="#FFFFFF" stroke-width="1.00"/>
+<polyline points="117.8,242.9 252.1,310.6 386.3,330.6 520.5,341.4" fill="none" stroke="#6D717E" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="117.8" cy="242.9" r="2.6" fill="#6D717E" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="252.1" cy="310.6" r="2.6" fill="#6D717E" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="386.3" cy="330.6" r="2.6" fill="#6D717E" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="520.5" cy="341.4" r="2.6" fill="#6D717E" stroke="#FFFFFF" stroke-width="1.00"/>
+<polyline points="117.8,259.0 252.1,313.4 386.3,333.0 520.5,340.5" fill="none" stroke="#4C4E57" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4,2.5"/>
+<circle cx="117.8" cy="259.0" r="2.6" fill="#4C4E57" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="252.1" cy="313.4" r="2.6" fill="#4C4E57" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="386.3" cy="333.0" r="2.6" fill="#4C4E57" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="520.5" cy="340.5" r="2.6" fill="#4C4E57" stroke="#FFFFFF" stroke-width="1.00"/>
+<polyline points="117.8,259.0 252.1,315.6 386.3,333.0 520.5,341.9" fill="none" stroke="#DE4C48" stroke-width="2.60" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="117.8" cy="259.0" r="3.8" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="252.1" cy="315.6" r="3.8" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="386.3" cy="333.0" r="3.8" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="520.5" cy="341.9" r="3.8" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
+<rect x="44.0" y="412.0" width="502.0" height="62.0" rx="7.0" fill="#FFFFFF" stroke="#E6E6EC" stroke-width="0.85"/>
+<line x1="56.0" y1="427.0" x2="72.0" y2="427.0" stroke="#B2B5C0" stroke-width="1.50" stroke-dasharray="5,3"/>
+<circle cx="64.0" cy="427.0" r="2.0" fill="#B2B5C0" stroke="#FFFFFF" stroke-width="1.00"/>
+<text x="78.0" y="430.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="500" fill="#28292D">B1: Dense-BiTransformer (2.443)</text>
+<line x1="304.0" y1="427.0" x2="320.0" y2="427.0" stroke="#8E929E" stroke-width="1.50" stroke-dasharray="6,3,1.5,3"/>
+<circle cx="312.0" cy="427.0" r="2.0" fill="#8E929E" stroke="#FFFFFF" stroke-width="1.00"/>
+<text x="326.0" y="430.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="500" fill="#28292D">B2: Bi-SSM (Caduceus-like) (2.351)</text>
+<line x1="56.0" y1="445.0" x2="72.0" y2="445.0" stroke="#787A86" stroke-width="1.50" stroke-dasharray="2.5,2.5"/>
+<circle cx="64.0" cy="445.0" r="2.0" fill="#787A86" stroke="#FFFFFF" stroke-width="1.00"/>
+<text x="78.0" y="448.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="500" fill="#28292D">B3: Pure-BiDeltaNet (2.359)</text>
+<line x1="304.0" y1="445.0" x2="320.0" y2="445.0" stroke="#6D717E" stroke-width="1.50"/>
+<circle cx="312.0" cy="445.0" r="2.0" fill="#6D717E" stroke="#FFFFFF" stroke-width="1.00"/>
+<text x="326.0" y="448.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="500" fill="#28292D">B4: Hybrid-BiDeltaNet-SA (2.359)</text>
+<line x1="56.0" y1="463.0" x2="72.0" y2="463.0" stroke="#4C4E57" stroke-width="1.50" stroke-dasharray="4,2.5"/>
+<circle cx="64.0" cy="463.0" r="2.0" fill="#4C4E57" stroke="#FFFFFF" stroke-width="1.00"/>
+<text x="78.0" y="466.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="500" fill="#28292D">B4+: Input-Only PLE (2.356)</text>
+<line x1="304.0" y1="463.0" x2="320.0" y2="463.0" stroke="#DE4C48" stroke-width="2.40"/>
+<circle cx="312.0" cy="463.0" r="2.8" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
+<text x="326.0" y="466.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="700" fill="#A4312E">Chromis (Ours) (2.338)</text>
+<rect x="578.0" y="78.0" width="534.0" height="408.0" rx="10.0" fill="#FFFFFF" stroke="#D7D9E2" stroke-width="0.85"/>
+<text x="596.0" y="102.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="12.0" font-weight="700" fill="#202226">(b) Chromis-60M Progressive Curriculum (4k → 16k → 32k)</text>
+<rect x="596.0" y="112.0" width="267.5" height="22.0" rx="11.0" fill="#FFF2F2" stroke="#E5B0AE" stroke-width="0.85"/>
+<text x="729.8" y="126.7" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.6" font-weight="700" fill="#A4312E">Final 32k Val PPL: 2.4377 (Zero NaNs)</text>
+<rect x="636.0" y="152.0" width="227.2" height="206.0" rx="0.0" fill="#FFFFFF" stroke="none" stroke-width="0.80"/>
+<text x="749.6" y="170.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="700" fill="#6D717E" paint-order="stroke" stroke="#FFFFFF" stroke-width="3.4" stroke-linejoin="round">Stage 1 (4k)</text>
+<rect x="863.2" y="152.0" width="126.2" height="206.0" rx="0.0" fill="#F8F9FB" stroke="none" stroke-width="0.80"/>
+<line x1="863.2" y1="152.0" x2="863.2" y2="358.0" stroke="#D7D9E2" stroke-width="0.90" stroke-dasharray="4,3"/>
+<text x="926.4" y="170.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="700" fill="#6D717E" paint-order="stroke" stroke="#FFFFFF" stroke-width="3.4" stroke-linejoin="round">Stage 2 (16k)</text>
+<rect x="989.5" y="152.0" width="80.8" height="206.0" rx="0.0" fill="#FFF2F2" stroke="none" stroke-width="0.80"/>
+<line x1="989.5" y1="152.0" x2="989.5" y2="358.0" stroke="#E5B0AE" stroke-width="0.90" stroke-dasharray="4,3"/>
+<text x="1029.9" y="170.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="700" fill="#A4312E" paint-order="stroke" stroke="#FFFFFF" stroke-width="3.4" stroke-linejoin="round">Stage 3 (32k)</text>
+<line x1="636.0" y1="352.3" x2="1092.0" y2="352.3" stroke="#E6E6EC" stroke-width="0.70"/>
+<text x="628.0" y="355.8" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.2" font-weight="400" fill="#6D717E">2.40</text>
+<line x1="636.0" y1="300.7" x2="1092.0" y2="300.7" stroke="#E6E6EC" stroke-width="0.70"/>
+<text x="628.0" y="304.2" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.2" font-weight="400" fill="#6D717E">2.60</text>
+<line x1="636.0" y1="249.1" x2="1092.0" y2="249.1" stroke="#E6E6EC" stroke-width="0.70"/>
+<text x="628.0" y="252.6" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.2" font-weight="400" fill="#6D717E">2.80</text>
+<line x1="636.0" y1="197.6" x2="1092.0" y2="197.6" stroke="#E6E6EC" stroke-width="0.70"/>
+<text x="628.0" y="201.1" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.2" font-weight="400" fill="#6D717E">3.00</text>
+<line x1="636.0" y1="146.0" x2="1092.0" y2="146.0" stroke="#E6E6EC" stroke-width="0.70"/>
+<text x="628.0" y="149.5" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.2" font-weight="400" fill="#6D717E">3.20</text>
+<line x1="636.0" y1="358.0" x2="1092.0" y2="358.0" stroke="#D7D9E2" stroke-width="0.90"/>
+<line x1="636.0" y1="152.0" x2="636.0" y2="358.0" stroke="#D7D9E2" stroke-width="0.90"/>
+<line x1="636.0" y1="358.0" x2="636.0" y2="362.0" stroke="#D7D9E2" stroke-width="0.80"/>
+<text x="636.0" y="376.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.2" font-weight="400" fill="#6D717E">0M</text>
+<line x1="732.3" y1="358.0" x2="732.3" y2="362.0" stroke="#D7D9E2" stroke-width="0.80"/>
+<text x="732.3" y="376.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.2" font-weight="400" fill="#6D717E">250M</text>
+<line x1="828.6" y1="358.0" x2="828.6" y2="362.0" stroke="#D7D9E2" stroke-width="0.80"/>
+<text x="828.6" y="376.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.2" font-weight="400" fill="#6D717E">500M</text>
+<line x1="925.0" y1="358.0" x2="925.0" y2="362.0" stroke="#D7D9E2" stroke-width="0.80"/>
+<text x="925.0" y="376.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.2" font-weight="400" fill="#6D717E">750M</text>
+<line x1="1021.3" y1="358.0" x2="1021.3" y2="362.0" stroke="#D7D9E2" stroke-width="0.80"/>
+<text x="1021.3" y="376.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.2" font-weight="400" fill="#6D717E">1.00B</text>
+<text x="864.0" y="396.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.8" font-weight="600" fill="#28292D">Cumulative GRCh38 Tokens (bp)</text>
+<polygon points="661.2,358.0 661.2,172.6 686.5,223.4 711.7,241.5 737.0,250.5 762.2,259.8 787.5,266.8 812.7,271.4 838.0,275.0 863.2,277.2 888.5,281.9 913.7,286.1 939.0,291.4 964.2,293.9 989.5,296.1 1009.7,338.0 1029.9,340.0 1050.1,341.3 1070.3,342.5 1070.3,358.0" fill="#DE4C48" fill-opacity="0.07" stroke="none"/>
+<polyline points="661.2,172.6 686.5,223.4 711.7,241.5 737.0,250.5 762.2,259.8 787.5,266.8 812.7,271.4 838.0,275.0 863.2,277.2 888.5,281.9 913.7,286.1 939.0,291.4 964.2,293.9 989.5,296.1 1009.7,338.0 1029.9,340.0 1050.1,341.3 1070.3,342.5" fill="none" stroke="#DE4C48" stroke-width="2.60" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="863.2" cy="277.2" r="4.2" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
+<text x="857.2" y="267.2" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="700" fill="#A4312E" paint-order="stroke" stroke="#FFFFFF" stroke-width="3.4" stroke-linejoin="round">2.691</text>
+<circle cx="989.5" cy="296.1" r="4.2" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
+<text x="983.5" y="286.1" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="700" fill="#A4312E" paint-order="stroke" stroke="#FFFFFF" stroke-width="3.4" stroke-linejoin="round">2.618</text>
+<circle cx="1070.3" cy="342.5" r="4.2" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
+<text x="1064.3" y="332.5" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="700" fill="#A4312E" paint-order="stroke" stroke="#FFFFFF" stroke-width="3.4" stroke-linejoin="round">2.438</text>
+<circle cx="661.2" cy="172.6" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="686.5" cy="223.4" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="711.7" cy="241.5" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="737.0" cy="250.5" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="762.2" cy="259.8" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="787.5" cy="266.8" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="812.7" cy="271.4" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="838.0" cy="275.0" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="863.2" cy="277.2" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="888.5" cy="281.9" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="913.7" cy="286.1" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="939.0" cy="291.4" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="964.2" cy="293.9" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="989.5" cy="296.1" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="1009.7" cy="338.0" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="1029.9" cy="340.0" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="1050.1" cy="341.3" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
+<circle cx="1070.3" cy="342.5" r="2.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
+<rect x="594.0" y="412.0" width="502.0" height="62.0" rx="7.0" fill="#FFF2F2" stroke="#F0C9C8" stroke-width="0.85"/>
+<text x="608.0" y="434.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.2" font-weight="700" fill="#A4312E">Stage transitions: 4k (589.8M bp) → 16k (327.7M bp) → 32k (209.7M bp)</text>
+<text x="608.0" y="456.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="400" fill="#28292D">Flat A100 VRAM (11.22 → 11.82 GB) · Monotonic val PPL drop across every stage</text>
 </svg>
