@@ -39,3 +39,4 @@ timestamp_utc,phase,run_id,gpu,minutes,rate_units_per_hr,estimated_units,status,
 2026-12-10T17:11:14Z,phase4,eval_phase4_p2_l4_orphan_cleanup,L4,3.0,5.00,0.25,failed,Evaluator attempt-2 L4 orphan cleanup before batch3
 2026-12-10T19:15:06Z,phase4,p4_vep_probe_sota_a100,A100,241.4,13.00,52.30,completed,"Completed SOTA vep_probe for ntv2_50m, dnabert2_117m, hyenadna_32k; hit ~4h auto-stop during caduceus_ps_131k pure-PyTorch mamba shim (L=1024 alone took 3732s); balance [redacted] incl L4"
 2026-12-10T19:21:32Z,phase3,phase3a_ext_s4a_p1,A100,182.0,13.00,39.43,completed,"compute-account: trainer-2 DeltaKmer-60M-ext Stage 4A Session 1 (0->1250, 4k bp, val_ppl 2.6716->2.6462; compute-account real delta 27.78u, balance [redacted])"
+2026-12-10T20:05:01Z,phase4,p4_vep_probe_cad_orphan,A100,7.5,13.00,1.62,failed,Orphan A100 created when bash timeout 240 killed colab new mid-alloc; terminated cleanly (real delta incl L4: 1.74u)
