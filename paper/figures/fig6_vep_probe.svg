@@ -1,42 +1,43 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1180" height="425" viewBox="0 0 1180 425">
 <title>Supervised Long-Context VEP Probe Scaling (1k-32k bp &amp; TSS Distance)</title>
 <defs>
+<style>@import url('https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap');</style>
 <marker id="mmArrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M 0 1.4 L 9 5 L 0 8.6 z" fill="#8C8C8C"/></marker>
 <marker id="mmArrowHero" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M 0 1.4 L 9 5 L 0 8.6 z" fill="#DE4C48"/></marker>
 <marker id="mmArrowPle" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M 0 1.4 L 9 5 L 0 8.6 z" fill="#C67B34"/></marker>
 <marker id="mmArrowGdn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M 0 1.4 L 9 5 L 0 8.6 z" fill="#7C56D4"/></marker>
 </defs>
 <rect x="0" y="0" width="1180" height="425" fill="#FFFFFF"/>
-<text x="28.0" y="30.0" text-anchor="start" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="15.0" font-weight="700" fill="#202226">Long-Context Biological Utility: Supervised VEP Linear Probe (1k–32k bp)</text>
-<text x="28.0" y="47.0" text-anchor="start" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="10.2" font-weight="400" fill="#6D717E">Official chromosome-disjoint LRB splits (4,000 train / 1,000 val / 1,000 test, 0 ref mismatches, 3 seeds)</text>
+<text x="28.0" y="30.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15.0" font-weight="700" fill="#202226">Long-Context Biological Utility: Supervised VEP Linear Probe (1k–32k bp)</text>
+<text x="28.0" y="47.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="10.2" font-weight="400" fill="#6D717E">Official chromosome-disjoint LRB splits (4,000 train / 1,000 val / 1,000 test, 0 ref mismatches, 3 seeds)</text>
 <line x1="28.0" y1="58.0" x2="1152.0" y2="58.0" stroke="#E6E6EC" stroke-width="0.90"/>
 <rect x="28.0" y="68.0" width="366.0" height="338.0" rx="10.0" fill="#FFFFFF" stroke="#D7D9E2" stroke-width="0.80"/>
-<text x="44.0" y="90.0" text-anchor="start" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="11.0" font-weight="700" fill="#202226">(a) ClinVar Pathogenic Coding (1k–32k)</text>
+<text x="44.0" y="90.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="11.0" font-weight="700" fill="#202226">(a) ClinVar Pathogenic Coding (1k–32k)</text>
 <rect x="225.6" y="76.0" width="156.4" height="19.0" rx="9.5" fill="#FFF2F2" stroke="#E5B0AE" stroke-width="0.85"/>
-<text x="303.8" y="88.9" text-anchor="middle" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.2" font-weight="700" fill="#A4312E">+1.57 pp @ 16k · AUPRC +2.24 pp</text>
+<text x="303.8" y="88.9" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.2" font-weight="700" fill="#A4312E">+1.57 pp @ 16k · AUPRC +2.24 pp</text>
 <line x1="80.0" y1="328.0" x2="374.0" y2="328.0" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="74.0" y="331.2" text-anchor="end" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.56</text>
+<text x="74.0" y="331.2" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.56</text>
 <line x1="80.0" y1="275.0" x2="374.0" y2="275.0" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="74.0" y="278.2" text-anchor="end" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.60</text>
+<text x="74.0" y="278.2" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.60</text>
 <line x1="80.0" y1="222.0" x2="374.0" y2="222.0" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="74.0" y="225.2" text-anchor="end" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.64</text>
+<text x="74.0" y="225.2" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.64</text>
 <line x1="80.0" y1="169.0" x2="374.0" y2="169.0" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="74.0" y="172.2" text-anchor="end" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.68</text>
+<text x="74.0" y="172.2" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.68</text>
 <line x1="80.0" y1="116.0" x2="374.0" y2="116.0" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="74.0" y="119.2" text-anchor="end" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.72</text>
+<text x="74.0" y="119.2" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.72</text>
 <line x1="80.0" y1="328.0" x2="374.0" y2="328.0" stroke="#D7D9E2" stroke-width="0.90"/>
 <line x1="80.0" y1="116.0" x2="80.0" y2="328.0" stroke="#D7D9E2" stroke-width="0.90"/>
-<text x="80.0" y="343.0" text-anchor="middle" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#6D717E">1k</text>
-<text x="197.6" y="343.0" text-anchor="middle" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#6D717E">4k</text>
-<text x="315.2" y="343.0" text-anchor="middle" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#6D717E">16k</text>
-<text x="374.0" y="343.0" text-anchor="middle" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#6D717E">32k</text>
-<text x="227.0" y="361.0" text-anchor="middle" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="9.2" font-weight="600" fill="#28292D">Context Length (bp)</text>
+<text x="80.0" y="343.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#6D717E">1k</text>
+<text x="197.6" y="343.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#6D717E">4k</text>
+<text x="315.2" y="343.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#6D717E">16k</text>
+<text x="374.0" y="343.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#6D717E">32k</text>
+<text x="227.0" y="361.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.2" font-weight="600" fill="#28292D">Context Length (bp)</text>
 <polyline points="80.0,262.0 197.6,146.1" fill="none" stroke="#8E929E" stroke-width="1.50" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4,2.5"/>
 <circle cx="80.0" cy="262.0" r="2.8" fill="#8E929E" stroke="#FFFFFF" stroke-width="1.00"/>
 <circle cx="197.6" cy="146.1" r="2.8" fill="#8E929E" stroke="#FFFFFF" stroke-width="1.00"/>
 <line x1="311.2" y1="142.1" x2="319.2" y2="150.1" stroke="#6D717E" stroke-width="1.60"/>
 <line x1="311.2" y1="150.1" x2="319.2" y2="142.1" stroke="#6D717E" stroke-width="1.60"/>
-<text x="321.2" y="149.1" text-anchor="start" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="7.8" font-weight="400" fill="#6D717E">NTv2-50M MaxLen</text>
+<text x="321.2" y="149.1" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="7.8" font-weight="400" fill="#6D717E">NTv2-50M MaxLen</text>
 <polyline points="80.0,203.1 197.6,196.0 315.2,182.3 374.0,191.3" fill="none" stroke="#DE4C48" stroke-width="2.50" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="80.0" cy="203.1" r="3.8" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
 <circle cx="197.6" cy="196.0" r="3.8" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
@@ -47,91 +48,91 @@
 <circle cx="197.6" cy="293.0" r="3.0" fill="#A4312E" stroke="#FFFFFF" stroke-width="1.00"/>
 <circle cx="315.2" cy="286.6" r="3.0" fill="#A4312E" stroke="#FFFFFF" stroke-width="1.00"/>
 <circle cx="374.0" cy="271.0" r="3.0" fill="#A4312E" stroke="#FFFFFF" stroke-width="1.00"/>
-<text x="370.0" y="284.0" text-anchor="end" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.0" font-weight="700" fill="#A4312E">AUPRC 0.603</text>
+<text x="370.0" y="284.0" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.0" font-weight="700" fill="#A4312E">AUPRC 0.603</text>
 <line x1="44.0" y1="382.0" x2="60.0" y2="382.0" stroke="#DE4C48" stroke-width="2.40"/>
-<text x="65.0" y="385.0" text-anchor="start" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.2" font-weight="700" fill="#A4312E">DeltaKmer AUROC</text>
+<text x="65.0" y="385.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.2" font-weight="700" fill="#A4312E">DeltaKmer AUROC</text>
 <line x1="164.0" y1="382.0" x2="180.0" y2="382.0" stroke="#E5B0AE" stroke-width="2.00" stroke-dasharray="3,2"/>
-<text x="185.0" y="385.0" text-anchor="start" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.2" font-weight="400" fill="#A4312E">AUPRC</text>
+<text x="185.0" y="385.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.2" font-weight="400" fill="#A4312E">AUPRC</text>
 <line x1="236.0" y1="382.0" x2="252.0" y2="382.0" stroke="#8E929E" stroke-width="1.60" stroke-dasharray="4,2.5"/>
-<text x="257.0" y="385.0" text-anchor="start" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.2" font-weight="400" fill="#6D717E">NTv2-50M (42.2% flip)</text>
+<text x="257.0" y="385.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.2" font-weight="400" fill="#6D717E">NTv2-50M (42.2% flip)</text>
 <rect x="406.0" y="68.0" width="366.0" height="338.0" rx="10.0" fill="#FFFFFF" stroke="#D7D9E2" stroke-width="0.80"/>
-<text x="422.0" y="90.0" text-anchor="start" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="11.0" font-weight="700" fill="#202226">(b) Causal eQTL Probe (1k–32k)</text>
+<text x="422.0" y="90.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="11.0" font-weight="700" fill="#202226">(b) Causal eQTL Probe (1k–32k)</text>
 <rect x="634.4" y="76.0" width="125.6" height="19.0" rx="9.5" fill="#FFF2F2" stroke="#E5B0AE" stroke-width="0.85"/>
-<text x="697.2" y="88.9" text-anchor="middle" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.3" font-weight="700" fill="#A4312E">0.00–0.03% Flip vs 24.9%</text>
+<text x="697.2" y="88.9" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.3" font-weight="700" fill="#A4312E">0.00–0.03% Flip vs 24.9%</text>
 <line x1="458.0" y1="328.0" x2="752.0" y2="328.0" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="452.0" y="331.2" text-anchor="end" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.65</text>
+<text x="452.0" y="331.2" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.65</text>
 <line x1="458.0" y1="275.0" x2="752.0" y2="275.0" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="452.0" y="278.2" text-anchor="end" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.67</text>
+<text x="452.0" y="278.2" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.67</text>
 <line x1="458.0" y1="222.0" x2="752.0" y2="222.0" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="452.0" y="225.2" text-anchor="end" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.69</text>
+<text x="452.0" y="225.2" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.69</text>
 <line x1="458.0" y1="169.0" x2="752.0" y2="169.0" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="452.0" y="172.2" text-anchor="end" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.71</text>
+<text x="452.0" y="172.2" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.71</text>
 <line x1="458.0" y1="116.0" x2="752.0" y2="116.0" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="452.0" y="119.2" text-anchor="end" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.73</text>
+<text x="452.0" y="119.2" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.73</text>
 <line x1="458.0" y1="328.0" x2="752.0" y2="328.0" stroke="#D7D9E2" stroke-width="0.90"/>
 <line x1="458.0" y1="116.0" x2="458.0" y2="328.0" stroke="#D7D9E2" stroke-width="0.90"/>
-<text x="458.0" y="343.0" text-anchor="middle" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#6D717E">1k</text>
-<text x="575.6" y="343.0" text-anchor="middle" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#6D717E">4k</text>
-<text x="693.2" y="343.0" text-anchor="middle" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#6D717E">16k</text>
-<text x="752.0" y="343.0" text-anchor="middle" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#6D717E">32k</text>
-<text x="605.0" y="361.0" text-anchor="middle" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="9.2" font-weight="600" fill="#28292D">Context Length (bp)</text>
+<text x="458.0" y="343.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#6D717E">1k</text>
+<text x="575.6" y="343.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#6D717E">4k</text>
+<text x="693.2" y="343.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#6D717E">16k</text>
+<text x="752.0" y="343.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#6D717E">32k</text>
+<text x="605.0" y="361.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.2" font-weight="600" fill="#28292D">Context Length (bp)</text>
 <polyline points="458.0,237.4 575.6,173.2" fill="none" stroke="#8E929E" stroke-width="1.50" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4,2.5"/>
 <circle cx="458.0" cy="237.4" r="2.8" fill="#8E929E" stroke="#FFFFFF" stroke-width="1.00"/>
 <circle cx="575.6" cy="173.2" r="2.8" fill="#8E929E" stroke="#FFFFFF" stroke-width="1.00"/>
 <line x1="689.2" y1="169.2" x2="697.2" y2="177.2" stroke="#6D717E" stroke-width="1.60"/>
 <line x1="689.2" y1="177.2" x2="697.2" y2="169.2" stroke="#6D717E" stroke-width="1.60"/>
-<text x="699.2" y="176.2" text-anchor="start" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="7.8" font-weight="400" fill="#6D717E">NTv2-50M MaxLen</text>
+<text x="699.2" y="176.2" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="7.8" font-weight="400" fill="#6D717E">NTv2-50M MaxLen</text>
 <polyline points="458.0,210.2 575.6,222.8 693.2,229.8 752.0,234.4" fill="none" stroke="#DE4C48" stroke-width="2.50" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="458.0" cy="210.2" r="3.8" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
 <circle cx="575.6" cy="222.8" r="3.8" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
 <circle cx="693.2" cy="229.8" r="3.8" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
 <circle cx="752.0" cy="234.4" r="3.8" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<text x="462.0" y="201.2" text-anchor="start" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.3" font-weight="700" fill="#A4312E">0.694</text>
-<text x="748.0" y="225.4" text-anchor="end" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.3" font-weight="700" fill="#A4312E">0.685</text>
-<text x="422.0" y="385.0" text-anchor="start" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.2" font-weight="400" fill="#6D717E">Beats NTv2 @ 1k (0.694 vs 0.684); NTv2 fails &gt;4k &amp; flips 19.8–24.9%</text>
+<text x="462.0" y="201.2" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.3" font-weight="700" fill="#A4312E">0.694</text>
+<text x="748.0" y="225.4" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.3" font-weight="700" fill="#A4312E">0.685</text>
+<text x="422.0" y="385.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.2" font-weight="400" fill="#6D717E">Beats NTv2 @ 1k (0.694 vs 0.684); NTv2 fails &gt;4k &amp; flips 19.8–24.9%</text>
 <rect x="784.0" y="68.0" width="368.0" height="338.0" rx="10.0" fill="#FFFFFF" stroke="#D7D9E2" stroke-width="0.80"/>
-<text x="800.0" y="90.0" text-anchor="start" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="11.0" font-weight="700" fill="#202226">(c) DeltaKmer-60M eQTL by TSS Distance</text>
+<text x="800.0" y="90.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="11.0" font-weight="700" fill="#202226">(c) DeltaKmer-60M eQTL by TSS Distance</text>
 <rect x="1015.8" y="76.0" width="124.2" height="19.0" rx="9.5" fill="#FFF2F2" stroke="#E5B0AE" stroke-width="0.85"/>
-<text x="1077.9" y="88.9" text-anchor="middle" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.2" font-weight="700" fill="#A4312E">Distal +3.24 pp (4k→32k)</text>
+<text x="1077.9" y="88.9" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.2" font-weight="700" fill="#A4312E">Distal +3.24 pp (4k→32k)</text>
 <line x1="836.0" y1="328.0" x2="1130.0" y2="328.0" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="830.0" y="331.2" text-anchor="end" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.50</text>
+<text x="830.0" y="331.2" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.50</text>
 <line x1="836.0" y1="275.0" x2="1130.0" y2="275.0" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="830.0" y="278.2" text-anchor="end" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.57</text>
+<text x="830.0" y="278.2" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.57</text>
 <line x1="836.0" y1="222.0" x2="1130.0" y2="222.0" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="830.0" y="225.2" text-anchor="end" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.64</text>
+<text x="830.0" y="225.2" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.64</text>
 <line x1="836.0" y1="169.0" x2="1130.0" y2="169.0" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="830.0" y="172.2" text-anchor="end" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.71</text>
+<text x="830.0" y="172.2" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.71</text>
 <line x1="836.0" y1="116.0" x2="1130.0" y2="116.0" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="830.0" y="119.2" text-anchor="end" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.78</text>
+<text x="830.0" y="119.2" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.5" font-weight="400" fill="#6D717E">0.78</text>
 <line x1="836.0" y1="328.0" x2="1130.0" y2="328.0" stroke="#D7D9E2" stroke-width="0.90"/>
 <line x1="836.0" y1="116.0" x2="836.0" y2="328.0" stroke="#D7D9E2" stroke-width="0.90"/>
-<text x="836.0" y="343.0" text-anchor="middle" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#6D717E">1k</text>
-<text x="953.6" y="343.0" text-anchor="middle" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#6D717E">4k</text>
-<text x="1071.2" y="343.0" text-anchor="middle" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#6D717E">16k</text>
-<text x="1130.0" y="343.0" text-anchor="middle" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#6D717E">32k</text>
-<text x="983.0" y="361.0" text-anchor="middle" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="9.2" font-weight="600" fill="#28292D">Context Length (bp)</text>
+<text x="836.0" y="343.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#6D717E">1k</text>
+<text x="953.6" y="343.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#6D717E">4k</text>
+<text x="1071.2" y="343.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#6D717E">16k</text>
+<text x="1130.0" y="343.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#6D717E">32k</text>
+<text x="983.0" y="361.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.2" font-weight="600" fill="#28292D">Context Length (bp)</text>
 <polyline points="836.0,252.3 953.6,266.8 1071.2,251.0 1130.0,242.3" fill="none" stroke="#DE4C48" stroke-width="2.50" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="836.0" cy="252.3" r="3.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
 <circle cx="953.6" cy="266.8" r="3.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
 <circle cx="1071.2" cy="251.0" r="3.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
 <circle cx="1130.0" cy="242.3" r="3.5" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<text x="1126.0" y="234.3" text-anchor="end" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.2" font-weight="700" fill="#DE4C48">0.613</text>
+<text x="1126.0" y="234.3" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.2" font-weight="700" fill="#DE4C48">0.613</text>
 <polyline points="836.0,302.5 953.6,288.3 1071.2,288.2 1130.0,284.6" fill="none" stroke="#A4312E" stroke-width="2.10" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4,2"/>
 <circle cx="836.0" cy="302.5" r="3.5" fill="#A4312E" stroke="#FFFFFF" stroke-width="1.00"/>
 <circle cx="953.6" cy="288.3" r="3.5" fill="#A4312E" stroke="#FFFFFF" stroke-width="1.00"/>
 <circle cx="1071.2" cy="288.2" r="3.5" fill="#A4312E" stroke="#FFFFFF" stroke-width="1.00"/>
 <circle cx="1130.0" cy="284.6" r="3.5" fill="#A4312E" stroke="#FFFFFF" stroke-width="1.00"/>
-<text x="1126.0" y="276.6" text-anchor="end" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.2" font-weight="700" fill="#A4312E">0.557</text>
+<text x="1126.0" y="276.6" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.2" font-weight="700" fill="#A4312E">0.557</text>
 <polyline points="836.0,127.7 953.6,126.8 1071.2,150.5 1130.0,163.1" fill="none" stroke="#787A86" stroke-width="1.50" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2.5,2.5"/>
 <circle cx="836.0" cy="127.7" r="2.6" fill="#787A86" stroke="#FFFFFF" stroke-width="1.00"/>
 <circle cx="953.6" cy="126.8" r="2.6" fill="#787A86" stroke="#FFFFFF" stroke-width="1.00"/>
 <circle cx="1071.2" cy="150.5" r="2.6" fill="#787A86" stroke="#FFFFFF" stroke-width="1.00"/>
 <circle cx="1130.0" cy="163.1" r="2.6" fill="#787A86" stroke="#FFFFFF" stroke-width="1.00"/>
-<text x="1126.0" y="155.1" text-anchor="end" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="8.2" font-weight="500" fill="#787A86">0.718</text>
+<text x="1126.0" y="155.1" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.2" font-weight="500" fill="#787A86">0.718</text>
 <line x1="800.0" y1="371.0" x2="816.0" y2="371.0" stroke="#DE4C48" stroke-width="2.50"/>
-<text x="821.0" y="374.0" text-anchor="start" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="7.9" font-weight="700" fill="#DE4C48">Distal &gt;16k (n=460, +3.24pp vs 4k)</text>
+<text x="821.0" y="374.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="7.9" font-weight="700" fill="#DE4C48">Distal &gt;16k (n=460, +3.24pp vs 4k)</text>
 <line x1="800.0" y1="383.0" x2="816.0" y2="383.0" stroke="#A4312E" stroke-width="2.10" stroke-dasharray="4,2"/>
-<text x="821.0" y="386.0" text-anchor="start" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="7.9" font-weight="700" fill="#A4312E">Medium 4–16k (n=231, +2.36pp)</text>
+<text x="821.0" y="386.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="7.9" font-weight="700" fill="#A4312E">Medium 4–16k (n=231, +2.36pp)</text>
 <line x1="800.0" y1="395.0" x2="816.0" y2="395.0" stroke="#787A86" stroke-width="1.50" stroke-dasharray="2.5,2.5"/>
-<text x="821.0" y="398.0" text-anchor="start" font-family="&quot;Inter&quot;, &quot;DejaVu Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif" font-size="7.9" font-weight="400" fill="#6D717E">Proximal ≤4k (n=309)</text>
+<text x="821.0" y="398.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="7.9" font-weight="400" fill="#6D717E">Proximal ≤4k (n=309)</text>
 </svg>

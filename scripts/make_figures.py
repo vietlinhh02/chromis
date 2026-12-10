@@ -98,8 +98,8 @@ MM = {
     "neg_blue": "#4F6D9A",
 }
 
-FONT_STACK = '"Inter", "DejaVu Sans", "Helvetica Neue", Arial, sans-serif'
-MONO_STACK = '"JetBrains Mono", "DejaVu Sans Mono", Menlo, monospace'
+FONT_STACK = "'Google Sans', 'Plus Jakarta Sans', 'Product Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif"
+MONO_STACK = "'JetBrains Mono', 'DejaVu Sans Mono', Menlo, monospace"
 
 VARIANT_STYLES: dict[str, dict[str, Any]] = {
     "transformer": {"label": "B1: Dense-BiTransformer", "color": MM["slate5"], "marker": "s", "ls": "--", "dash": "5,3"},
@@ -146,7 +146,7 @@ def _configure_mpl_style() -> None:
     plt.rcParams.update(
         {
             "font.family": "sans-serif",
-            "font.sans-serif": ["Inter", "DejaVu Sans", "Helvetica Neue", "Arial"],
+            "font.sans-serif": ["Google Sans", "Plus Jakarta Sans", "Product Sans", "Inter", "Helvetica Neue", "Arial", "DejaVu Sans"],
             "font.size": 8.5,
             "axes.titlesize": 9.8,
             "axes.titleweight": "bold",
@@ -555,6 +555,7 @@ class _SvgDoc:
         self.w = width
         self.h = height
         self.defs: list[str] = [
+            "<style>@import url('https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap');</style>",
             '<marker id="mmArrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">'
             f'<path d="M 0 1.4 L 9 5 L 0 8.6 z" fill="{MM["arrow"]}"/></marker>',
             '<marker id="mmArrowHero" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">'
@@ -2613,8 +2614,10 @@ def main() -> None:
 
     if args.tables:
         targets = {"tables"}
-    elif args.svg_tables:
+    elif args.svg_tables and not args.svg_only:
         targets = {"svg_tables"}
+    elif args.svg_only and args.svg_tables:
+        targets = {"fig1", "fig2", "fig3", "fig4", "fig5", "fig6", "svg_tables"}
     else:
         targets = set(args.only) if args.only else {"fig1", "fig2", "fig3", "fig4", "fig5", "fig6", "svg_tables", "tables"}
 
