@@ -843,6 +843,79 @@ def _ensure_hf_mamba_shim() -> None:
             ys.append((h_k * C_k.unsqueeze(3)).sum(dim=-1).reshape(bsz, n_chunks * chunk_size, d_in)[:, :w_len])
         return torch.cat(ys, dim=1) + u_f * D.float()
 
+    _triton_scan_kernel = None
+    try:
+        import triton
+        import triton.language as tl
+
+        @triton.jit
+        def _mamba_scan_fwd_kernel(
+            u_ptr,
+            dt_ptr,
+            A_ptr,
+            B_ptr,
+            C_ptr,
+            D_ptr,
+            y_ptr,
+            seq_len,
+            d_in,
+            d_state,
+            grid_d,
+            BLOCK_D: tl.constexpr,
+            BLOCK_N: tl.constexpr,
+        ):
+            pid = tl.program_id(0).to(tl.int64)
+            b_idx = pid // grid_d
+            d_start = (pid % grid_d) * BLOCK_D
+            d_offs = d_start + tl.arange(0, BLOCK_D)
+            d_mask = d_offs < d_in
+            n_offs = tl.arange(0, BLOCK_N)
+            n_mask = n_offs < d_state
+            dn_mask = d_mask[:, None] & n_mask[None, :]
+
+            A_val = tl.load(A_ptr + d_offs[:, None].to(tl.int64) * d_state + n_offs[None, :], mask=dn_mask, other=0.0)
+            D_val = tl.load(D_ptr + d_offs, mask=d_mask, other=0.0)
+            h = tl.zeros((BLOCK_D, BLOCK_N), dtype=tl.float32)
+
+            u_base = b_idx * seq_len * d_in + d_offs
+            bc_base = b_idx * seq_len * d_state + n_offs
+            for t in range(seq_len):
+                u_t = tl.load(u_ptr + u_base + t * d_in, mask=d_mask, other=0.0)
+                dt_t = tl.load(dt_ptr + u_base + t * d_in, mask=d_mask, other=0.0)
+                b_t = tl.load(B_ptr + bc_base + t * d_state, mask=n_mask, other=0.0)
+                c_t = tl.load(C_ptr + bc_base + t * d_state, mask=n_mask, other=0.0)
+                a_t = tl.exp(dt_t[:, None] * A_val)
+                bu_t = (dt_t * u_t)[:, None] * b_t[None, :]
+                h = h * a_t + bu_t
+                y_t = tl.sum(h * c_t[None, :], axis=1) + u_t * D_val
+                tl.store(y_ptr + u_base + t * d_in, y_t, mask=d_mask)
+
+        _triton_scan_kernel = _mamba_scan_fwd_kernel
+    except Exception:
+        _triton_scan_kernel = None
+
+    def _triton_ssm_scan(u: Any, dt: Any, A: Any, B: Any, C: Any, D: Any) -> Any:
+        bsz, seq_len, d_in = u.shape
+        if seq_len == 0:
+            return u.float() * D.float()
+        d_state = A.shape[1]
+        u_f = u.float().contiguous()
+        dt_f = dt.float().contiguous()
+        A_f = A.float().contiguous()
+        B_f = B.float().contiguous()
+        C_f = C.float().contiguous()
+        D_f = D.float().contiguous()
+        y_f = torch.empty_like(u_f)
+        BLOCK_D = 8
+        BLOCK_N = triton.next_power_of_2(d_state)
+        grid_d = triton.cdiv(d_in, BLOCK_D)
+        _triton_scan_kernel[(bsz * grid_d,)](
+            u_f, dt_f, A_f, B_f, C_f, D_f, y_f,
+            seq_len, d_in, d_state, grid_d,
+            BLOCK_D=BLOCK_D, BLOCK_N=BLOCK_N,
+        )
+        return y_f
+
     class _ShimMamba(nn.Module):
         def __init__(self, d_model: int, d_state: int = 16, d_conv: int = 4, expand: int = 2,
                      dt_rank: Any = "auto", bias: bool = False, conv_bias: bool = True,
@@ -869,7 +942,11 @@ def _ensure_hf_mamba_shim() -> None:
             x = F.silu(self.conv1d(x.transpose(1, 2))[..., :seq_len].transpose(1, 2))
             dt_raw, B, C = torch.split(self.x_proj(x), [self.dt_rank, self.d_state, self.d_state], dim=-1)
             dt = F.softplus(self.dt_proj(dt_raw))
-            y = _chunked_ssm_scan(x, dt, -torch.exp(self.A_log.float()), B, C, self.D)
+            A = -torch.exp(self.A_log.float())
+            if _triton_scan_kernel is not None and x.is_cuda and not (torch.is_grad_enabled() and (x.requires_grad or dt.requires_grad)):
+                y = _triton_ssm_scan(x, dt, A, B, C, self.D)
+            else:
+                y = _chunked_ssm_scan(x, dt, A, B, C, self.D)
             return self.out_proj(y.to(hidden_states.dtype) * F.silu(z))
 
     class _ShimBlock(nn.Module):
@@ -922,6 +999,10 @@ def _ensure_hf_mamba_shim() -> None:
         ("mamba_ssm.ops.triton.layernorm", ln1), ("mamba_ssm.ops.triton.layer_norm", ln2),
     ]:
         sys.modules[name] = mod
+    print(
+        f"[vep_probe:hf] Registered mamba_ssm shim (triton_scan={_triton_scan_kernel is not None}).",
+        flush=True,
+    )
 
 
 def _load_hf_encoder_and_tok(repo_id: str, trust_remote_code: bool) -> tuple[Any, Any]:
@@ -1015,6 +1096,14 @@ def _find_diff_span(ref_ids: Sequence[int], alt_ids: Sequence[int]) -> tuple[lis
     return list(range(pre, n_r - suf)), list(range(pre, n_a - suf))
 
 
+def _is_cuda_oom(exc: BaseException) -> bool:
+    import torch
+
+    if isinstance(exc, torch.cuda.OutOfMemoryError):
+        return True
+    return isinstance(exc, RuntimeError) and ("out of memory" in str(exc).lower())
+
+
 def extract_deltakmer_pair_features(
     backbone: Any,
     pairs: Sequence[tuple[str, str]],
@@ -1067,7 +1156,9 @@ def extract_deltakmer_pair_features(
             feats = combine_variant_pair_features(h_loc_r, h_loc_a, h_pool_r, h_pool_a, feature_repr)
             out_feats.append(feats.cpu())
             i = end
-        except torch.cuda.OutOfMemoryError:
+        except (torch.cuda.OutOfMemoryError, RuntimeError) as exc:
+            if not _is_cuda_oom(exc):
+                raise
             if device.type == "cuda":
                 torch.cuda.empty_cache()
             if bs <= 1:
@@ -1165,7 +1256,9 @@ def extract_hf_pair_features(
             feats = combine_variant_pair_features(h_loc_r, h_loc_a, h_pool_r, h_pool_a, feature_repr)
             out_feats.append(feats.cpu())
             i = end
-        except torch.cuda.OutOfMemoryError:
+        except (torch.cuda.OutOfMemoryError, RuntimeError) as exc:
+            if not _is_cuda_oom(exc):
+                raise
             if device.type == "cuda":
                 torch.cuda.empty_cache()
             if bs <= 1:
@@ -1671,7 +1764,9 @@ def main() -> None:
                         "elapsed_sec": round(time.time() - c_t0, 2),
                     }
                     print(f"[vep_probe] {tname} L={ctx_len}: exceeds_max_len ({exc})", flush=True)
-                except torch.cuda.OutOfMemoryError as exc:
+                except (torch.cuda.OutOfMemoryError, RuntimeError) as exc:
+                    if not _is_cuda_oom(exc):
+                        raise
                     if device.type == "cuda":
                         torch.cuda.empty_cache()
                     gc.collect()
