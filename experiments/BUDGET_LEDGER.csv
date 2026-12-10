@@ -30,3 +30,4 @@ timestamp_utc,phase,run_id,gpu,minutes,rate_units_per_hr,estimated_units,status,
 2026-12-10T08:25:56Z,phase4,eval_phase4_l4_batch1,L4,242.0,5.00,20.17,completed,Evaluator L4 ~4h auto-stop: caduceus NT18 + 2x pos_ctrl + 6x P2 chr22 MLM + 5/18 P2 deltakmer NT18
 2026-12-10T08:25:56Z,phase4,eval_phase4_l4_task1188,L4,0.1,5.00,0.01,failed,Evaluator aborted colab start attempt
 2026-12-10T10:00:03Z,phase4,p4_60m_part1b_lp,A100,144.1,13.00,31.22,completed,Completed eval_60m_gb8_lp + eval_60m_nt18_lp (3-seed LP); hg38.part.tmp collision before VEP (real delta incl L4: 28.19u)
+2026-12-10T10:04:26Z,phase4,p4_60m_part2_pyfaidx_err,A100,3.5,13.00,0.76,failed,LRB VEP missing pyfaidx; VM stopped cleanly (real delta 0.00u)
