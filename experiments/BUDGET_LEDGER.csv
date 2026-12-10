@@ -27,3 +27,5 @@ timestamp_utc,phase,run_id,gpu,minutes,rate_units_per_hr,estimated_units,status,
 2026-12-10T06:36:57Z,phase4,p4_60m_part1_motif,A100,3.9,13.00,0.83,completed,Completed motif_60m_chr22.json; aborted on git pull --rebase unstaged BUDGET_LEDGER.csv (real delta 0.57u)
 2026-12-10T07:30:38Z,phase4,p4_60m_part1_mlm_pos,A100,53.5,13.00,11.59,completed,Completed chr22 MLM 4k/16k/32k + pos_ctrl; stopped during gb8 FT ep2 after observing 1879s/ep at bs=32 (real delta incl L4: 10.86u)
 2026-12-10T07:34:42Z,phase4,p4_60m_part1b_ws_err,A100,1.1,13.00,0.24,failed,Initial colab exec websocket drop on launch; VM stopped cleanly (real delta 0.00u)
+2026-12-10T08:25:56Z,phase4,eval_phase4_l4_batch1,L4,242.0,5.00,20.17,completed,Evaluator L4 ~4h auto-stop: caduceus NT18 + 2x pos_ctrl + 6x P2 chr22 MLM + 5/18 P2 deltakmer NT18
+2026-12-10T08:25:56Z,phase4,eval_phase4_l4_task1188,L4,0.1,5.00,0.01,failed,Evaluator aborted colab start attempt
