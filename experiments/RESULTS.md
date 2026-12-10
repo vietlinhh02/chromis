@@ -3,8 +3,8 @@
 > **Scientific Integrity Rule**: Every numerical metric recorded here MUST originate strictly from an actual verified JSON run log in `experiments/logs/*.json`. Never fabricate, guess, or placeholder-fill fake experimental numbers. Not-yet-run metrics are marked explicitly as `TBD (pending Phase X)`.
 
 ## Current Status
-- **Active Phase**: Phase 3A **COMPLETE (`DeltaKmer-60M` `4k -> 16k -> 32k` bp, `val_ppl=2.4377`)**; Phase 4 Partially Complete (SOTA 4/4 VEP & 4/4 NT-18 LP, 6-way identical `chr22` test MLM, `DeltaKmer-60M` `chr22` 4k/16k/32k MLM, `pos_ctrl`, `motif_60m_chr22`, `GB-8` LP, `NT-18` LP, `DeltaKmer-25M` `NT-18` LP, and `1k-131k` efficiency scaling COMPLETE; `60M` VEP/FT and remaining 5x Phase 2 NT-18 running in parallel)
-- **Colab Units Spent**: `394.49 / 2500.0` ledger (`15.78%`; Phase 0 `0.63` + Phase 1 `20.78` + Phase 2 `143.76` + Phase 3 `134.55` + Phase 4 `94.77`; source of truth: `experiments/BUDGET_LEDGER.csv`)
+- **Active Phase**: Phase 3A **COMPLETE (`DeltaKmer-60M` `4k -> 16k -> 32k` bp, `val_ppl=2.4377`)**; Phase 4 Partially Complete (SOTA 4/4 VEP & 4/4 NT-18 LP, `DeltaKmer-60M` `1k-32k` VEP, `GB-8` LP, `NT-18` LP, `chr22` 4k/16k/32k MLM, `pos_ctrl`, `motif_60m_chr22`, 6-way identical `chr22` MLM, `B1` & `DeltaKmer-25M` `NT-18` LP, and `1k-131k` efficiency scaling COMPLETE; `60M` `nt3_ft` / `vep_probe` and `B2..B4+` `NT-18` LP running in parallel)
+- **Colab Units Spent**: `395.25 / 2500.0` ledger (`15.81%`; Phase 0 `0.63` + Phase 1 `20.78` + Phase 2 `143.76` + Phase 3 `134.55` + Phase 4 `95.53`; source of truth: `experiments/BUDGET_LEDGER.csv`)
 - **Paper & Figures Sync**: Run `python3 scripts/make_figures.py` after each completed phase to regenerate `paper/generated_tables.tex` and `paper/figures/` strictly from `experiments/logs/*.json`.
 
 ---
@@ -76,7 +76,7 @@ Source logs: `experiments/logs/train_phase2_calibration.json`, `train_ablation_d
 
 | ID | Model Variant | Active Params | RC-PLE Params | Tokens (bp) | Val Loss / PPL (4k) | `chr22` Test PPL (Acc) | NT-18 Avg MCC | GB-8 Avg Acc | Std. L4 Thr. (kbp/s, `grad_ckpt=True`) | Run Thr. (Hardware / GC) |
 |----|---------------|---------------|---------------|-------------|---------------------|------------------------|---------------|--------------|-----------------------------------------|--------------------------|
-| B1 | `Dense-BiTransformer` | `21.24M` | 0 | `262.14M` | `1.05501` / `2.8720` | `2.4432` (`62.49%`) | TBD (pending Phase 4) | TBD (pending Phase 4) | `25.98` (`2.419 GB`) | `33.14` (L4, no-GC, `13.833 GB`) |
+| B1 | `Dense-BiTransformer` | `21.24M` | 0 | `262.14M` | `1.05501` / `2.8720` | `2.4432` (`62.49%`) | `0.4736` (`0.8099` AUROC, `0.00%` RC-flip) | TBD (pending Phase 4) | `25.98` (`2.419 GB`) | `33.14` (L4, no-GC, `13.833 GB`) |
 | B2 | `Bi-SSM (Caduceus-like)` | `21.38M` | 0 | `262.14M` | `1.03191` / `2.8064` (`val_batches=128`) | `2.3510` (`64.38%`) | TBD (pending Phase 4) | TBD (pending Phase 4) | `5.47` (`5.962 GB`) | `7.02` (L4, no-GC, `14.374 GB`) |
 | B3 | `Pure-BiDeltaNet` | `21.42M` | 0 | `262.14M` | `1.03670` / `2.8199` | `2.3591` (`64.20%`) | TBD (pending Phase 4) | TBD (pending Phase 4) | `20.24` (`3.130 GB`) | `29.95` (L4, no-GC, `11.364 GB`) |
 | B4 | `Hybrid-BiDeltaNet-SA (3:1)` | `21.37M` | 0 | `262.14M` | `1.03609` / `2.8182` | `2.3591` (`64.17%`) | TBD (pending Phase 4) | TBD (pending Phase 4) | `20.01` (`3.098 GB`) | `29.08` (L4, no-GC, `11.147 GB`) |
@@ -126,10 +126,12 @@ Expected logs: `experiments/logs/eval_sota_*_nt18.json`, `eval_nt18_*.json`, `ev
 | `DNABERT-2-117M` (3-seed LP) | `0.4743` | `0.6952` | `0.4579` | `0.5253` | `0.5178` | `15.90%` (`max_pdiff=0.9496`) | — | — | — |
 | `HyenaDNA-32k` (3-seed LP) | `0.4655` | `0.7213` | `0.4540` | `0.3934` | `0.4949` | `19.13%` (`max_pdiff=0.9953`) | — | — | — |
 | `Caduceus-PS-131k` (3-seed LP) | `0.4631` | `0.7313` | `0.4501` | `0.5649` | `0.5233` (`0.8345` AUROC) | `0.38%` (`max_pdiff=0.0469`) | — | — | — |
+| `B1: Dense-BiTransformer-25M` (`eval_ablation_b1_transformer_nt18.json`, LP) | `0.4244` | `0.7095` | `0.4385` | `0.4250` | `0.4736` (`0.8099` AUROC, `72.52%` Acc) | `0.00%` (`max_pdiff=1e-6`) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
 | `DeltaKmer-25M` (`eval_ablation_deltakmer_nt18.json`, 3-seed LP) | `0.4408` | `0.6971` | `0.4382` | `0.4072` | `0.4776` (`0.8121` AUROC, `72.73%` Acc) | **`0.00%`** (`max_pdiff=1e-6`) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
 | **`DeltaKmer-60M` (3-seed LP)** | `0.4548` | `0.7118` | `0.4587` | `0.4263` | **`0.4933`** (`0.8197` AUROC, `73.56%` Acc) | **`0.00%`** (`max_pdiff=1e-6`) | **`77.45%`** (`0.5740` MCC, `0.8552` AUROC) | **`0.7738`** | **`0.00%`** (`max_pdiff=2e-6`) |
 
-- **Key Downstream LP Findings (`eval_60m_nt18_lp.json`, `eval_60m_gb8_lp.json`, `eval_ablation_deltakmer_nt18.json`)**:
+- **Key Downstream LP Findings (`eval_60m_nt18_lp.json`, `eval_60m_gb8_lp.json`, `eval_ablation_{deltakmer,b1_transformer}_nt18.json`)**:
+  - **25M Ablation (`DeltaKmer` vs `B1 Transformer`)**: On identical 3-seed NT-18 LP (`eval_ablation_b1_transformer_nt18.json` vs `eval_ablation_deltakmer_nt18.json`), `DeltaKmer-25M` beats iso-active `Dense-BiTransformer` (`0.4776` vs `0.4736` MCC, `0.8121` vs `0.8099` AUROC, `72.73%` vs `72.52%` acc), winning `10/18` tasks and improving Histone mean (`0.4408` vs `0.4244`), both with `0.00%` RC-flip.
   - **Strict Exact RC Consistency**: Both `DeltaKmer-25M` and `DeltaKmer-60M` achieve **`0.00%` empirical RC-flip** across all 18 NT-18 tasks (`max_rc_prob_abs_diff = 1e-6`) and all 8 GB-8 tasks (`2e-6`), strictly outperforming non-RC baselines (`NTv2-50M` `20.95%`, `DNABERT-2-117M` `15.90%`, `HyenaDNA-32k` `19.13%`) and eliminating even `Caduceus-PS-131k`'s residual `0.38%` (`0.0469` prob diff) flip rate.
   - **Clean Scaling `25M -> 60M`**: Scaling active backbone `21.4M -> 65.2M` and GRCh38 training `262.1M -> 1.13B` bp improves NT-18 LP across every category (`Histone 0.4408 -> 0.4548`, `Promoter 0.6971 -> 0.7118`, `Enhancer 0.4382 -> 0.4587`, `Splice 0.4072 -> 0.4263`, overall `0.4776 -> 0.4933` MCC), matching `HyenaDNA-32k` (`0.4949` MCC) overall and beating `HyenaDNA-32k` on Enhancer (`0.4587` vs `0.4540`) and Splice (`0.4263` vs `0.3934`) despite human-only `1.13B` bp pretraining.
   - **GB-8 (`8/8` tasks, 3-seed LP)**: `DeltaKmer-60M` achieves `77.45%` accuracy (`0.7738` Macro-F1, `0.5740` MCC, `0.8552` AUROC, `0.00%` RC-flip).
@@ -160,7 +162,15 @@ Source logs: `experiments/logs/eval_sota_*_vep.json` (LRB `variant_effect_pathog
 | B2: `Bi-SSM` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
 | B3: `Pure-BiDeltaNet` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
 | B4: `Hybrid-BiDeltaNet-SA` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
-| **`DeltaKmer`** | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
+| **`DeltaKmer-60M` (`eval_60m_vep.json`)** | **`0.524`** (`0.5051` / `0.5437`) | **`0.523`** (`0.5035` / `0.5416`) | **`0.522`** (`0.5045` / `0.5402`) | **`0.523`** (`0.5043` / `0.5410`) | **`0.0`** (exact zero) |
+
+- **Key Zero-Shot VEP Findings (`eval_60m_vep.json`, A100 `bf16`)**:
+  - **Best Overall `32k` AUROC & Zero OOM**: `DeltaKmer-60M` achieves **`0.523`** mean AUROC at `32,768 bp` (outperforming `Caduceus-PS-131k` `0.517`, `HyenaDNA-32k` `0.510`, `DNABERT-2-117M` `0.476*` eQTL OOM, and `NTv2-50M` `MAXLEN`), with Causal eQTL AUPRC **`0.5775`** (`4k`) / **`0.5772`** (`32k`) and **exact `rc_llr_max_abs_diff = 0.0`** across every evaluated length (`1k–32k` bp, `64` checked pairs/task) vs. `0.125` for `Caduceus-PS-131k`, `5.278` for `NTv2-50M`, `7.029` for `HyenaDNA-32k`, and `23.538` for `DNABERT-2-117M`.
+  - **Flat Zero-Shot Context Curve Motivation**: Across all self-supervised baselines (`DeltaKmer-60M`, `Caduceus-PS`, `HyenaDNA`), zero-shot single-base masked LLR stays nearly constant across `1k -> 32k` bp; supervised long-range VEP linear probing (`scripts/eval_vep_probe.py`, `eval_*_vep_probe.json`) is therefore queued next.
+
+### 4.2b Supervised Long-Range VEP Linear Probe (`1k -> 32k` bp + Distance-to-TSS)
+Expected logs: `experiments/logs/eval_*_vep_probe.json` (`scripts/eval_vep_probe.py`)
+- `DeltaKmer-60M` & SOTA baselines (`NTv2-50M`, `DNABERT-2-117M`, `HyenaDNA-32k`, `Caduceus-PS-131k`): `TBD (pending Phase 4)`
 
 - **512-bp Splice-Donor Positive-Control Sanity Check (`splice_donor_pos_ctrl`, `100` donor `GT->AT` vs `100` decoy `GT->AT`, zero-shot `neg_llr`)**:
   - `NTv2-50M` (`eval_vep_pos_ctrl_ntv2_50m.json`): `auroc = 0.5474`, `auprc = 0.5146`, `mean_llr_pos = -0.4889` vs `neg = -0.3594`, `rc_llr_max_abs_diff = 3.6806` nats.

@@ -389,6 +389,42 @@ def _extract_vep_max_rc_diff(eval_log: dict[str, Any] | None) -> float | None:
     return max(diffs) if diffs else None
 
 
+def _extract_vep_probe_task(probe_log: dict[str, Any] | None, task_name: str) -> dict[int, dict[str, Any]]:
+    """Parse tasks.<task_name>.by_length from scripts/eval_vep_probe.py JSON output."""
+    if not probe_log:
+        return {}
+    tasks = probe_log.get("tasks")
+    if not isinstance(tasks, dict):
+        return {}
+    trec = tasks.get(task_name)
+    if not isinstance(trec, dict):
+        return {}
+    by_len = trec.get("by_length")
+    if not isinstance(by_len, dict):
+        return {}
+    out: dict[int, dict[str, Any]] = {}
+    for k, rec in by_len.items():
+        if not isinstance(rec, dict):
+            continue
+        slen = int(k)
+        if rec.get("exceeds_max_len"):
+            out[slen] = {"oom": True, "exceeds_max_len": True}
+        elif rec.get("oom"):
+            out[slen] = {"oom": True, "exceeds_max_len": False}
+        else:
+            summ = rec.get("summary") or {}
+            out[slen] = {
+                "oom": False,
+                "exceeds_max_len": False,
+                "auroc": (summ.get("auroc") or {}).get("mean"),
+                "auprc": (summ.get("auprc") or {}).get("mean"),
+                "rc_flip_rate": (summ.get("rc_flip_rate") or {}).get("mean"),
+                "rc_prob_max_abs_diff": (summ.get("rc_prob_max_abs_diff") or {}).get("mean"),
+                "tss_bin_summary": rec.get("tss_bin_summary") or {},
+            }
+    return out
+
+
 def _parse_efficiency_log(data: dict[str, Any]) -> dict[str, dict[int, dict[str, Any]]]:
     out: dict[str, dict[int, dict[str, Any]]] = {}
     records = data.get("results") or data.get("records") or data.get("benchmarks")
@@ -866,7 +902,7 @@ def make_fig4(logs_dir: Path, figures_dir: Path, formats: list[str]) -> list[Pat
     vep_curves: list[tuple[str, list[int], list[float]]] = []
 
     for p in eval_files:
-        if "pos_ctrl" in p.stem or "chr22_mlm" in p.stem:
+        if "pos_ctrl" in p.stem or "chr22_mlm" in p.stem or "vep_probe" in p.stem:
             continue
         d = _read_json(p)
         if not d:
@@ -1029,6 +1065,88 @@ def make_fig5(logs_dir: Path, figures_dir: Path, formats: list[str]) -> list[Pat
     figures_dir.mkdir(parents=True, exist_ok=True)
     for fmt in formats:
         p = figures_dir / f"fig5_rc_ple_motifs.{fmt}"
+        fig.savefig(p, format=fmt)
+        saved.append(p)
+    plt.close(fig)
+    return saved
+
+
+# =============================================================================
+# Figure 6: Supervised Long-Range VEP Probe Scaling (1k -> 32k bp + Dist-TSS)
+# =============================================================================
+
+
+def make_fig6(logs_dir: Path, figures_dir: Path, formats: list[str]) -> list[Path]:
+    if not HAS_MATPLOTLIB:
+        print("[make_figures] Fig 6 skipped (matplotlib not installed).")
+        return []
+    probe_files = sorted(logs_dir.glob("eval_*_vep_probe.json"))
+    if not probe_files:
+        print("[make_figures] Fig 6 skipped (no experiments/logs/eval_*_vep_probe.json yet).")
+        return []
+
+    _configure_mpl_style()
+    fig, axes = plt.subplots(1, 3, figsize=(11.8, 3.6))
+    eqtl_task = "variant_effect_causal_eqtl"
+    clinvar_task = "variant_effect_pathogenic_clinvar"
+
+    plotted = 0
+    tss_bars: list[tuple[str, dict[str, float]]] = []
+    for p in probe_files:
+        d = _read_json(p)
+        if not d:
+            continue
+        label = d.get("name") or p.stem.replace("eval_", "").replace("_vep_probe", "")
+        eq_map = _extract_vep_probe_task(d, eqtl_task)
+        cv_map = _extract_vep_probe_task(d, clinvar_task)
+        xs_eq = [L for L in VEP_LENGTHS if L in eq_map and not eq_map[L].get("oom") and eq_map[L].get("auroc") is not None]
+        xs_cv = [L for L in VEP_LENGTHS if L in cv_map and not cv_map[L].get("oom") and cv_map[L].get("auroc") is not None]
+        if xs_eq:
+            axes[0].plot(xs_eq, [float(eq_map[L]["auroc"]) for L in xs_eq], marker="o", lw=1.8, label=label)
+            plotted += 1
+            max_L = max(xs_eq)
+            t_bins = eq_map[max_L].get("tss_bin_summary") or {}
+            if t_bins:
+                tss_bars.append((f"{label} ({max_L // 1024}k)", {k: float(v["auroc_mean"]) for k, v in t_bins.items() if v.get("auroc_mean") is not None}))
+        if xs_cv:
+            axes[1].plot(xs_cv, [float(cv_map[L]["auroc"]) for L in xs_cv], marker="s", lw=1.8, label=label)
+            plotted += 1
+
+    if plotted == 0:
+        plt.close(fig)
+        print("[make_figures] Fig 6 skipped (eval_*_vep_probe.json contain no valid AUROC points).")
+        return []
+
+    for ax, ttl in ((axes[0], "(a) Supervised Causal eQTL Probe"), (axes[1], "(b) Supervised ClinVar VEP Probe")):
+        ax.set_title(ttl)
+        ax.set_xscale("log", base=2)
+        ax.set_xticks(VEP_LENGTHS)
+        ax.set_xticklabels(["1k", "4k", "16k", "32k"])
+        ax.set_xlabel("Context Length (bp)")
+        ax.set_ylabel("Test AUROC")
+        ax.legend(frameon=False, fontsize=7.5)
+
+    axes[2].set_title("(c) eQTL AUROC by Distance to TSS")
+    if tss_bars:
+        bin_order = [b for b in ("<=4k", "4k..16k", ">16k") if any(b in m for _, m in tss_bars)]
+        if not bin_order:
+            bin_order = sorted({b for _, m in tss_bars for b in m})
+        w = 0.8 / max(1, len(tss_bars))
+        for idx, (lbl, m) in enumerate(tss_bars):
+            xs = [i + (idx - (len(tss_bars) - 1) / 2.0) * w for i in range(len(bin_order))]
+            ys = [m.get(b, 0.0) for b in bin_order]
+            axes[2].bar(xs, ys, width=w, label=lbl)
+        axes[2].set_xticks(range(len(bin_order)))
+        axes[2].set_xticklabels(bin_order)
+        axes[2].set_ylabel("Test AUROC")
+        axes[2].legend(frameon=False, fontsize=7.0)
+    else:
+        axes[2].text(0.5, 0.5, "No TSS bin breakdown", ha="center", va="center", transform=axes[2].transAxes)
+
+    saved: list[Path] = []
+    figures_dir.mkdir(parents=True, exist_ok=True)
+    for fmt in formats:
+        p = figures_dir / f"fig6_vep_probe_scaling.{fmt}"
         fig.savefig(p, format=fmt)
         saved.append(p)
     plt.close(fig)
@@ -1200,6 +1318,14 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
         lines.append(_macro_cmd(f"tabOneGbAcc{sfx}", gb_acc))
         lines.append(_macro_cmd(f"tabOneThr{sfx}", thr_str))
 
+        if var in ("transformer", "bi_ssm", "pure_deltanet", "hybrid_no_ple", "deltakmer"):
+            acats = _extract_nt18_category_means(eval_log)
+            lines.append(_macro_cmd(f"tabTwoAbl{sfx}Histone", _fmt_float(acats.get("histone"), 3, r"\tbd{Phase 4}")))
+            lines.append(_macro_cmd(f"tabTwoAbl{sfx}Promoter", _fmt_float(acats.get("promoter"), 3, r"\tbd{Phase 4}")))
+            lines.append(_macro_cmd(f"tabTwoAbl{sfx}Enhancer", _fmt_float(acats.get("enhancer"), 3, r"\tbd{Phase 4}")))
+            lines.append(_macro_cmd(f"tabTwoAbl{sfx}Splice", _fmt_float(acats.get("splice"), 3, r"\tbd{Phase 4}")))
+            lines.append(_macro_cmd(f"tabTwoAbl{sfx}RcFlip", _fmt_pct(_extract_classification_avg(eval_log, "nt18", "rc_flip_rate"), 2, True, r"\tbd{Phase 4}")))
+
     # --- Table 2: NT-18 & GB-8 Downstream Benchmarks + SOTA Baselines + RC-Flip & Significance (Phase 4) ---
     lines.append("")
     lines.append("% --- Table 2: Downstream Regulatory Genomics, RC-Flip & Significance (Phase 4) ---")
@@ -1295,7 +1421,39 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
             else:
                 val_str = _fmt_float(rec.get("auroc"), 3, r"\tbd{Phase 4}")
             lines.append(_macro_cmd(f"tabThreeVep{sfx}{len_tag[slen]}", val_str))
-        lines.append(_macro_cmd(f"tabThreeVepRcDiff{sfx}", _fmt_sci(_extract_vep_max_rc_diff(vep_log), r"\tbd{Phase 4}")))
+        rc_diff = _extract_vep_max_rc_diff(vep_log)
+        rc_str = "$0.0$" if rc_diff == 0.0 else _fmt_sci(rc_diff, r"\tbd{Phase 4}")
+        lines.append(_macro_cmd(f"tabThreeVepRcDiff{sfx}", rc_str))
+
+    # --- Table 3b: Supervised Long-Context VEP Linear Probe (eval_*_vep_probe.json) ---
+    lines.append("")
+    lines.append("% --- Table 3b: Supervised Long-Range VEP Linear Probe (Phase 4) ---")
+    probe_specs = [
+        ("Ntvtwo", ["eval_sota_ntv2_50m_vep_probe.json", "eval_ntv2_50m_vep_probe.json"]),
+        ("Dnaberttwo", ["eval_sota_dnabert2_117m_vep_probe.json", "eval_dnabert2_117m_vep_probe.json"]),
+        ("Hyenadna", ["eval_sota_hyenadna_32k_vep_probe.json", "eval_hyenadna_32k_vep_probe.json"]),
+        ("Caduceus", ["eval_sota_caduceus_ps_131k_vep_probe.json", "eval_caduceus_ps_131k_vep_probe.json"]),
+        ("SixtyM", ["eval_60m_vep_probe.json", "eval_deltakmer_60m_vep_probe.json"]),
+    ]
+    for ptag, fns in probe_specs:
+        plog = _find_first_json(logs_dir, fns)
+        eq_map = _extract_vep_probe_task(plog, "variant_effect_causal_eqtl")
+        rc_flips: list[float] = []
+        for slen in VEP_LENGTHS:
+            rec = eq_map.get(slen)
+            if rec is None:
+                val_str = r"\tbd{Phase 4}"
+            elif rec.get("exceeds_max_len"):
+                val_str = r"\textsc{MaxLen}"
+            elif rec.get("oom"):
+                val_str = r"\textsc{OOM}"
+            else:
+                val_str = _fmt_float(rec.get("auroc"), 3, r"\tbd{Phase 4}")
+                if rec.get("rc_flip_rate") is not None:
+                    rc_flips.append(float(rec["rc_flip_rate"]))
+            lines.append(_macro_cmd(f"tabVepProbeEqtl{ptag}{len_tag[slen]}", val_str))
+        max_flip = max(rc_flips) if rc_flips else None
+        lines.append(_macro_cmd(f"tabVepProbeRcFlip{ptag}", _fmt_pct(max_flip, 2, True, r"\tbd{Phase 4}")))
 
     # --- Table 4: Systems Efficiency Scaling (1k-131k bp, L4 BF16 grad-checkpoint, Phase 4) ---
     lines.append("")
@@ -1526,7 +1684,7 @@ def main() -> None:
     parser.add_argument(
         "--only",
         nargs="*",
-        choices=["fig1", "fig2", "fig3", "fig4", "fig5", "tables"],
+        choices=["fig1", "fig2", "fig3", "fig4", "fig5", "fig6", "tables"],
         default=None,
         help="Optionally generate only selected artifacts",
     )
@@ -1535,7 +1693,7 @@ def main() -> None:
     if args.tables:
         targets = {"tables"}
     else:
-        targets = set(args.only) if args.only else {"fig1", "fig2", "fig3", "fig4", "fig5", "tables"}
+        targets = set(args.only) if args.only else {"fig1", "fig2", "fig3", "fig4", "fig5", "fig6", "tables"}
 
     print(f"[make_figures] matplotlib={HAS_MATPLOTLIB} numpy={HAS_NUMPY} logs_dir={args.logs_dir}")
 
@@ -1550,6 +1708,8 @@ def main() -> None:
         generated.extend(make_fig4(args.logs_dir, args.figures_dir, args.formats))
     if "fig5" in targets:
         generated.extend(make_fig5(args.logs_dir, args.figures_dir, args.formats))
+    if "fig6" in targets:
+        generated.extend(make_fig6(args.logs_dir, args.figures_dir, args.formats))
     if "tables" in targets:
         generated.append(generate_latex_tables(args.logs_dir, args.tables_out))
 
