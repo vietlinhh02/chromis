@@ -1,0 +1,2562 @@
+{
+  "name": "sota_ntv2_50m_nt18",
+  "timestamp_utc": "2026-12-10T01:51:27.543121+00:00",
+  "hf_baseline": "InstaDeepAI/nucleotide-transformer-v2-50m-multi-species",
+  "device": "cuda",
+  "gpu_name": "NVIDIA L4",
+  "dtype": "bfloat16",
+  "mode": "linear_probe",
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "suites": {
+    "nt18": {
+      "tasks": {
+        "H2AFZ": {
+          "num_labels": 2,
+          "n_train_total": 30000,
+          "n_test": 3000,
+          "max_seq_len_obs": 1000,
+          "linear_probe": {
+            "runs": [
+              {
+                "seed": 42,
+                "best_epoch": 30,
+                "best_val_score": 0.439514,
+                "test_metrics": {
+                  "mcc": 0.415955,
+                  "macro_f1": 0.70321,
+                  "accuracy": 0.705,
+                  "auroc": 0.784145,
+                  "auprc": 0.762938,
+                  "rc_flip_rate": 0.253333,
+                  "rc_flip_count": 760,
+                  "rc_prob_max_abs_diff": 0.7030112,
+                  "rc_prob_mean_abs_diff": 0.15750258
+                }
+              },
+              {
+                "seed": 43,
+                "best_epoch": 27,
+                "best_val_score": 0.448129,
+                "test_metrics": {
+                  "mcc": 0.420289,
+                  "macro_f1": 0.706774,
+                  "accuracy": 0.708,
+                  "auroc": 0.783727,
+                  "auprc": 0.762507,
+                  "rc_flip_rate": 0.281667,
+                  "rc_flip_count": 845,
+                  "rc_prob_max_abs_diff": 0.71603642,
+                  "rc_prob_mean_abs_diff": 0.16618589
+                }
+              },
+              {
+                "seed": 44,
+                "best_epoch": 25,
+                "best_val_score": 0.451456,
+                "test_metrics": {
+                  "mcc": 0.431199,
+                  "macro_f1": 0.712621,
+                  "accuracy": 0.713667,
+                  "auroc": 0.786747,
+                  "auprc": 0.766256,
+                  "rc_flip_rate": 0.281667,
+                  "rc_flip_count": 845,
+                  "rc_prob_max_abs_diff": 0.75016086,
+                  "rc_prob_mean_abs_diff": 0.16683581
+                }
+              }
+            ],
+            "summary": {
+              "accuracy": {
+                "mean": 0.708889,
+                "std": 0.004401,
+                "ci95_low": 0.697955,
+                "ci95_high": 0.719823,
+                "min": 0.705,
+                "max": 0.713667,
+                "n_seeds": 3
+              },
+              "auprc": {
+                "mean": 0.7639,
+                "std": 0.002051,
+                "ci95_low": 0.758804,
+                "ci95_high": 0.768997,
+                "min": 0.762507,
+                "max": 0.766256,
+                "n_seeds": 3
+              },
+              "auroc": {
+                "mean": 0.784873,
+                "std": 0.001636,
+                "ci95_low": 0.780808,
+                "ci95_high": 0.788938,
+                "min": 0.783727,
+                "max": 0.786747,
+                "n_seeds": 3
+              },
+              "macro_f1": {
+                "mean": 0.707535,
+                "std": 0.004751,
+                "ci95_low": 0.695731,
+                "ci95_high": 0.719339,
+                "min": 0.70321,
+                "max": 0.712621,
+                "n_seeds": 3
+              },
+              "mcc": {
+                "mean": 0.422481,
+                "std": 0.007855,
+                "ci95_low": 0.402967,
+                "ci95_high": 0.441995,
+                "min": 0.415955,
+                "max": 0.431199,
+                "n_seeds": 3
+              },
+              "rc_flip_count": {
+                "mean": 816.666667,
+                "std": 49.074773,
+                "ci95_low": 694.748333,
+                "ci95_high": 938.585,
+                "min": 760.0,
+                "max": 845.0,
+                "n_seeds": 3
+              },
+              "rc_flip_rate": {
+                "mean": 0.272222,
+                "std": 0.016359,
+                "ci95_low": 0.231582,
+                "ci95_high": 0.312863,
+                "min": 0.253333,
+                "max": 0.281667,
+                "n_seeds": 3
+              },
+              "rc_prob_max_abs_diff": {
+                "mean": 0.723069,
+                "std": 0.024349,
+                "ci95_low": 0.662579,
+                "ci95_high": 0.78356,
+                "min": 0.703011,
+                "max": 0.750161,
+                "n_seeds": 3
+              },
+              "rc_prob_mean_abs_diff": {
+                "mean": 0.163508,
+                "std": 0.005211,
+                "ci95_low": 0.150562,
+                "ci95_high": 0.176454,
+                "min": 0.157503,
+                "max": 0.166836,
+                "n_seeds": 3
+              }
+            }
+          },
+          "elapsed_sec": 106.59
+        },
+        "H3K27ac": {
+          "num_labels": 2,
+          "n_train_total": 30000,
+          "n_test": 1616,
+          "max_seq_len_obs": 1000,
+          "linear_probe": {
+            "runs": [
+              {
+                "seed": 42,
+                "best_epoch": 20,
+                "best_val_score": 0.46685,
+                "test_metrics": {
+                  "mcc": 0.451083,
+                  "macro_f1": 0.723073,
+                  "accuracy": 0.72401,
+                  "auroc": 0.79506,
+                  "auprc": 0.787647,
+                  "rc_flip_rate": 0.279703,
+                  "rc_flip_count": 452,
+                  "rc_prob_max_abs_diff": 0.63141376,
+                  "rc_prob_mean_abs_diff": 0.15059863
+                }
+              },
+              {
+                "seed": 43,
+                "best_epoch": 10,
+                "best_val_score": 0.468794,
+                "test_metrics": {
+                  "mcc": 0.43302,
+                  "macro_f1": 0.712524,
+                  "accuracy": 0.714109,
+                  "auroc": 0.795533,
+                  "auprc": 0.790033,
+                  "rc_flip_rate": 0.249381,
+                  "rc_flip_count": 403,
+                  "rc_prob_max_abs_diff": 0.69306123,
+                  "rc_prob_mean_abs_diff": 0.14907968
+                }
+              },
+              {
+                "seed": 44,
+                "best_epoch": 19,
+                "best_val_score": 0.448775,
+                "test_metrics": {
+                  "mcc": 0.419191,
+                  "macro_f1": 0.707805,
+                  "accuracy": 0.70854,
+                  "auroc": 0.788752,
+                  "auprc": 0.785441,
+                  "rc_flip_rate": 0.267946,
+                  "rc_flip_count": 433,
+                  "rc_prob_max_abs_diff": 0.64915472,
+                  "rc_prob_mean_abs_diff": 0.15158261
+                }
+              }
+            ],
+            "summary": {
+              "accuracy": {
+                "mean": 0.715553,
+                "std": 0.007835,
+                "ci95_low": 0.696087,
+                "ci95_high": 0.735019,
+                "min": 0.70854,
+                "max": 0.72401,
+                "n_seeds": 3
+              },
+              "auprc": {
+                "mean": 0.787707,
+                "std": 0.002297,
+                "ci95_low": 0.782001,
+                "ci95_high": 0.793413,
+                "min": 0.785441,
+                "max": 0.790033,
+                "n_seeds": 3
+              },
+              "auroc": {
+                "mean": 0.793115,
+                "std": 0.003786,
+                "ci95_low": 0.78371,
+                "ci95_high": 0.80252,
+                "min": 0.788752,
+                "max": 0.795533,
+                "n_seeds": 3
+              },
+              "macro_f1": {
+                "mean": 0.714467,
+                "std": 0.007817,
+                "ci95_low": 0.695046,
+                "ci95_high": 0.733888,
+                "min": 0.707805,
+                "max": 0.723073,
+                "n_seeds": 3
+              },
+              "mcc": {
+                "mean": 0.434431,
+                "std": 0.015993,
+                "ci95_low": 0.3947,
+                "ci95_high": 0.474163,
+                "min": 0.419191,
+                "max": 0.451083,
+                "n_seeds": 3
+              },
+              "rc_flip_count": {
+                "mean": 429.333333,
+                "std": 24.704925,
+                "ci95_low": 367.957944,
+                "ci95_high": 490.708723,
+                "min": 403.0,
+                "max": 452.0,
+                "n_seeds": 3
+              },
+              "rc_flip_rate": {
+                "mean": 0.265677,
+                "std": 0.015288,
+                "ci95_low": 0.227696,
+                "ci95_high": 0.303657,
+                "min": 0.249381,
+                "max": 0.279703,
+                "n_seeds": 3
+              },
+              "rc_prob_max_abs_diff": {
+                "mean": 0.657877,
+                "std": 0.031736,
+                "ci95_low": 0.579034,
+                "ci95_high": 0.736719,
+                "min": 0.631414,
+                "max": 0.693061,
+                "n_seeds": 3
+              },
+              "rc_prob_mean_abs_diff": {
+                "mean": 0.15042,
+                "std": 0.001261,
+                "ci95_low": 0.147288,
+                "ci95_high": 0.153553,
+                "min": 0.14908,
+                "max": 0.151583,
+                "n_seeds": 3
+              }
+            }
+          },
+          "elapsed_sec": 93.54
+        },
+        "H3K27me3": {
+          "num_labels": 2,
+          "n_train_total": 30000,
+          "n_test": 3000,
+          "max_seq_len_obs": 1000,
+          "linear_probe": {
+            "runs": [
+              {
+                "seed": 42,
+                "best_epoch": 4,
+                "best_val_score": 0.543887,
+                "test_metrics": {
+                  "mcc": 0.510094,
+                  "macro_f1": 0.744913,
+                  "accuracy": 0.748,
+                  "auroc": 0.825299,
+                  "auprc": 0.788081,
+                  "rc_flip_rate": 0.204667,
+                  "rc_flip_count": 614,
+                  "rc_prob_max_abs_diff": 0.79375012,
+                  "rc_prob_mean_abs_diff": 0.13988083
+                }
+              },
+              {
+                "seed": 43,
+                "best_epoch": 29,
+                "best_val_score": 0.543761,
+                "test_metrics": {
+                  "mcc": 0.518185,
+                  "macro_f1": 0.749962,
+                  "accuracy": 0.752667,
+                  "auroc": 0.832725,
+                  "auprc": 0.794644,
+                  "rc_flip_rate": 0.181667,
+                  "rc_flip_count": 545,
+                  "rc_prob_max_abs_diff": 0.86396115,
+                  "rc_prob_mean_abs_diff": 0.14569502
+                }
+              },
+              {
+                "seed": 44,
+                "best_epoch": 12,
+                "best_val_score": 0.540674,
+                "test_metrics": {
+                  "mcc": 0.524635,
+                  "macro_f1": 0.752446,
+                  "accuracy": 0.755333,
+                  "auroc": 0.832199,
+                  "auprc": 0.799174,
+                  "rc_flip_rate": 0.176,
+                  "rc_flip_count": 528,
+                  "rc_prob_max_abs_diff": 0.80508053,
+                  "rc_prob_mean_abs_diff": 0.14279919
+                }
+              }
+            ],
+            "summary": {
+              "accuracy": {
+                "mean": 0.752,
+                "std": 0.003712,
+                "ci95_low": 0.742779,
+                "ci95_high": 0.761221,
+                "min": 0.748,
+                "max": 0.755333,
+                "n_seeds": 3
+              },
+              "auprc": {
+                "mean": 0.793966,
+                "std": 0.005577,
+                "ci95_low": 0.78011,
+                "ci95_high": 0.807823,
+                "min": 0.788081,
+                "max": 0.799174,
+                "n_seeds": 3
+              },
+              "auroc": {
+                "mean": 0.830074,
+                "std": 0.004144,
+                "ci95_low": 0.819779,
+                "ci95_high": 0.840369,
+                "min": 0.825299,
+                "max": 0.832725,
+                "n_seeds": 3
+              },
+              "macro_f1": {
+                "mean": 0.749107,
+                "std": 0.003839,
+                "ci95_low": 0.739571,
+                "ci95_high": 0.758643,
+                "min": 0.744913,
+                "max": 0.752446,
+                "n_seeds": 3
+              },
+              "mcc": {
+                "mean": 0.517638,
+                "std": 0.007286,
+                "ci95_low": 0.499537,
+                "ci95_high": 0.535739,
+                "min": 0.510094,
+                "max": 0.524635,
+                "n_seeds": 3
+              },
+              "rc_flip_count": {
+                "mean": 562.333333,
+                "std": 45.54485,
+                "ci95_low": 449.184523,
+                "ci95_high": 675.482144,
+                "min": 528.0,
+                "max": 614.0,
+                "n_seeds": 3
+              },
+              "rc_flip_rate": {
+                "mean": 0.187445,
+                "std": 0.015182,
+                "ci95_low": 0.149728,
+                "ci95_high": 0.225161,
+                "min": 0.176,
+                "max": 0.204667,
+                "n_seeds": 3
+              },
+              "rc_prob_max_abs_diff": {
+                "mean": 0.820931,
+                "std": 0.037694,
+                "ci95_low": 0.727287,
+                "ci95_high": 0.914575,
+                "min": 0.79375,
+                "max": 0.863961,
+                "n_seeds": 3
+              },
+              "rc_prob_mean_abs_diff": {
+                "mean": 0.142792,
+                "std": 0.002907,
+                "ci95_low": 0.135569,
+                "ci95_high": 0.150014,
+                "min": 0.139881,
+                "max": 0.145695,
+                "n_seeds": 3
+              }
+            }
+          },
+          "elapsed_sec": 99.74
+        },
+        "H3K36me3": {
+          "num_labels": 2,
+          "n_train_total": 30000,
+          "n_test": 3000,
+          "max_seq_len_obs": 1000,
+          "linear_probe": {
+            "runs": [
+              {
+                "seed": 42,
+                "best_epoch": 29,
+                "best_val_score": 0.538273,
+                "test_metrics": {
+                  "mcc": 0.491616,
+                  "macro_f1": 0.742857,
+                  "accuracy": 0.744,
+                  "auroc": 0.821904,
+                  "auprc": 0.797372,
+                  "rc_flip_rate": 0.22,
+                  "rc_flip_count": 660,
+                  "rc_prob_max_abs_diff": 0.79987648,
+                  "rc_prob_mean_abs_diff": 0.16126299
+                }
+              },
+              {
+                "seed": 43,
+                "best_epoch": 13,
+                "best_val_score": 0.525035,
+                "test_metrics": {
+                  "mcc": 0.489956,
+                  "macro_f1": 0.742278,
+                  "accuracy": 0.743333,
+                  "auroc": 0.820183,
+                  "auprc": 0.798,
+                  "rc_flip_rate": 0.226,
+                  "rc_flip_count": 678,
+                  "rc_prob_max_abs_diff": 0.78309636,
+                  "rc_prob_mean_abs_diff": 0.15665316
+                }
+              },
+              {
+                "seed": 44,
+                "best_epoch": 29,
+                "best_val_score": 0.511462,
+                "test_metrics": {
+                  "mcc": 0.483242,
+                  "macro_f1": 0.739999,
+                  "accuracy": 0.740667,
+                  "auroc": 0.818355,
+                  "auprc": 0.793047,
+                  "rc_flip_rate": 0.245667,
+                  "rc_flip_count": 737,
+                  "rc_prob_max_abs_diff": 0.80620962,
+                  "rc_prob_mean_abs_diff": 0.16844175
+                }
+              }
+            ],
+            "summary": {
+              "accuracy": {
+                "mean": 0.742667,
+                "std": 0.001764,
+                "ci95_low": 0.738285,
+                "ci95_high": 0.747048,
+                "min": 0.740667,
+                "max": 0.744,
+                "n_seeds": 3
+              },
+              "auprc": {
+                "mean": 0.79614,
+                "std": 0.002697,
+                "ci95_low": 0.78944,
+                "ci95_high": 0.802839,
+                "min": 0.793047,
+                "max": 0.798,
+                "n_seeds": 3
+              },
+              "auroc": {
+                "mean": 0.820147,
+                "std": 0.001775,
+                "ci95_low": 0.815738,
+                "ci95_high": 0.824556,
+                "min": 0.818355,
+                "max": 0.821904,
+                "n_seeds": 3
+              },
+              "macro_f1": {
+                "mean": 0.741711,
+                "std": 0.001511,
+                "ci95_low": 0.737958,
+                "ci95_high": 0.745465,
+                "min": 0.739999,
+                "max": 0.742857,
+                "n_seeds": 3
+              },
+              "mcc": {
+                "mean": 0.488271,
+                "std": 0.004434,
+                "ci95_low": 0.477256,
+                "ci95_high": 0.499287,
+                "min": 0.483242,
+                "max": 0.491616,
+                "n_seeds": 3
+              },
+              "rc_flip_count": {
+                "mean": 691.666667,
+                "std": 40.278199,
+                "ci95_low": 591.601997,
+                "ci95_high": 791.731336,
+                "min": 660.0,
+                "max": 737.0,
+                "n_seeds": 3
+              },
+              "rc_flip_rate": {
+                "mean": 0.230556,
+                "std": 0.013426,
+                "ci95_low": 0.1972,
+                "ci95_high": 0.263911,
+                "min": 0.22,
+                "max": 0.245667,
+                "n_seeds": 3
+              },
+              "rc_prob_max_abs_diff": {
+                "mean": 0.796394,
+                "std": 0.011944,
+                "ci95_low": 0.766722,
+                "ci95_high": 0.826066,
+                "min": 0.783096,
+                "max": 0.80621,
+                "n_seeds": 3
+              },
+              "rc_prob_mean_abs_diff": {
+                "mean": 0.162119,
+                "std": 0.005941,
+                "ci95_low": 0.14736,
+                "ci95_high": 0.176878,
+                "min": 0.156653,
+                "max": 0.168442,
+                "n_seeds": 3
+              }
+            }
+          },
+          "elapsed_sec": 99.4
+        },
+        "H3K4me1": {
+          "num_labels": 2,
+          "n_train_total": 30000,
+          "n_test": 3000,
+          "max_seq_len_obs": 1000,
+          "linear_probe": {
+            "runs": [
+              {
+                "seed": 42,
+                "best_epoch": 11,
+                "best_val_score": 0.449088,
+                "test_metrics": {
+                  "mcc": 0.413125,
+                  "macro_f1": 0.702476,
+                  "accuracy": 0.704333,
+                  "auroc": 0.769814,
+                  "auprc": 0.733435,
+                  "rc_flip_rate": 0.233,
+                  "rc_flip_count": 699,
+                  "rc_prob_max_abs_diff": 0.65276216,
+                  "rc_prob_mean_abs_diff": 0.1382728
+                }
+              },
+              {
+                "seed": 43,
+                "best_epoch": 25,
+                "best_val_score": 0.445902,
+                "test_metrics": {
+                  "mcc": 0.376221,
+                  "macro_f1": 0.681395,
+                  "accuracy": 0.684667,
+                  "auroc": 0.762187,
+                  "auprc": 0.727931,
+                  "rc_flip_rate": 0.237667,
+                  "rc_flip_count": 713,
+                  "rc_prob_max_abs_diff": 0.6842567,
+                  "rc_prob_mean_abs_diff": 0.14652278
+                }
+              },
+              {
+                "seed": 44,
+                "best_epoch": 29,
+                "best_val_score": 0.423011,
+                "test_metrics": {
+                  "mcc": 0.398674,
+                  "macro_f1": 0.693722,
+                  "accuracy": 0.696333,
+                  "auroc": 0.770478,
+                  "auprc": 0.733481,
+                  "rc_flip_rate": 0.240667,
+                  "rc_flip_count": 722,
+                  "rc_prob_max_abs_diff": 0.66178274,
+                  "rc_prob_mean_abs_diff": 0.14860916
+                }
+              }
+            ],
+            "summary": {
+              "accuracy": {
+                "mean": 0.695111,
+                "std": 0.00989,
+                "ci95_low": 0.670541,
+                "ci95_high": 0.719681,
+                "min": 0.684667,
+                "max": 0.704333,
+                "n_seeds": 3
+              },
+              "auprc": {
+                "mean": 0.731616,
+                "std": 0.003191,
+                "ci95_low": 0.723688,
+                "ci95_high": 0.739543,
+                "min": 0.727931,
+                "max": 0.733481,
+                "n_seeds": 3
+              },
+              "auroc": {
+                "mean": 0.767493,
+                "std": 0.004607,
+                "ci95_low": 0.756047,
+                "ci95_high": 0.778939,
+                "min": 0.762187,
+                "max": 0.770478,
+                "n_seeds": 3
+              },
+              "macro_f1": {
+                "mean": 0.692531,
+                "std": 0.010591,
+                "ci95_low": 0.66622,
+                "ci95_high": 0.718842,
+                "min": 0.681395,
+                "max": 0.702476,
+                "n_seeds": 3
+              },
+              "mcc": {
+                "mean": 0.396007,
+                "std": 0.018596,
+                "ci95_low": 0.349808,
+                "ci95_high": 0.442205,
+                "min": 0.376221,
+                "max": 0.413125,
+                "n_seeds": 3
+              },
+              "rc_flip_count": {
+                "mean": 711.333333,
+                "std": 11.590226,
+                "ci95_low": 682.539293,
+                "ci95_high": 740.127374,
+                "min": 699.0,
+                "max": 722.0,
+                "n_seeds": 3
+              },
+              "rc_flip_rate": {
+                "mean": 0.237111,
+                "std": 0.003864,
+                "ci95_low": 0.227513,
+                "ci95_high": 0.24671,
+                "min": 0.233,
+                "max": 0.240667,
+                "n_seeds": 3
+              },
+              "rc_prob_max_abs_diff": {
+                "mean": 0.666267,
+                "std": 0.016219,
+                "ci95_low": 0.625973,
+                "ci95_high": 0.706561,
+                "min": 0.652762,
+                "max": 0.684257,
+                "n_seeds": 3
+              },
+              "rc_prob_mean_abs_diff": {
+                "mean": 0.144468,
+                "std": 0.005466,
+                "ci95_low": 0.130889,
+                "ci95_high": 0.158047,
+                "min": 0.138273,
+                "max": 0.148609,
+                "n_seeds": 3
+              }
+            }
+          },
+          "elapsed_sec": 100.03
+        },
+        "H3K4me2": {
+          "num_labels": 2,
+          "n_train_total": 30000,
+          "n_test": 2138,
+          "max_seq_len_obs": 1000,
+          "linear_probe": {
+            "runs": [
+              {
+                "seed": 42,
+                "best_epoch": 28,
+                "best_val_score": 0.502683,
+                "test_metrics": {
+                  "mcc": 0.485825,
+                  "macro_f1": 0.739075,
+                  "accuracy": 0.740412,
+                  "auroc": 0.821239,
+                  "auprc": 0.809304,
+                  "rc_flip_rate": 0.230589,
+                  "rc_flip_count": 493,
+                  "rc_prob_max_abs_diff": 0.77060197,
+                  "rc_prob_mean_abs_diff": 0.15934749
+                }
+              },
+              {
+                "seed": 43,
+                "best_epoch": 11,
+                "best_val_score": 0.515413,
+                "test_metrics": {
+                  "mcc": 0.497906,
+                  "macro_f1": 0.745947,
+                  "accuracy": 0.74696,
+                  "auroc": 0.82422,
+                  "auprc": 0.811967,
+                  "rc_flip_rate": 0.235734,
+                  "rc_flip_count": 504,
+                  "rc_prob_max_abs_diff": 0.70244567,
+                  "rc_prob_mean_abs_diff": 0.15275028
+                }
+              },
+              {
+                "seed": 44,
+                "best_epoch": 3,
+                "best_val_score": 0.52667,
+                "test_metrics": {
+                  "mcc": 0.489131,
+                  "macro_f1": 0.741796,
+                  "accuracy": 0.74275,
+                  "auroc": 0.818858,
+                  "auprc": 0.802271,
+                  "rc_flip_rate": 0.209542,
+                  "rc_flip_count": 448,
+                  "rc_prob_max_abs_diff": 0.65105005,
+                  "rc_prob_mean_abs_diff": 0.13501608
+                }
+              }
+            ],
+            "summary": {
+              "accuracy": {
+                "mean": 0.743374,
+                "std": 0.003318,
+                "ci95_low": 0.73513,
+                "ci95_high": 0.751618,
+                "min": 0.740412,
+                "max": 0.74696,
+                "n_seeds": 3
+              },
+              "auprc": {
+                "mean": 0.807847,
+                "std": 0.005009,
+                "ci95_low": 0.795402,
+                "ci95_high": 0.820292,
+                "min": 0.802271,
+                "max": 0.811967,
+                "n_seeds": 3
+              },
+              "auroc": {
+                "mean": 0.821439,
+                "std": 0.002687,
+                "ci95_low": 0.814765,
+                "ci95_high": 0.828113,
+                "min": 0.818858,
+                "max": 0.82422,
+                "n_seeds": 3
+              },
+              "macro_f1": {
+                "mean": 0.742273,
+                "std": 0.003461,
+                "ci95_low": 0.733675,
+                "ci95_high": 0.75087,
+                "min": 0.739075,
+                "max": 0.745947,
+                "n_seeds": 3
+              },
+              "mcc": {
+                "mean": 0.490954,
+                "std": 0.006243,
+                "ci95_low": 0.475443,
+                "ci95_high": 0.506465,
+                "min": 0.485825,
+                "max": 0.497906,
+                "n_seeds": 3
+              },
+              "rc_flip_count": {
+                "mean": 481.666667,
+                "std": 29.670412,
+                "ci95_low": 407.955329,
+                "ci95_high": 555.378004,
+                "min": 448.0,
+                "max": 504.0,
+                "n_seeds": 3
+              },
+              "rc_flip_rate": {
+                "mean": 0.225288,
+                "std": 0.013877,
+                "ci95_low": 0.190813,
+                "ci95_high": 0.259764,
+                "min": 0.209542,
+                "max": 0.235734,
+                "n_seeds": 3
+              },
+              "rc_prob_max_abs_diff": {
+                "mean": 0.708033,
+                "std": 0.059971,
+                "ci95_low": 0.559043,
+                "ci95_high": 0.857022,
+                "min": 0.65105,
+                "max": 0.770602,
+                "n_seeds": 3
+              },
+              "rc_prob_mean_abs_diff": {
+                "mean": 0.149038,
+                "std": 0.012583,
+                "ci95_low": 0.117777,
+                "ci95_high": 0.180299,
+                "min": 0.135016,
+                "max": 0.159347,
+                "n_seeds": 3
+              }
+            }
+          },
+          "elapsed_sec": 96.01
+        },
+        "H3K4me3": {
+          "num_labels": 2,
+          "n_train_total": 17468,
+          "n_test": 776,
+          "max_seq_len_obs": 1000,
+          "linear_probe": {
+            "runs": [
+              {
+                "seed": 42,
+                "best_epoch": 1,
+                "best_val_score": 0.629117,
+                "test_metrics": {
+                  "mcc": 0.591435,
+                  "macro_f1": 0.79489,
+                  "accuracy": 0.795103,
+                  "auroc": 0.881085,
+                  "auprc": 0.885288,
+                  "rc_flip_rate": 0.097938,
+                  "rc_flip_count": 76,
+                  "rc_prob_max_abs_diff": 0.67168601,
+                  "rc_prob_mean_abs_diff": 0.08812634
+                }
+              },
+              {
+                "seed": 43,
+                "best_epoch": 22,
+                "best_val_score": 0.673174,
+                "test_metrics": {
+                  "mcc": 0.600517,
+                  "macro_f1": 0.800257,
+                  "accuracy": 0.800258,
+                  "auroc": 0.88697,
+                  "auprc": 0.889164,
+                  "rc_flip_rate": 0.126289,
+                  "rc_flip_count": 98,
+                  "rc_prob_max_abs_diff": 0.67364826,
+                  "rc_prob_mean_abs_diff": 0.10577129
+                }
+              },
+              {
+                "seed": 44,
+                "best_epoch": 14,
+                "best_val_score": 0.640846,
+                "test_metrics": {
+                  "mcc": 0.590255,
+                  "macro_f1": 0.795095,
+                  "accuracy": 0.795103,
+                  "auroc": 0.883144,
+                  "auprc": 0.886541,
+                  "rc_flip_rate": 0.125,
+                  "rc_flip_count": 97,
+                  "rc_prob_max_abs_diff": 0.64708829,
+                  "rc_prob_mean_abs_diff": 0.10409821
+                }
+              }
+            ],
+            "summary": {
+              "accuracy": {
+                "mean": 0.796821,
+                "std": 0.002976,
+                "ci95_low": 0.789427,
+                "ci95_high": 0.804215,
+                "min": 0.795103,
+                "max": 0.800258,
+                "n_seeds": 3
+              },
+              "auprc": {
+                "mean": 0.886998,
+                "std": 0.001978,
+                "ci95_low": 0.882084,
+                "ci95_high": 0.891912,
+                "min": 0.885288,
+                "max": 0.889164,
+                "n_seeds": 3
+              },
+              "auroc": {
+                "mean": 0.883733,
+                "std": 0.002986,
+                "ci95_low": 0.876314,
+                "ci95_high": 0.891152,
+                "min": 0.881085,
+                "max": 0.88697,
+                "n_seeds": 3
+              },
+              "macro_f1": {
+                "mean": 0.796747,
+                "std": 0.003041,
+                "ci95_low": 0.789192,
+                "ci95_high": 0.804303,
+                "min": 0.79489,
+                "max": 0.800257,
+                "n_seeds": 3
+              },
+              "mcc": {
+                "mean": 0.594069,
+                "std": 0.005615,
+                "ci95_low": 0.580119,
+                "ci95_high": 0.608019,
+                "min": 0.590255,
+                "max": 0.600517,
+                "n_seeds": 3
+              },
+              "rc_flip_count": {
+                "mean": 90.333333,
+                "std": 12.423097,
+                "ci95_low": 59.470159,
+                "ci95_high": 121.196507,
+                "min": 76.0,
+                "max": 98.0,
+                "n_seeds": 3
+              },
+              "rc_flip_rate": {
+                "mean": 0.116409,
+                "std": 0.016009,
+                "ci95_low": 0.076636,
+                "ci95_high": 0.156182,
+                "min": 0.097938,
+                "max": 0.126289,
+                "n_seeds": 3
+              },
+              "rc_prob_max_abs_diff": {
+                "mean": 0.664141,
+                "std": 0.014801,
+                "ci95_low": 0.627371,
+                "ci95_high": 0.70091,
+                "min": 0.647088,
+                "max": 0.673648,
+                "n_seeds": 3
+              },
+              "rc_prob_mean_abs_diff": {
+                "mean": 0.099332,
+                "std": 0.00974,
+                "ci95_low": 0.075134,
+                "ci95_high": 0.12353,
+                "min": 0.088126,
+                "max": 0.105771,
+                "n_seeds": 3
+              }
+            }
+          },
+          "elapsed_sec": 54.91
+        },
+        "H3K9ac": {
+          "num_labels": 2,
+          "n_train_total": 23274,
+          "n_test": 1004,
+          "max_seq_len_obs": 1000,
+          "linear_probe": {
+            "runs": [
+              {
+                "seed": 42,
+                "best_epoch": 30,
+                "best_val_score": 0.479393,
+                "test_metrics": {
+                  "mcc": 0.464189,
+                  "macro_f1": 0.732059,
+                  "accuracy": 0.732072,
+                  "auroc": 0.815082,
+                  "auprc": 0.792549,
+                  "rc_flip_rate": 0.202191,
+                  "rc_flip_count": 203,
+                  "rc_prob_max_abs_diff": 0.70276157,
+                  "rc_prob_mean_abs_diff": 0.13822713
+                }
+              },
+              {
+                "seed": 43,
+                "best_epoch": 23,
+                "best_val_score": 0.5078,
+                "test_metrics": {
+                  "mcc": 0.46824,
+                  "macro_f1": 0.734032,
+                  "accuracy": 0.734064,
+                  "auroc": 0.816265,
+                  "auprc": 0.795066,
+                  "rc_flip_rate": 0.204183,
+                  "rc_flip_count": 205,
+                  "rc_prob_max_abs_diff": 0.68340297,
+                  "rc_prob_mean_abs_diff": 0.13568543
+                }
+              },
+              {
+                "seed": 44,
+                "best_epoch": 26,
+                "best_val_score": 0.51976,
+                "test_metrics": {
+                  "mcc": 0.464476,
+                  "macro_f1": 0.731976,
+                  "accuracy": 0.732072,
+                  "auroc": 0.814471,
+                  "auprc": 0.793744,
+                  "rc_flip_rate": 0.198207,
+                  "rc_flip_count": 199,
+                  "rc_prob_max_abs_diff": 0.68743992,
+                  "rc_prob_mean_abs_diff": 0.13371192
+                }
+              }
+            ],
+            "summary": {
+              "accuracy": {
+                "mean": 0.732736,
+                "std": 0.00115,
+                "ci95_low": 0.729879,
+                "ci95_high": 0.735593,
+                "min": 0.732072,
+                "max": 0.734064,
+                "n_seeds": 3
+              },
+              "auprc": {
+                "mean": 0.793786,
+                "std": 0.001259,
+                "ci95_low": 0.790658,
+                "ci95_high": 0.796914,
+                "min": 0.792549,
+                "max": 0.795066,
+                "n_seeds": 3
+              },
+              "auroc": {
+                "mean": 0.815273,
+                "std": 0.000912,
+                "ci95_low": 0.813007,
+                "ci95_high": 0.817539,
+                "min": 0.814471,
+                "max": 0.816265,
+                "n_seeds": 3
+              },
+              "macro_f1": {
+                "mean": 0.732689,
+                "std": 0.001164,
+                "ci95_low": 0.729798,
+                "ci95_high": 0.73558,
+                "min": 0.731976,
+                "max": 0.734032,
+                "n_seeds": 3
+              },
+              "mcc": {
+                "mean": 0.465635,
+                "std": 0.002261,
+                "ci95_low": 0.460019,
+                "ci95_high": 0.471251,
+                "min": 0.464189,
+                "max": 0.46824,
+                "n_seeds": 3
+              },
+              "rc_flip_count": {
+                "mean": 202.333333,
+                "std": 3.05505,
+                "ci95_low": 194.743555,
+                "ci95_high": 209.923112,
+                "min": 199.0,
+                "max": 205.0,
+                "n_seeds": 3
+              },
+              "rc_flip_rate": {
+                "mean": 0.201527,
+                "std": 0.003043,
+                "ci95_low": 0.193968,
+                "ci95_high": 0.209086,
+                "min": 0.198207,
+                "max": 0.204183,
+                "n_seeds": 3
+              },
+              "rc_prob_max_abs_diff": {
+                "mean": 0.691201,
+                "std": 0.010213,
+                "ci95_low": 0.665829,
+                "ci95_high": 0.716573,
+                "min": 0.683403,
+                "max": 0.702762,
+                "n_seeds": 3
+              },
+              "rc_prob_mean_abs_diff": {
+                "mean": 0.135875,
+                "std": 0.002264,
+                "ci95_low": 0.130251,
+                "ci95_high": 0.141498,
+                "min": 0.133712,
+                "max": 0.138227,
+                "n_seeds": 3
+              }
+            }
+          },
+          "elapsed_sec": 73.27
+        },
+        "H3K9me3": {
+          "num_labels": 2,
+          "n_train_total": 27438,
+          "n_test": 850,
+          "max_seq_len_obs": 1000,
+          "linear_probe": {
+            "runs": [
+              {
+                "seed": 42,
+                "best_epoch": 26,
+                "best_val_score": 0.301044,
+                "test_metrics": {
+                  "mcc": 0.290042,
+                  "macro_f1": 0.64432,
+                  "accuracy": 0.644706,
+                  "auroc": 0.70658,
+                  "auprc": 0.682414,
+                  "rc_flip_rate": 0.385882,
+                  "rc_flip_count": 328,
+                  "rc_prob_max_abs_diff": 0.77873129,
+                  "rc_prob_mean_abs_diff": 0.1736391
+                }
+              },
+              {
+                "seed": 43,
+                "best_epoch": 27,
+                "best_val_score": 0.316332,
+                "test_metrics": {
+                  "mcc": 0.291901,
+                  "macro_f1": 0.6458,
+                  "accuracy": 0.645882,
+                  "auroc": 0.705528,
+                  "auprc": 0.686838,
+                  "rc_flip_rate": 0.371765,
+                  "rc_flip_count": 316,
+                  "rc_prob_max_abs_diff": 0.77260284,
+                  "rc_prob_mean_abs_diff": 0.18375464
+                }
+              },
+              {
+                "seed": 44,
+                "best_epoch": 15,
+                "best_val_score": 0.261004,
+                "test_metrics": {
+                  "mcc": 0.299571,
+                  "macro_f1": 0.648975,
+                  "accuracy": 0.649412,
+                  "auroc": 0.709033,
+                  "auprc": 0.693691,
+                  "rc_flip_rate": 0.387059,
+                  "rc_flip_count": 329,
+                  "rc_prob_max_abs_diff": 0.73753248,
+                  "rc_prob_mean_abs_diff": 0.17906364
+                }
+              }
+            ],
+            "summary": {
+              "accuracy": {
+                "mean": 0.646667,
+                "std": 0.002449,
+                "ci95_low": 0.640582,
+                "ci95_high": 0.652751,
+                "min": 0.644706,
+                "max": 0.649412,
+                "n_seeds": 3
+              },
+              "auprc": {
+                "mean": 0.687648,
+                "std": 0.005682,
+                "ci95_low": 0.673532,
+                "ci95_high": 0.701764,
+                "min": 0.682414,
+                "max": 0.693691,
+                "n_seeds": 3
+              },
+              "auroc": {
+                "mean": 0.707047,
+                "std": 0.001799,
+                "ci95_low": 0.702579,
+                "ci95_high": 0.711515,
+                "min": 0.705528,
+                "max": 0.709033,
+                "n_seeds": 3
+              },
+              "macro_f1": {
+                "mean": 0.646365,
+                "std": 0.002378,
+                "ci95_low": 0.640456,
+                "ci95_high": 0.652274,
+                "min": 0.64432,
+                "max": 0.648975,
+                "n_seeds": 3
+              },
+              "mcc": {
+                "mean": 0.293838,
+                "std": 0.005051,
+                "ci95_low": 0.281289,
+                "ci95_high": 0.306387,
+                "min": 0.290042,
+                "max": 0.299571,
+                "n_seeds": 3
+              },
+              "rc_flip_count": {
+                "mean": 324.333333,
+                "std": 7.234178,
+                "ci95_low": 306.361188,
+                "ci95_high": 342.305478,
+                "min": 316.0,
+                "max": 329.0,
+                "n_seeds": 3
+              },
+              "rc_flip_rate": {
+                "mean": 0.381569,
+                "std": 0.008511,
+                "ci95_low": 0.360425,
+                "ci95_high": 0.402712,
+                "min": 0.371765,
+                "max": 0.387059,
+                "n_seeds": 3
+              },
+              "rc_prob_max_abs_diff": {
+                "mean": 0.762956,
+                "std": 0.022229,
+                "ci95_low": 0.707731,
+                "ci95_high": 0.81818,
+                "min": 0.737532,
+                "max": 0.778731,
+                "n_seeds": 3
+              },
+              "rc_prob_mean_abs_diff": {
+                "mean": 0.178819,
+                "std": 0.005062,
+                "ci95_low": 0.166243,
+                "ci95_high": 0.191395,
+                "min": 0.173639,
+                "max": 0.183755,
+                "n_seeds": 3
+              }
+            }
+          },
+          "elapsed_sec": 83.13
+        },
+        "H4K20me1": {
+          "num_labels": 2,
+          "n_train_total": 30000,
+          "n_test": 2270,
+          "max_seq_len_obs": 1000,
+          "linear_probe": {
+            "runs": [
+              {
+                "seed": 42,
+                "best_epoch": 23,
+                "best_val_score": 0.614885,
+                "test_metrics": {
+                  "mcc": 0.574309,
+                  "macro_f1": 0.783008,
+                  "accuracy": 0.784141,
+                  "auroc": 0.86149,
+                  "auprc": 0.829652,
+                  "rc_flip_rate": 0.165639,
+                  "rc_flip_count": 376,
+                  "rc_prob_max_abs_diff": 0.81732678,
+                  "rc_prob_mean_abs_diff": 0.13888045
+                }
+              },
+              {
+                "seed": 43,
+                "best_epoch": 3,
+                "best_val_score": 0.610772,
+                "test_metrics": {
+                  "mcc": 0.556501,
+                  "macro_f1": 0.774152,
+                  "accuracy": 0.77533,
+                  "auroc": 0.85581,
+                  "auprc": 0.830329,
+                  "rc_flip_rate": 0.151101,
+                  "rc_flip_count": 343,
+                  "rc_prob_max_abs_diff": 0.73559767,
+                  "rc_prob_mean_abs_diff": 0.12119309
+                }
+              },
+              {
+                "seed": 44,
+                "best_epoch": 13,
+                "best_val_score": 0.603603,
+                "test_metrics": {
+                  "mcc": 0.570712,
+                  "macro_f1": 0.781854,
+                  "accuracy": 0.782819,
+                  "auroc": 0.860152,
+                  "auprc": 0.830722,
+                  "rc_flip_rate": 0.159471,
+                  "rc_flip_count": 362,
+                  "rc_prob_max_abs_diff": 0.78217524,
+                  "rc_prob_mean_abs_diff": 0.13391193
+                }
+              }
+            ],
+            "summary": {
+              "accuracy": {
+                "mean": 0.780763,
+                "std": 0.004752,
+                "ci95_low": 0.768959,
+                "ci95_high": 0.792568,
+                "min": 0.77533,
+                "max": 0.784141,
+                "n_seeds": 3
+              },
+              "auprc": {
+                "mean": 0.830234,
+                "std": 0.000541,
+                "ci95_low": 0.82889,
+                "ci95_high": 0.831579,
+                "min": 0.829652,
+                "max": 0.830722,
+                "n_seeds": 3
+              },
+              "auroc": {
+                "mean": 0.859151,
+                "std": 0.002969,
+                "ci95_low": 0.851774,
+                "ci95_high": 0.866528,
+                "min": 0.85581,
+                "max": 0.86149,
+                "n_seeds": 3
+              },
+              "macro_f1": {
+                "mean": 0.779671,
+                "std": 0.004815,
+                "ci95_low": 0.76771,
+                "ci95_high": 0.791632,
+                "min": 0.774152,
+                "max": 0.783008,
+                "n_seeds": 3
+              },
+              "mcc": {
+                "mean": 0.567174,
+                "std": 0.009416,
+                "ci95_low": 0.54378,
+                "ci95_high": 0.590568,
+                "min": 0.556501,
+                "max": 0.574309,
+                "n_seeds": 3
+              },
+              "rc_flip_count": {
+                "mean": 360.333333,
+                "std": 16.563011,
+                "ci95_low": 319.185212,
+                "ci95_high": 401.481454,
+                "min": 343.0,
+                "max": 376.0,
+                "n_seeds": 3
+              },
+              "rc_flip_rate": {
+                "mean": 0.158737,
+                "std": 0.007297,
+                "ci95_low": 0.140609,
+                "ci95_high": 0.176865,
+                "min": 0.151101,
+                "max": 0.165639,
+                "n_seeds": 3
+              },
+              "rc_prob_max_abs_diff": {
+                "mean": 0.778367,
+                "std": 0.040997,
+                "ci95_low": 0.676515,
+                "ci95_high": 0.880218,
+                "min": 0.735598,
+                "max": 0.817327,
+                "n_seeds": 3
+              },
+              "rc_prob_mean_abs_diff": {
+                "mean": 0.131328,
+                "std": 0.009122,
+                "ci95_low": 0.108666,
+                "ci95_high": 0.153991,
+                "min": 0.121193,
+                "max": 0.13888,
+                "n_seeds": 3
+              }
+            }
+          },
+          "elapsed_sec": 96.18
+        },
+        "enhancers": {
+          "num_labels": 2,
+          "n_train_total": 30000,
+          "n_test": 3000,
+          "max_seq_len_obs": 400,
+          "linear_probe": {
+            "runs": [
+              {
+                "seed": 42,
+                "best_epoch": 17,
+                "best_val_score": 0.442031,
+                "test_metrics": {
+                  "mcc": 0.473943,
+                  "macro_f1": 0.733247,
+                  "accuracy": 0.733667,
+                  "auroc": 0.803811,
+                  "auprc": 0.742219,
+                  "rc_flip_rate": 0.136,
+                  "rc_flip_count": 408,
+                  "rc_prob_max_abs_diff": 0.55008869,
+                  "rc_prob_mean_abs_diff": 0.11417665
+                }
+              },
+              {
+                "seed": 43,
+                "best_epoch": 30,
+                "best_val_score": 0.453129,
+                "test_metrics": {
+                  "mcc": 0.481659,
+                  "macro_f1": 0.737294,
+                  "accuracy": 0.737667,
+                  "auroc": 0.804995,
+                  "auprc": 0.747196,
+                  "rc_flip_rate": 0.151333,
+                  "rc_flip_count": 454,
+                  "rc_prob_max_abs_diff": 0.6262743,
+                  "rc_prob_mean_abs_diff": 0.12133332
+                }
+              },
+              {
+                "seed": 44,
+                "best_epoch": 18,
+                "best_val_score": 0.446786,
+                "test_metrics": {
+                  "mcc": 0.486868,
+                  "macro_f1": 0.739569,
+                  "accuracy": 0.74,
+                  "auroc": 0.803636,
+                  "auprc": 0.745736,
+                  "rc_flip_rate": 0.164333,
+                  "rc_flip_count": 493,
+                  "rc_prob_max_abs_diff": 0.55073344,
+                  "rc_prob_mean_abs_diff": 0.12239082
+                }
+              }
+            ],
+            "summary": {
+              "accuracy": {
+                "mean": 0.737111,
+                "std": 0.003203,
+                "ci95_low": 0.729154,
+                "ci95_high": 0.745068,
+                "min": 0.733667,
+                "max": 0.74,
+                "n_seeds": 3
+              },
+              "auprc": {
+                "mean": 0.74505,
+                "std": 0.002558,
+                "ci95_low": 0.738694,
+                "ci95_high": 0.751406,
+                "min": 0.742219,
+                "max": 0.747196,
+                "n_seeds": 3
+              },
+              "auroc": {
+                "mean": 0.804147,
+                "std": 0.000739,
+                "ci95_low": 0.802311,
+                "ci95_high": 0.805984,
+                "min": 0.803636,
+                "max": 0.804995,
+                "n_seeds": 3
+              },
+              "macro_f1": {
+                "mean": 0.736703,
+                "std": 0.003202,
+                "ci95_low": 0.728748,
+                "ci95_high": 0.744658,
+                "min": 0.733247,
+                "max": 0.739569,
+                "n_seeds": 3
+              },
+              "mcc": {
+                "mean": 0.480823,
+                "std": 0.006503,
+                "ci95_low": 0.464668,
+                "ci95_high": 0.496979,
+                "min": 0.473943,
+                "max": 0.486868,
+                "n_seeds": 3
+              },
+              "rc_flip_count": {
+                "mean": 451.666667,
+                "std": 42.548012,
+                "ci95_low": 345.963015,
+                "ci95_high": 557.370319,
+                "min": 408.0,
+                "max": 493.0,
+                "n_seeds": 3
+              },
+              "rc_flip_rate": {
+                "mean": 0.150555,
+                "std": 0.014182,
+                "ci95_low": 0.115321,
+                "ci95_high": 0.185789,
+                "min": 0.136,
+                "max": 0.164333,
+                "n_seeds": 3
+              },
+              "rc_prob_max_abs_diff": {
+                "mean": 0.575699,
+                "std": 0.043801,
+                "ci95_low": 0.466883,
+                "ci95_high": 0.684515,
+                "min": 0.550089,
+                "max": 0.626274,
+                "n_seeds": 3
+              },
+              "rc_prob_mean_abs_diff": {
+                "mean": 0.1193,
+                "std": 0.004469,
+                "ci95_low": 0.108199,
+                "ci95_high": 0.130402,
+                "min": 0.114177,
+                "max": 0.122391,
+                "n_seeds": 3
+              }
+            }
+          },
+          "elapsed_sec": 46.5
+        },
+        "enhancers_types": {
+          "num_labels": 3,
+          "n_train_total": 30000,
+          "n_test": 3000,
+          "max_seq_len_obs": 400,
+          "linear_probe": {
+            "runs": [
+              {
+                "seed": 42,
+                "best_epoch": 14,
+                "best_val_score": 0.415898,
+                "test_metrics": {
+                  "mcc": 0.442273,
+                  "macro_f1": 0.490222,
+                  "accuracy": 0.705,
+                  "auroc": 0.769514,
+                  "rc_flip_rate": 0.170667,
+                  "rc_flip_count": 512,
+                  "rc_prob_max_abs_diff": 0.56885925,
+                  "rc_prob_mean_abs_diff": 0.0907192
+                }
+              },
+              {
+                "seed": 43,
+                "best_epoch": 4,
+                "best_val_score": 0.404259,
+                "test_metrics": {
+                  "mcc": 0.437014,
+                  "macro_f1": 0.487364,
+                  "accuracy": 0.700667,
+                  "auroc": 0.744499,
+                  "rc_flip_rate": 0.15,
+                  "rc_flip_count": 450,
+                  "rc_prob_max_abs_diff": 0.56191933,
+                  "rc_prob_mean_abs_diff": 0.08612001
+                }
+              },
+              {
+                "seed": 44,
+                "best_epoch": 30,
+                "best_val_score": 0.410787,
+                "test_metrics": {
+                  "mcc": 0.440892,
+                  "macro_f1": 0.504007,
+                  "accuracy": 0.704,
+                  "auroc": 0.772785,
+                  "rc_flip_rate": 0.170667,
+                  "rc_flip_count": 512,
+                  "rc_prob_max_abs_diff": 0.83340128,
+                  "rc_prob_mean_abs_diff": 0.09273551
+                }
+              }
+            ],
+            "summary": {
+              "accuracy": {
+                "mean": 0.703222,
+                "std": 0.002269,
+                "ci95_low": 0.697586,
+                "ci95_high": 0.708859,
+                "min": 0.700667,
+                "max": 0.705,
+                "n_seeds": 3
+              },
+              "auroc": {
+                "mean": 0.762266,
+                "std": 0.015473,
+                "ci95_low": 0.723825,
+                "ci95_high": 0.800707,
+                "min": 0.744499,
+                "max": 0.772785,
+                "n_seeds": 3
+              },
+              "macro_f1": {
+                "mean": 0.493864,
+                "std": 0.008899,
+                "ci95_low": 0.471755,
+                "ci95_high": 0.515973,
+                "min": 0.487364,
+                "max": 0.504007,
+                "n_seeds": 3
+              },
+              "mcc": {
+                "mean": 0.44006,
+                "std": 0.002727,
+                "ci95_low": 0.433286,
+                "ci95_high": 0.446833,
+                "min": 0.437014,
+                "max": 0.442273,
+                "n_seeds": 3
+              },
+              "rc_flip_count": {
+                "mean": 491.333333,
+                "std": 35.795717,
+                "ci95_low": 402.404667,
+                "ci95_high": 580.262,
+                "min": 450.0,
+                "max": 512.0,
+                "n_seeds": 3
+              },
+              "rc_flip_rate": {
+                "mean": 0.163778,
+                "std": 0.011932,
+                "ci95_low": 0.134135,
+                "ci95_high": 0.193421,
+                "min": 0.15,
+                "max": 0.170667,
+                "n_seeds": 3
+              },
+              "rc_prob_max_abs_diff": {
+                "mean": 0.654727,
+                "std": 0.154776,
+                "ci95_low": 0.270211,
+                "ci95_high": 1.039242,
+                "min": 0.561919,
+                "max": 0.833401,
+                "n_seeds": 3
+              },
+              "rc_prob_mean_abs_diff": {
+                "mean": 0.089858,
+                "std": 0.003391,
+                "ci95_low": 0.081434,
+                "ci95_high": 0.098282,
+                "min": 0.08612,
+                "max": 0.092736,
+                "n_seeds": 3
+              }
+            }
+          },
+          "elapsed_sec": 46.41
+        },
+        "promoter_all": {
+          "num_labels": 2,
+          "n_train_total": 30000,
+          "n_test": 1584,
+          "max_seq_len_obs": 300,
+          "linear_probe": {
+            "runs": [
+              {
+                "seed": 42,
+                "best_epoch": 5,
+                "best_val_score": 0.71851,
+                "test_metrics": {
+                  "mcc": 0.714649,
+                  "macro_f1": 0.857323,
+                  "accuracy": 0.857323,
+                  "auroc": 0.931058,
+                  "auprc": 0.934078,
+                  "rc_flip_rate": 0.106061,
+                  "rc_flip_count": 168,
+                  "rc_prob_max_abs_diff": 0.67361882,
+                  "rc_prob_mean_abs_diff": 0.09260135
+                }
+              },
+              {
+                "seed": 43,
+                "best_epoch": 1,
+                "best_val_score": 0.73439,
+                "test_metrics": {
+                  "mcc": 0.701004,
+                  "macro_f1": 0.850352,
+                  "accuracy": 0.850379,
+                  "auroc": 0.926812,
+                  "auprc": 0.932504,
+                  "rc_flip_rate": 0.095328,
+                  "rc_flip_count": 151,
+                  "rc_prob_max_abs_diff": 0.55922306,
+                  "rc_prob_mean_abs_diff": 0.08682757
+                }
+              },
+              {
+                "seed": 44,
+                "best_epoch": 12,
+                "best_val_score": 0.729524,
+                "test_metrics": {
+                  "mcc": 0.703328,
+                  "macro_f1": 0.851637,
+                  "accuracy": 0.851641,
+                  "auroc": 0.932029,
+                  "auprc": 0.935334,
+                  "rc_flip_rate": 0.104798,
+                  "rc_flip_count": 166,
+                  "rc_prob_max_abs_diff": 0.7096862,
+                  "rc_prob_mean_abs_diff": 0.09614081
+                }
+              }
+            ],
+            "summary": {
+              "accuracy": {
+                "mean": 0.853114,
+                "std": 0.003699,
+                "ci95_low": 0.843925,
+                "ci95_high": 0.862304,
+                "min": 0.850379,
+                "max": 0.857323,
+                "n_seeds": 3
+              },
+              "auprc": {
+                "mean": 0.933972,
+                "std": 0.001418,
+                "ci95_low": 0.930449,
+                "ci95_high": 0.937495,
+                "min": 0.932504,
+                "max": 0.935334,
+                "n_seeds": 3
+              },
+              "auroc": {
+                "mean": 0.929966,
+                "std": 0.002775,
+                "ci95_low": 0.923073,
+                "ci95_high": 0.936859,
+                "min": 0.926812,
+                "max": 0.932029,
+                "n_seeds": 3
+              },
+              "macro_f1": {
+                "mean": 0.853104,
+                "std": 0.00371,
+                "ci95_low": 0.843888,
+                "ci95_high": 0.86232,
+                "min": 0.850352,
+                "max": 0.857323,
+                "n_seeds": 3
+              },
+              "mcc": {
+                "mean": 0.706327,
+                "std": 0.0073,
+                "ci95_low": 0.688191,
+                "ci95_high": 0.724463,
+                "min": 0.701004,
+                "max": 0.714649,
+                "n_seeds": 3
+              },
+              "rc_flip_count": {
+                "mean": 161.666667,
+                "std": 9.291573,
+                "ci95_low": 138.583256,
+                "ci95_high": 184.750077,
+                "min": 151.0,
+                "max": 168.0,
+                "n_seeds": 3
+              },
+              "rc_flip_rate": {
+                "mean": 0.102062,
+                "std": 0.005866,
+                "ci95_low": 0.087489,
+                "ci95_high": 0.116636,
+                "min": 0.095328,
+                "max": 0.106061,
+                "n_seeds": 3
+              },
+              "rc_prob_max_abs_diff": {
+                "mean": 0.647509,
+                "std": 0.078556,
+                "ci95_low": 0.452349,
+                "ci95_high": 0.842669,
+                "min": 0.559223,
+                "max": 0.709686,
+                "n_seeds": 3
+              },
+              "rc_prob_mean_abs_diff": {
+                "mean": 0.091857,
+                "std": 0.004701,
+                "ci95_low": 0.080178,
+                "ci95_high": 0.103536,
+                "min": 0.086828,
+                "max": 0.096141,
+                "n_seeds": 3
+              }
+            }
+          },
+          "elapsed_sec": 39.18
+        },
+        "promoter_no_tata": {
+          "num_labels": 2,
+          "n_train_total": 30000,
+          "n_test": 1372,
+          "max_seq_len_obs": 300,
+          "linear_probe": {
+            "runs": [
+              {
+                "seed": 42,
+                "best_epoch": 12,
+                "best_val_score": 0.749102,
+                "test_metrics": {
+                  "mcc": 0.737763,
+                  "macro_f1": 0.868791,
+                  "accuracy": 0.868805,
+                  "auroc": 0.939812,
+                  "auprc": 0.947585,
+                  "rc_flip_rate": 0.104956,
+                  "rc_flip_count": 144,
+                  "rc_prob_max_abs_diff": 0.77509187,
+                  "rc_prob_mean_abs_diff": 0.09837051
+                }
+              },
+              {
+                "seed": 43,
+                "best_epoch": 12,
+                "best_val_score": 0.730551,
+                "test_metrics": {
+                  "mcc": 0.730974,
+                  "macro_f1": 0.8651,
+                  "accuracy": 0.86516,
+                  "auroc": 0.938036,
+                  "auprc": 0.946924,
+                  "rc_flip_rate": 0.105685,
+                  "rc_flip_count": 145,
+                  "rc_prob_max_abs_diff": 0.71344429,
+                  "rc_prob_mean_abs_diff": 0.10287018
+                }
+              },
+              {
+                "seed": 44,
+                "best_epoch": 3,
+                "best_val_score": 0.74271,
+                "test_metrics": {
+                  "mcc": 0.736075,
+                  "macro_f1": 0.867223,
+                  "accuracy": 0.867347,
+                  "auroc": 0.93769,
+                  "auprc": 0.946128,
+                  "rc_flip_rate": 0.08309,
+                  "rc_flip_count": 114,
+                  "rc_prob_max_abs_diff": 0.71215915,
+                  "rc_prob_mean_abs_diff": 0.0925665
+                }
+              }
+            ],
+            "summary": {
+              "accuracy": {
+                "mean": 0.867104,
+                "std": 0.001835,
+                "ci95_low": 0.862546,
+                "ci95_high": 0.871662,
+                "min": 0.86516,
+                "max": 0.868805,
+                "n_seeds": 3
+              },
+              "auprc": {
+                "mean": 0.946879,
+                "std": 0.00073,
+                "ci95_low": 0.945067,
+                "ci95_high": 0.948691,
+                "min": 0.946128,
+                "max": 0.947585,
+                "n_seeds": 3
+              },
+              "auroc": {
+                "mean": 0.938513,
+                "std": 0.001138,
+                "ci95_low": 0.935684,
+                "ci95_high": 0.941341,
+                "min": 0.93769,
+                "max": 0.939812,
+                "n_seeds": 3
+              },
+              "macro_f1": {
+                "mean": 0.867038,
+                "std": 0.001852,
+                "ci95_low": 0.862436,
+                "ci95_high": 0.87164,
+                "min": 0.8651,
+                "max": 0.868791,
+                "n_seeds": 3
+              },
+              "mcc": {
+                "mean": 0.734937,
+                "std": 0.003535,
+                "ci95_low": 0.726156,
+                "ci95_high": 0.743718,
+                "min": 0.730974,
+                "max": 0.737763,
+                "n_seeds": 3
+              },
+              "rc_flip_count": {
+                "mean": 134.333333,
+                "std": 17.61628,
+                "ci95_low": 90.568535,
+                "ci95_high": 178.098132,
+                "min": 114.0,
+                "max": 145.0,
+                "n_seeds": 3
+              },
+              "rc_flip_rate": {
+                "mean": 0.09791,
+                "std": 0.01284,
+                "ci95_low": 0.066012,
+                "ci95_high": 0.129809,
+                "min": 0.08309,
+                "max": 0.105685,
+                "n_seeds": 3
+              },
+              "rc_prob_max_abs_diff": {
+                "mean": 0.733565,
+                "std": 0.035969,
+                "ci95_low": 0.644206,
+                "ci95_high": 0.822924,
+                "min": 0.712159,
+                "max": 0.775092,
+                "n_seeds": 3
+              },
+              "rc_prob_mean_abs_diff": {
+                "mean": 0.097936,
+                "std": 0.005166,
+                "ci95_low": 0.085103,
+                "ci95_high": 0.110769,
+                "min": 0.092566,
+                "max": 0.10287,
+                "n_seeds": 3
+              }
+            }
+          },
+          "elapsed_sec": 37.75
+        },
+        "promoter_tata": {
+          "num_labels": 2,
+          "n_train_total": 5062,
+          "n_test": 212,
+          "max_seq_len_obs": 300,
+          "linear_probe": {
+            "runs": [
+              {
+                "seed": 42,
+                "best_epoch": 8,
+                "best_val_score": 0.652255,
+                "test_metrics": {
+                  "mcc": 0.679729,
+                  "macro_f1": 0.839566,
+                  "accuracy": 0.839623,
+                  "auroc": 0.915717,
+                  "auprc": 0.925999,
+                  "rc_flip_rate": 0.132075,
+                  "rc_flip_count": 28,
+                  "rc_prob_max_abs_diff": 0.61025701,
+                  "rc_prob_mean_abs_diff": 0.11278169
+                }
+              },
+              {
+                "seed": 43,
+                "best_epoch": 28,
+                "best_val_score": 0.644289,
+                "test_metrics": {
+                  "mcc": 0.698611,
+                  "macro_f1": 0.849003,
+                  "accuracy": 0.849057,
+                  "auroc": 0.916696,
+                  "auprc": 0.921095,
+                  "rc_flip_rate": 0.183962,
+                  "rc_flip_count": 39,
+                  "rc_prob_max_abs_diff": 0.71308243,
+                  "rc_prob_mean_abs_diff": 0.14903354
+                }
+              },
+              {
+                "seed": 44,
+                "best_epoch": 22,
+                "best_val_score": 0.645561,
+                "test_metrics": {
+                  "mcc": 0.710111,
+                  "macro_f1": 0.85351,
+                  "accuracy": 0.853774,
+                  "auroc": 0.922392,
+                  "auprc": 0.928338,
+                  "rc_flip_rate": 0.169811,
+                  "rc_flip_count": 36,
+                  "rc_prob_max_abs_diff": 0.68888119,
+                  "rc_prob_mean_abs_diff": 0.1418441
+                }
+              }
+            ],
+            "summary": {
+              "accuracy": {
+                "mean": 0.847485,
+                "std": 0.007205,
+                "ci95_low": 0.829584,
+                "ci95_high": 0.865385,
+                "min": 0.839623,
+                "max": 0.853774,
+                "n_seeds": 3
+              },
+              "auprc": {
+                "mean": 0.925144,
+                "std": 0.003696,
+                "ci95_low": 0.915961,
+                "ci95_high": 0.934327,
+                "min": 0.921095,
+                "max": 0.928338,
+                "n_seeds": 3
+              },
+              "auroc": {
+                "mean": 0.918268,
+                "std": 0.003605,
+                "ci95_low": 0.909313,
+                "ci95_high": 0.927223,
+                "min": 0.915717,
+                "max": 0.922392,
+                "n_seeds": 3
+              },
+              "macro_f1": {
+                "mean": 0.84736,
+                "std": 0.007116,
+                "ci95_low": 0.829682,
+                "ci95_high": 0.865038,
+                "min": 0.839566,
+                "max": 0.85351,
+                "n_seeds": 3
+              },
+              "mcc": {
+                "mean": 0.69615,
+                "std": 0.01534,
+                "ci95_low": 0.658041,
+                "ci95_high": 0.734259,
+                "min": 0.679729,
+                "max": 0.710111,
+                "n_seeds": 3
+              },
+              "rc_flip_count": {
+                "mean": 34.333333,
+                "std": 5.686241,
+                "ci95_low": 20.206788,
+                "ci95_high": 48.459878,
+                "min": 28.0,
+                "max": 39.0,
+                "n_seeds": 3
+              },
+              "rc_flip_rate": {
+                "mean": 0.161949,
+                "std": 0.026822,
+                "ci95_low": 0.095314,
+                "ci95_high": 0.228584,
+                "min": 0.132075,
+                "max": 0.183962,
+                "n_seeds": 3
+              },
+              "rc_prob_max_abs_diff": {
+                "mean": 0.67074,
+                "std": 0.05376,
+                "ci95_low": 0.537183,
+                "ci95_high": 0.804297,
+                "min": 0.610257,
+                "max": 0.713082,
+                "n_seeds": 3
+              },
+              "rc_prob_mean_abs_diff": {
+                "mean": 0.134553,
+                "std": 0.019194,
+                "ci95_low": 0.086868,
+                "ci95_high": 0.182238,
+                "min": 0.112782,
+                "max": 0.149034,
+                "n_seeds": 3
+              }
+            }
+          },
+          "elapsed_sec": 8.78
+        },
+        "splice_sites_acceptor": {
+          "num_labels": 2,
+          "n_train_total": 30000,
+          "n_test": 3000,
+          "max_seq_len_obs": 600,
+          "linear_probe": {
+            "runs": [
+              {
+                "seed": 42,
+                "best_epoch": 9,
+                "best_val_score": 0.494504,
+                "test_metrics": {
+                  "mcc": 0.484826,
+                  "macro_f1": 0.741184,
+                  "accuracy": 0.741333,
+                  "auroc": 0.827893,
+                  "auprc": 0.825359,
+                  "rc_flip_rate": 0.198333,
+                  "rc_flip_count": 595,
+                  "rc_prob_max_abs_diff": 0.75083672,
+                  "rc_prob_mean_abs_diff": 0.1416713
+                }
+              },
+              {
+                "seed": 43,
+                "best_epoch": 21,
+                "best_val_score": 0.471512,
+                "test_metrics": {
+                  "mcc": 0.485508,
+                  "macro_f1": 0.741928,
+                  "accuracy": 0.742,
+                  "auroc": 0.829437,
+                  "auprc": 0.826761,
+                  "rc_flip_rate": 0.210667,
+                  "rc_flip_count": 632,
+                  "rc_prob_max_abs_diff": 0.76276523,
+                  "rc_prob_mean_abs_diff": 0.15197919
+                }
+              },
+              {
+                "seed": 44,
+                "best_epoch": 9,
+                "best_val_score": 0.481998,
+                "test_metrics": {
+                  "mcc": 0.479117,
+                  "macro_f1": 0.738964,
+                  "accuracy": 0.739,
+                  "auroc": 0.828804,
+                  "auprc": 0.827608,
+                  "rc_flip_rate": 0.201333,
+                  "rc_flip_count": 604,
+                  "rc_prob_max_abs_diff": 0.69722427,
+                  "rc_prob_mean_abs_diff": 0.14204763
+                }
+              }
+            ],
+            "summary": {
+              "accuracy": {
+                "mean": 0.740778,
+                "std": 0.001575,
+                "ci95_low": 0.736864,
+                "ci95_high": 0.744691,
+                "min": 0.739,
+                "max": 0.742,
+                "n_seeds": 3
+              },
+              "auprc": {
+                "mean": 0.826576,
+                "std": 0.001136,
+                "ci95_low": 0.823754,
+                "ci95_high": 0.829398,
+                "min": 0.825359,
+                "max": 0.827608,
+                "n_seeds": 3
+              },
+              "auroc": {
+                "mean": 0.828711,
+                "std": 0.000776,
+                "ci95_low": 0.826783,
+                "ci95_high": 0.83064,
+                "min": 0.827893,
+                "max": 0.829437,
+                "n_seeds": 3
+              },
+              "macro_f1": {
+                "mean": 0.740692,
+                "std": 0.001542,
+                "ci95_low": 0.736861,
+                "ci95_high": 0.744523,
+                "min": 0.738964,
+                "max": 0.741928,
+                "n_seeds": 3
+              },
+              "mcc": {
+                "mean": 0.48315,
+                "std": 0.00351,
+                "ci95_low": 0.474431,
+                "ci95_high": 0.491869,
+                "min": 0.479117,
+                "max": 0.485508,
+                "n_seeds": 3
+              },
+              "rc_flip_count": {
+                "mean": 610.333333,
+                "std": 19.295941,
+                "ci95_low": 562.39569,
+                "ci95_high": 658.270976,
+                "min": 595.0,
+                "max": 632.0,
+                "n_seeds": 3
+              },
+              "rc_flip_rate": {
+                "mean": 0.203444,
+                "std": 0.006432,
+                "ci95_low": 0.187464,
+                "ci95_high": 0.219424,
+                "min": 0.198333,
+                "max": 0.210667,
+                "n_seeds": 3
+              },
+              "rc_prob_max_abs_diff": {
+                "mean": 0.736942,
+                "std": 0.03491,
+                "ci95_low": 0.650214,
+                "ci95_high": 0.82367,
+                "min": 0.697224,
+                "max": 0.762765,
+                "n_seeds": 3
+              },
+              "rc_prob_mean_abs_diff": {
+                "mean": 0.145233,
+                "std": 0.005846,
+                "ci95_low": 0.13071,
+                "ci95_high": 0.159755,
+                "min": 0.141671,
+                "max": 0.151979,
+                "n_seeds": 3
+              }
+            }
+          },
+          "elapsed_sec": 60.29
+        },
+        "splice_sites_all": {
+          "num_labels": 3,
+          "n_train_total": 30000,
+          "n_test": 3000,
+          "max_seq_len_obs": 600,
+          "linear_probe": {
+            "runs": [
+              {
+                "seed": 42,
+                "best_epoch": 29,
+                "best_val_score": 0.340335,
+                "test_metrics": {
+                  "mcc": 0.325982,
+                  "macro_f1": 0.548381,
+                  "accuracy": 0.551,
+                  "auroc": 0.750198,
+                  "rc_flip_rate": 0.445667,
+                  "rc_flip_count": 1337,
+                  "rc_prob_max_abs_diff": 0.78949065,
+                  "rc_prob_mean_abs_diff": 0.13171983
+                }
+              },
+              {
+                "seed": 43,
+                "best_epoch": 21,
+                "best_val_score": 0.337667,
+                "test_metrics": {
+                  "mcc": 0.342957,
+                  "macro_f1": 0.55899,
+                  "accuracy": 0.561667,
+                  "auroc": 0.749029,
+                  "rc_flip_rate": 0.425333,
+                  "rc_flip_count": 1276,
+                  "rc_prob_max_abs_diff": 0.75714962,
+                  "rc_prob_mean_abs_diff": 0.12992728
+                }
+              },
+              {
+                "seed": 44,
+                "best_epoch": 25,
+                "best_val_score": 0.33216,
+                "test_metrics": {
+                  "mcc": 0.349813,
+                  "macro_f1": 0.563459,
+                  "accuracy": 0.567,
+                  "auroc": 0.751291,
+                  "rc_flip_rate": 0.427333,
+                  "rc_flip_count": 1282,
+                  "rc_prob_max_abs_diff": 0.77071144,
+                  "rc_prob_mean_abs_diff": 0.13075001
+                }
+              }
+            ],
+            "summary": {
+              "accuracy": {
+                "mean": 0.559889,
+                "std": 0.008147,
+                "ci95_low": 0.53965,
+                "ci95_high": 0.580128,
+                "min": 0.551,
+                "max": 0.567,
+                "n_seeds": 3
+              },
+              "auroc": {
+                "mean": 0.750173,
+                "std": 0.001131,
+                "ci95_low": 0.747362,
+                "ci95_high": 0.752983,
+                "min": 0.749029,
+                "max": 0.751291,
+                "n_seeds": 3
+              },
+              "macro_f1": {
+                "mean": 0.556943,
+                "std": 0.007745,
+                "ci95_low": 0.537703,
+                "ci95_high": 0.576183,
+                "min": 0.548381,
+                "max": 0.563459,
+                "n_seeds": 3
+              },
+              "mcc": {
+                "mean": 0.339584,
+                "std": 0.012268,
+                "ci95_low": 0.309105,
+                "ci95_high": 0.370063,
+                "min": 0.325982,
+                "max": 0.349813,
+                "n_seeds": 3
+              },
+              "rc_flip_count": {
+                "mean": 1298.333333,
+                "std": 33.62043,
+                "ci95_low": 1214.808814,
+                "ci95_high": 1381.857853,
+                "min": 1276.0,
+                "max": 1337.0,
+                "n_seeds": 3
+              },
+              "rc_flip_rate": {
+                "mean": 0.432778,
+                "std": 0.011207,
+                "ci95_low": 0.404935,
+                "ci95_high": 0.46062,
+                "min": 0.425333,
+                "max": 0.445667,
+                "n_seeds": 3
+              },
+              "rc_prob_max_abs_diff": {
+                "mean": 0.772451,
+                "std": 0.016241,
+                "ci95_low": 0.732104,
+                "ci95_high": 0.812797,
+                "min": 0.75715,
+                "max": 0.789491,
+                "n_seeds": 3
+              },
+              "rc_prob_mean_abs_diff": {
+                "mean": 0.130799,
+                "std": 0.000897,
+                "ci95_low": 0.12857,
+                "ci95_high": 0.133028,
+                "min": 0.129927,
+                "max": 0.13172,
+                "n_seeds": 3
+              }
+            }
+          },
+          "elapsed_sec": 60.45
+        },
+        "splice_sites_donor": {
+          "num_labels": 2,
+          "n_train_total": 30000,
+          "n_test": 3000,
+          "max_seq_len_obs": 600,
+          "linear_probe": {
+            "runs": [
+              {
+                "seed": 42,
+                "best_epoch": 11,
+                "best_val_score": 0.536762,
+                "test_metrics": {
+                  "mcc": 0.521596,
+                  "macro_f1": 0.760297,
+                  "accuracy": 0.760333,
+                  "auroc": 0.848135,
+                  "auprc": 0.84433,
+                  "rc_flip_rate": 0.184667,
+                  "rc_flip_count": 554,
+                  "rc_prob_max_abs_diff": 0.74446619,
+                  "rc_prob_mean_abs_diff": 0.13982771
+                }
+              },
+              {
+                "seed": 43,
+                "best_epoch": 30,
+                "best_val_score": 0.521366,
+                "test_metrics": {
+                  "mcc": 0.526576,
+                  "macro_f1": 0.762601,
+                  "accuracy": 0.762667,
+                  "auroc": 0.847488,
+                  "auprc": 0.844022,
+                  "rc_flip_rate": 0.186,
+                  "rc_flip_count": 558,
+                  "rc_prob_max_abs_diff": 0.72155018,
+                  "rc_prob_mean_abs_diff": 0.14445037
+                }
+              },
+              {
+                "seed": 44,
+                "best_epoch": 21,
+                "best_val_score": 0.55232,
+                "test_metrics": {
+                  "mcc": 0.517386,
+                  "macro_f1": 0.757916,
+                  "accuracy": 0.758,
+                  "auroc": 0.847584,
+                  "auprc": 0.843591,
+                  "rc_flip_rate": 0.177,
+                  "rc_flip_count": 531,
+                  "rc_prob_max_abs_diff": 0.7252939,
+                  "rc_prob_mean_abs_diff": 0.13862913
+                }
+              }
+            ],
+            "summary": {
+              "accuracy": {
+                "mean": 0.760333,
+                "std": 0.002334,
+                "ci95_low": 0.754536,
+                "ci95_high": 0.766131,
+                "min": 0.758,
+                "max": 0.762667,
+                "n_seeds": 3
+              },
+              "auprc": {
+                "mean": 0.843981,
+                "std": 0.000371,
+                "ci95_low": 0.843059,
+                "ci95_high": 0.844903,
+                "min": 0.843591,
+                "max": 0.84433,
+                "n_seeds": 3
+              },
+              "auroc": {
+                "mean": 0.847736,
+                "std": 0.000349,
+                "ci95_low": 0.846868,
+                "ci95_high": 0.848603,
+                "min": 0.847488,
+                "max": 0.848135,
+                "n_seeds": 3
+              },
+              "macro_f1": {
+                "mean": 0.760271,
+                "std": 0.002343,
+                "ci95_low": 0.754452,
+                "ci95_high": 0.766091,
+                "min": 0.757916,
+                "max": 0.762601,
+                "n_seeds": 3
+              },
+              "mcc": {
+                "mean": 0.521853,
+                "std": 0.0046,
+                "ci95_low": 0.510424,
+                "ci95_high": 0.533282,
+                "min": 0.517386,
+                "max": 0.526576,
+                "n_seeds": 3
+              },
+              "rc_flip_count": {
+                "mean": 547.666667,
+                "std": 14.571662,
+                "ci95_low": 511.46573,
+                "ci95_high": 583.867603,
+                "min": 531.0,
+                "max": 558.0,
+                "n_seeds": 3
+              },
+              "rc_flip_rate": {
+                "mean": 0.182556,
+                "std": 0.004857,
+                "ci95_low": 0.170489,
+                "ci95_high": 0.194623,
+                "min": 0.177,
+                "max": 0.186,
+                "n_seeds": 3
+              },
+              "rc_prob_max_abs_diff": {
+                "mean": 0.730437,
+                "std": 0.012293,
+                "ci95_low": 0.699896,
+                "ci95_high": 0.760977,
+                "min": 0.72155,
+                "max": 0.744466,
+                "n_seeds": 3
+              },
+              "rc_prob_mean_abs_diff": {
+                "mean": 0.140969,
+                "std": 0.003074,
+                "ci95_low": 0.133333,
+                "ci95_high": 0.148606,
+                "min": 0.138629,
+                "max": 0.14445,
+                "n_seeds": 3
+              }
+            }
+          },
+          "elapsed_sec": 59.92
+        }
+      },
+      "aggregate": {
+        "linear_probe": {
+          "avg_mcc": 0.504077,
+          "avg_macro_f1": 0.731059,
+          "avg_accuracy": 0.743534,
+          "avg_auroc": 0.825674,
+          "avg_rc_flip_rate": 0.209532,
+          "max_rc_prob_abs_diff": 0.863961
+        }
+      }
+    }
+  }
+}
