@@ -1472,6 +1472,31 @@ def run_finetune_seed(
             torch.cuda.empty_cache()
 
 
+def _task_entry_complete(entry: Any, mode: str) -> bool:
+    if not isinstance(entry, dict):
+        return False
+    needed = ("linear_probe", "finetune") if mode == "both" else (mode,)
+    return all(isinstance(entry.get(k), dict) for k in needed)
+
+
+def _load_resumed_suite_tasks(out_path: Path, resume: bool) -> dict[str, dict[str, Any]]:
+    if not resume or not out_path.exists():
+        return {}
+    try:
+        data = json.loads(out_path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        print(f"[eval:resume] Warning: could not parse {out_path} ({exc}); starting fresh", flush=True)
+        return {}
+    suites = data.get("suites")
+    if not isinstance(suites, dict):
+        return {}
+    resumed: dict[str, dict[str, Any]] = {}
+    for suite_key, suite_val in suites.items():
+        if isinstance(suite_val, dict) and isinstance(suite_val.get("tasks"), dict):
+            resumed[str(suite_key)] = dict(suite_val["tasks"])
+    return resumed
+
+
 def evaluate_classification_suite(
     suite_name: str,
     tasks: list[str],
@@ -1483,6 +1508,7 @@ def evaluate_classification_suite(
     use_amp: bool,
     amp_dtype: Any,
     on_task_complete: Any = None,
+    initial_task_reports: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Run linear_probe / finetune / both across all tasks in a classification suite."""
     import gc
@@ -1496,8 +1522,11 @@ def evaluate_classification_suite(
     backbone = None
     backbone_max_seq_len = 0
 
-    task_reports: dict[str, Any] = {}
+    task_reports: dict[str, Any] = dict(initial_task_reports or {})
     for task in tasks:
+        if _task_entry_complete(task_reports.get(task), args.mode):
+            print(f"[eval:{suite_name}] Resuming: skipping completed '{task}'", flush=True)
+            continue
         t0 = time.time()
         print(f"[eval:{suite_name}] Loading task '{task}'...", flush=True)
         train_all_s, train_all_y, test_s, test_y = loader_fn(
@@ -2789,6 +2818,7 @@ def evaluate_hf_classification_suite(
     use_amp: bool,
     amp_dtype: Any,
     on_task_complete: Any = None,
+    initial_task_reports: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Run linear_probe / finetune / both on a published HuggingFace DNA foundation model."""
     import gc
@@ -2803,8 +2833,11 @@ def evaluate_hf_classification_suite(
     if args.mode in ("linear_probe", "both"):
         encoder = _load_hf_backbone_model(repo_id, tok, args.hf_trust_remote_code)
 
-    task_reports: dict[str, Any] = {}
+    task_reports: dict[str, Any] = dict(initial_task_reports or {})
     for task in tasks:
+        if _task_entry_complete(task_reports.get(task), args.mode):
+            print(f"[eval:hf:{suite_name}] Resuming: skipping completed '{task}'", flush=True)
+            continue
         t0 = time.time()
         print(f"[eval:hf:{suite_name}] Loading task '{task}' for {repo_id}...", flush=True)
         train_all_s, train_all_y, test_s, test_y = loader_fn(
@@ -3493,6 +3526,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--dtype", choices=["bf16", "fp16", "fp32"], default="bf16", help="AMP precision on CUDA")
     parser.add_argument("--no-fla", action="store_true", help="Disable flash-linear-attention Triton kernel")
     parser.add_argument("--out-json", default=None, help="Output JSON path (default: experiments/logs/eval_<name>.json)")
+    parser.add_argument("--resume", action="store_true", help="Resume completed classification tasks from existing --out-json")
     parser.add_argument("--dry-run", action="store_true", help="Run pure-Python verification checks and exit")
     return parser
 
@@ -3568,6 +3602,7 @@ def main() -> None:
     task_override = [t.strip() for t in args.tasks.split(",") if t.strip()] if args.tasks else None
     out_path = Path(args.out_json) if args.out_json else (REPO_ROOT / "experiments" / "logs" / f"eval_{args.name}.json")
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    resumed_suites = _load_resumed_suite_tasks(out_path, args.resume)
 
     # External published SOTA HuggingFace DNA baseline mode (--hf-baseline)
     if args.hf_baseline:
@@ -3592,17 +3627,20 @@ def main() -> None:
             if suite == "nt3":
                 tasks = task_override or NT3_TASKS
                 report["suites"]["nt3"] = evaluate_hf_classification_suite(
-                    "nt3", tasks, load_nt_task_splits, hf_model_id, args, device, use_amp, amp_dtype, on_task_complete=_save_partial_hf
+                    "nt3", tasks, load_nt_task_splits, hf_model_id, args, device, use_amp, amp_dtype,
+                    on_task_complete=_save_partial_hf, initial_task_reports=resumed_suites.get("nt3"),
                 )
             elif suite == "nt18":
                 tasks = task_override or NT18_TASKS
                 report["suites"]["nt18"] = evaluate_hf_classification_suite(
-                    "nt18", tasks, load_nt_task_splits, hf_model_id, args, device, use_amp, amp_dtype, on_task_complete=_save_partial_hf
+                    "nt18", tasks, load_nt_task_splits, hf_model_id, args, device, use_amp, amp_dtype,
+                    on_task_complete=_save_partial_hf, initial_task_reports=resumed_suites.get("nt18"),
                 )
             elif suite == "gb8":
                 tasks = task_override or GB8_TASKS
                 report["suites"]["gb8"] = evaluate_hf_classification_suite(
-                    "gb8", tasks, load_gb_task_splits, hf_model_id, args, device, use_amp, amp_dtype, on_task_complete=_save_partial_hf
+                    "gb8", tasks, load_gb_task_splits, hf_model_id, args, device, use_amp, amp_dtype,
+                    on_task_complete=_save_partial_hf, initial_task_reports=resumed_suites.get("gb8"),
                 )
             elif suite == "vep":
                 report["suites"]["vep"] = evaluate_hf_vep_suite(
@@ -3659,17 +3697,20 @@ def main() -> None:
         if suite == "nt3":
             tasks = task_override or NT3_TASKS
             report["suites"]["nt3"] = evaluate_classification_suite(
-                "nt3", tasks, load_nt_task_splits, model_cfg, backbone_sd, args, device, use_amp, amp_dtype, on_task_complete=_save_partial
+                "nt3", tasks, load_nt_task_splits, model_cfg, backbone_sd, args, device, use_amp, amp_dtype,
+                on_task_complete=_save_partial, initial_task_reports=resumed_suites.get("nt3"),
             )
         elif suite == "nt18":
             tasks = task_override or NT18_TASKS
             report["suites"]["nt18"] = evaluate_classification_suite(
-                "nt18", tasks, load_nt_task_splits, model_cfg, backbone_sd, args, device, use_amp, amp_dtype, on_task_complete=_save_partial
+                "nt18", tasks, load_nt_task_splits, model_cfg, backbone_sd, args, device, use_amp, amp_dtype,
+                on_task_complete=_save_partial, initial_task_reports=resumed_suites.get("nt18"),
             )
         elif suite == "gb8":
             tasks = task_override or GB8_TASKS
             report["suites"]["gb8"] = evaluate_classification_suite(
-                "gb8", tasks, load_gb_task_splits, model_cfg, backbone_sd, args, device, use_amp, amp_dtype, on_task_complete=_save_partial
+                "gb8", tasks, load_gb_task_splits, model_cfg, backbone_sd, args, device, use_amp, amp_dtype,
+                on_task_complete=_save_partial, initial_task_reports=resumed_suites.get("gb8"),
             )
         elif suite == "vep":
             report["suites"]["vep"] = evaluate_vep_suite(
