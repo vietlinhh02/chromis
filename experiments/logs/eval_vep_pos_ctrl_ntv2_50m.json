@@ -1,0 +1,51 @@
+{
+  "name": "vep_pos_ctrl_ntv2_50m",
+  "timestamp_utc": "2026-12-10T07:21:16.431181+00:00",
+  "hf_baseline": "InstaDeepAI/nucleotide-transformer-v2-50m-multi-species",
+  "device": "cuda",
+  "gpu_name": "NVIDIA L4",
+  "dtype": "bfloat16",
+  "mode": "both",
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "suites": {
+    "vep": {
+      "hf_baseline": "InstaDeepAI/nucleotide-transformer-v2-50m-multi-species",
+      "scoring_mode": "masked_lm",
+      "max_model_tokens": 2048,
+      "lengths": [
+        512
+      ],
+      "tasks": {
+        "splice_donor_pos_ctrl": {
+          "n_variants_loaded": 200,
+          "by_context_len": {
+            "512": {
+              "oom": false,
+              "n_evaluated": 200,
+              "n_pos": 100,
+              "n_neg": 100,
+              "primary_score": "neg_llr",
+              "auroc": 0.5474,
+              "auprc": 0.514605,
+              "auroc_neg_llr": 0.5474,
+              "auprc_neg_llr": 0.514605,
+              "auroc_abs_llr": 0.4744,
+              "auprc_abs_llr": 0.482214,
+              "mean_llr": -0.424193,
+              "mean_llr_pos": -0.488948,
+              "mean_llr_neg": -0.359438,
+              "rc_checked_n": 64,
+              "rc_llr_max_abs_diff": 3.68060303,
+              "rc_llr_mean_abs_diff": 0.88758963,
+              "elapsed_sec": 0.85
+            }
+          }
+        }
+      }
+    }
+  }
+}

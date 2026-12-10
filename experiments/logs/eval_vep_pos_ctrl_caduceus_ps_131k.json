@@ -1,0 +1,51 @@
+{
+  "name": "vep_pos_ctrl_caduceus_ps_131k",
+  "timestamp_utc": "2026-12-10T07:21:47.397342+00:00",
+  "hf_baseline": "kuleshov-group/caduceus-ps_seqlen-131k_d_model-256_n_layer-16",
+  "device": "cuda",
+  "gpu_name": "NVIDIA L4",
+  "dtype": "bfloat16",
+  "mode": "both",
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "suites": {
+    "vep": {
+      "hf_baseline": "kuleshov-group/caduceus-ps_seqlen-131k_d_model-256_n_layer-16",
+      "scoring_mode": "masked_lm",
+      "max_model_tokens": 131072,
+      "lengths": [
+        512
+      ],
+      "tasks": {
+        "splice_donor_pos_ctrl": {
+          "n_variants_loaded": 200,
+          "by_context_len": {
+            "512": {
+              "oom": false,
+              "n_evaluated": 200,
+              "n_pos": 100,
+              "n_neg": 100,
+              "primary_score": "neg_llr",
+              "auroc": 0.49315,
+              "auprc": 0.488295,
+              "auroc_neg_llr": 0.49315,
+              "auprc_neg_llr": 0.488295,
+              "auroc_abs_llr": 0.4704,
+              "auprc_abs_llr": 0.47425,
+              "mean_llr": -0.794102,
+              "mean_llr_pos": -0.787813,
+              "mean_llr_neg": -0.800391,
+              "rc_checked_n": 64,
+              "rc_llr_max_abs_diff": 0.125,
+              "rc_llr_mean_abs_diff": 0.02416993,
+              "elapsed_sec": 4.31
+            }
+          }
+        }
+      }
+    }
+  }
+}

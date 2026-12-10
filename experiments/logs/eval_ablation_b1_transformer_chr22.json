@@ -1,0 +1,65 @@
+{
+  "name": "ablation_b1_transformer_chr22",
+  "timestamp_utc": "2026-12-10T07:23:40.374057+00:00",
+  "checkpoint": "<local-path>/ablation_b1_transformer_final.pt",
+  "hf_remote_file": "ablation/ablation_b1_transformer_final.pt",
+  "checkpoint_step": 1000,
+  "model_cfg": {
+    "variant": "transformer",
+    "vocab_size": 8,
+    "d_model": 256,
+    "n_layers": 12,
+    "n_heads": 8,
+    "sparse_interval": 4,
+    "sparse_block_size": 64,
+    "sparse_top_k_blocks": 8,
+    "ssm_d_state": 64,
+    "ssm_expand": 2,
+    "ssm_chunk_size": 64,
+    "use_rc_equivariance": true,
+    "use_rc_ple": false,
+    "ple_injection_mode": "per_layer",
+    "ple_k_values": [
+      3,
+      6
+    ],
+    "ple_dim": 128,
+    "mlp_ratio": 2.667,
+    "iso_active_params": true,
+    "dropout": 0.0,
+    "max_seq_len": 8192,
+    "rms_norm_eps": 1e-06,
+    "gradient_checkpointing": false
+  },
+  "device": "cuda",
+  "gpu_name": "NVIDIA L4",
+  "dtype": "bfloat16",
+  "mode": "both",
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "suites": {
+    "mlm_test": {
+      "fasta": "<local-path>/test.fa",
+      "chroms": [
+        "chr22"
+      ],
+      "seq_len": 4096,
+      "n_batches": 128,
+      "n_chunks": 512,
+      "n_tokens_evaluated": 314749,
+      "mask_prob": 0.15,
+      "seed": 42,
+      "batch_fingerprint_sha256": "eaa712d11a102f0030b547fa9191a4d90bad99445a882d6d97edc957aa616fe8",
+      "mlm_loss": 0.893311,
+      "perplexity": 2.443207,
+      "masked_accuracy": 0.624892,
+      "rc_checked_batches": 8,
+      "rc_loss_abs_diff": 1e-08,
+      "rc_prob_max_abs_diff": 2.4e-07,
+      "elapsed_sec": 19.48
+    }
+  }
+}
