@@ -2180,6 +2180,79 @@ def _ensure_hf_mamba_shim() -> None:
         y = torch.cat(ys, dim=1)
         return y + u_f * D.float()
 
+    _triton_scan_kernel = None
+    try:
+        import triton
+        import triton.language as tl
+
+        @triton.jit
+        def _mamba_scan_fwd_kernel(
+            u_ptr,
+            dt_ptr,
+            A_ptr,
+            B_ptr,
+            C_ptr,
+            D_ptr,
+            y_ptr,
+            seq_len,
+            d_in,
+            d_state,
+            grid_d,
+            BLOCK_D: tl.constexpr,
+            BLOCK_N: tl.constexpr,
+        ):
+            pid = tl.program_id(0).to(tl.int64)
+            b_idx = pid // grid_d
+            d_start = (pid % grid_d) * BLOCK_D
+            d_offs = d_start + tl.arange(0, BLOCK_D)
+            d_mask = d_offs < d_in
+            n_offs = tl.arange(0, BLOCK_N)
+            n_mask = n_offs < d_state
+            dn_mask = d_mask[:, None] & n_mask[None, :]
+
+            A_val = tl.load(A_ptr + d_offs[:, None].to(tl.int64) * d_state + n_offs[None, :], mask=dn_mask, other=0.0)
+            D_val = tl.load(D_ptr + d_offs, mask=d_mask, other=0.0)
+            h = tl.zeros((BLOCK_D, BLOCK_N), dtype=tl.float32)
+
+            u_base = b_idx * seq_len * d_in + d_offs
+            bc_base = b_idx * seq_len * d_state + n_offs
+            for t in range(seq_len):
+                u_t = tl.load(u_ptr + u_base + t * d_in, mask=d_mask, other=0.0)
+                dt_t = tl.load(dt_ptr + u_base + t * d_in, mask=d_mask, other=0.0)
+                b_t = tl.load(B_ptr + bc_base + t * d_state, mask=n_mask, other=0.0)
+                c_t = tl.load(C_ptr + bc_base + t * d_state, mask=n_mask, other=0.0)
+                a_t = tl.exp(dt_t[:, None] * A_val)
+                bu_t = (dt_t * u_t)[:, None] * b_t[None, :]
+                h = h * a_t + bu_t
+                y_t = tl.sum(h * c_t[None, :], axis=1) + u_t * D_val
+                tl.store(y_ptr + u_base + t * d_in, y_t, mask=d_mask)
+
+        _triton_scan_kernel = _mamba_scan_fwd_kernel
+    except Exception:
+        _triton_scan_kernel = None
+
+    def _triton_ssm_scan(u: Any, dt: Any, A: Any, B: Any, C: Any, D: Any) -> Any:
+        bsz, seq_len, d_in = u.shape
+        if seq_len == 0:
+            return u.float() * D.float()
+        d_state = A.shape[1]
+        u_f = u.float().contiguous()
+        dt_f = dt.float().contiguous()
+        A_f = A.float().contiguous()
+        B_f = B.float().contiguous()
+        C_f = C.float().contiguous()
+        D_f = D.float().contiguous()
+        y_f = torch.empty_like(u_f)
+        BLOCK_D = 8
+        BLOCK_N = triton.next_power_of_2(d_state)
+        grid_d = triton.cdiv(d_in, BLOCK_D)
+        _triton_scan_kernel[(bsz * grid_d,)](
+            u_f, dt_f, A_f, B_f, C_f, D_f, y_f,
+            seq_len, d_in, d_state, grid_d,
+            BLOCK_D=BLOCK_D, BLOCK_N=BLOCK_N,
+        )
+        return y_f
+
     class _ShimMamba(nn.Module):
         def __init__(
             self,
@@ -2225,7 +2298,10 @@ def _ensure_hf_mamba_shim() -> None:
             dt_raw, B, C = torch.split(x_dbl, [self.dt_rank, self.d_state, self.d_state], dim=-1)
             dt = F.softplus(self.dt_proj(dt_raw))
             A = -torch.exp(self.A_log.float())
-            y = _chunked_ssm_scan(x, dt, A, B, C, self.D)
+            if _triton_scan_kernel is not None and x.is_cuda and not (torch.is_grad_enabled() and (x.requires_grad or dt.requires_grad)):
+                y = _triton_ssm_scan(x, dt, A, B, C, self.D)
+            else:
+                y = _chunked_ssm_scan(x, dt, A, B, C, self.D)
             out = y.to(hidden_states.dtype) * F.silu(z)
             return self.out_proj(out)
 
