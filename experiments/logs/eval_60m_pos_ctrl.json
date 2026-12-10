@@ -1,0 +1,77 @@
+{
+  "name": "60m_pos_ctrl",
+  "timestamp_utc": "2026-12-10T06:40:50.922179+00:00",
+  "checkpoint": "<local-path>/deltakmer_60m_best.pt",
+  "hf_remote_file": null,
+  "checkpoint_step": 800,
+  "model_cfg": {
+    "variant": "deltakmer",
+    "vocab_size": 8,
+    "d_model": 384,
+    "n_layers": 16,
+    "n_heads": 12,
+    "sparse_interval": 4,
+    "sparse_block_size": 64,
+    "sparse_top_k_blocks": 12,
+    "ssm_d_state": 64,
+    "ssm_expand": 2,
+    "ssm_chunk_size": 64,
+    "use_rc_equivariance": true,
+    "use_rc_ple": true,
+    "ple_injection_mode": "per_layer",
+    "ple_k_values": [
+      3,
+      6
+    ],
+    "ple_dim": 192,
+    "mlp_ratio": 2.667,
+    "iso_active_params": true,
+    "dropout": 0.0,
+    "max_seq_len": 32768,
+    "rms_norm_eps": 1e-06,
+    "gradient_checkpointing": true
+  },
+  "device": "cuda",
+  "gpu_name": "NVIDIA A100-SXM4-40GB",
+  "dtype": "bfloat16",
+  "mode": "both",
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "suites": {
+    "vep": {
+      "lengths": [
+        512
+      ],
+      "tasks": {
+        "splice_donor_pos_ctrl": {
+          "n_variants_loaded": 200,
+          "by_context_len": {
+            "512": {
+              "oom": false,
+              "n_evaluated": 200,
+              "n_pos": 100,
+              "n_neg": 100,
+              "primary_score": "neg_llr",
+              "auroc": 0.42735,
+              "auprc": 0.425418,
+              "auroc_neg_llr": 0.42735,
+              "auprc_neg_llr": 0.425418,
+              "auroc_abs_llr": 0.3369,
+              "auprc_abs_llr": 0.390183,
+              "mean_llr": -0.457334,
+              "mean_llr_pos": -0.171914,
+              "mean_llr_neg": -0.742754,
+              "rc_checked_n": 64,
+              "rc_llr_max_abs_diff": 0.0,
+              "rc_llr_mean_abs_diff": 0.0,
+              "elapsed_sec": 8.76
+            }
+          }
+        }
+      }
+    }
+  }
+}
