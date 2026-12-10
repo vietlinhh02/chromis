@@ -41,3 +41,4 @@ timestamp_utc,phase,run_id,gpu,minutes,rate_units_per_hr,estimated_units,status,
 2026-12-10T19:21:32Z,phase3,phase3a_ext_s4a_p1,A100,182.0,13.00,39.43,completed,"compute-account: trainer-2 DeltaKmer-60M-ext Stage 4A Session 1 (0->1250, 4k bp, val_ppl 2.6716->2.6462; compute-account real delta 27.78u, balance [redacted])"
 2026-12-10T20:05:01Z,phase4,p4_vep_probe_cad_orphan,A100,7.5,13.00,1.62,failed,Orphan A100 created when bash timeout 240 killed colab new mid-alloc; terminated cleanly (real delta incl L4: 1.74u)
 2026-12-10T21:22:19Z,phase4,eval_phase4_p2_l4_batch4,L4,240.2,5.00,20.02,completed,Evaluator L4 ~4h auto-stop: ablation_b2_bi_ssm_nt18 15/18 tasks saved cleanly for --resume
+2026-12-10T22:21:26Z,phase3,phase3a_ext_s4a_p2,A100,171.2,13.00,37.09,completed,"compute-account: trainer-2 DeltaKmer-60M-ext Stage 4A Session 2 (1250->2500, 4k bp, val_ppl=2.6091; compute-account real delta 27.32u, balance [redacted])"
