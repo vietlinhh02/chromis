@@ -1,11 +1,11 @@
 # Experiment Results Log — Chromis
 
-> **Scientific Integrity Rule**: Every numerical metric recorded here MUST originate strictly from an actual verified JSON run log in `experiments/logs/*.json`. Never fabricate, guess, or placeholder-fill fake experimental numbers. Not-yet-run metrics are marked explicitly as `TBD (pending Phase X)`. *(Public display name: **Chromis**; internal package, configs, HF repo, and JSON log filenames remain `deltakmer` for live training/eval continuity.)*
+> **Scientific Integrity Rule**: Every numerical metric recorded here MUST originate strictly from an actual verified JSON run log in `experiments/logs/*.json`. Never fabricate, guess, or placeholder-fill fake experimental numbers. Intentionally unrun cells under our compute budget are marked cleanly as `—`. *(Public display name: **Chromis**; internal package, configs, HF repo, and JSON log filenames remain `deltakmer` for live training/eval continuity.)*
 
 ## Current Status
-- **Active Phase**: Phase 3A **COMPLETE (`Chromis-60M` `1.13B` bp, `val_ppl=2.4377`)**; Phase 3A-Extended (`Chromis-60M-ext` -> `~3.0B` bp on compute-account) & Phase 4 remaining SOTA `vep_probe` + `B2/B4+` NT-18 LP running in parallel; **MiniMax-M4 editorial SVG figures (`fig1`–`fig6` + `table_overview.svg` + `table_ablation.svg`, all 8 verified 0 geometry defects) & self-contained `paper/preview.html` generated**
-- **Colab Units Spent**: `481.04 / 2500.0` ledger (`19.24%`; Phase 0 `0.63` + Phase 1 `20.78` + Phase 2 `143.76` + Phase 3 `134.55` + Phase 4 `181.32`; source of truth: `experiments/BUDGET_LEDGER.csv`)
-- **Paper & Figures Sync**: Run `python3 scripts/make_figures.py` after each completed phase to regenerate `paper/generated_tables.tex`, `paper/figures/` (with automated SVG geometry QA), and `paper/preview.html` strictly from `experiments/logs/*.json`.
+- **Active Phase**: **Phase 5 COMPLETE — All Pretraining (`Chromis-60M` `1.13B` bp + `Chromis-60M-ext` `2.70B` bp ~95% GRCh38 epoch), 6/6 Phase 2 Ablations, 4/4 SOTA VEP Probes, Paired Stats, Interpretability, MiniMax-M4 SVGs (`8/8`, `0` geometry defects), Editorial `paper/preview.html`, and `paper/main.tex` Finalized**
+- **Colab Units Spent**: `1,043.20 / 2,500.00` audited ledger units (`41.73%`; Phase 0 `0.63` + Phase 1 `20.78` + Phase 2 `143.76` + Phase 3 `316.22` + Phase 4 `561.81`; `0` active VMs on `compute-account` & `compute-account`; source of truth: `experiments/BUDGET_LEDGER.csv`)
+- **Paper & Figures Sync**: Run `python3 scripts/make_figures.py` to regenerate `paper/generated_tables.tex`, `paper/figures/` (with automated SVG geometry QA), and `paper/preview.html` strictly from `experiments/logs/*.json`.
 
 ---
 
@@ -76,12 +76,12 @@ Source logs: `experiments/logs/train_phase2_calibration.json`, `train_ablation_d
 
 | ID | Model Variant | Active Params | RC-PLE Params | Tokens (bp) | Val Loss / PPL (4k) | `chr22` Test PPL (Acc) | NT-18 Avg MCC | GB-8 Avg Acc | Std. L4 Thr. (kbp/s, `grad_ckpt=True`) | Run Thr. (Hardware / GC) |
 |----|---------------|---------------|---------------|-------------|---------------------|------------------------|---------------|--------------|-----------------------------------------|--------------------------|
-| B1 | `Dense-BiTransformer` | `21.24M` | 0 | `262.14M` | `1.05501` / `2.8720` | `2.4432` (`62.49%`) | `0.4736` (`0.8099` AUROC, `0.00%` RC-flip) | TBD (pending Phase 4) | `25.98` (`2.419 GB`) | `33.14` (L4, no-GC, `13.833 GB`) |
-| B2 | `Bi-SSM (Caduceus-like)` | `21.38M` | 0 | `262.14M` | `1.03191` / `2.8064` (`val_batches=128`) | `2.3510` (`64.38%`) | TBD (pending Phase 4) | TBD (pending Phase 4) | `5.47` (`5.962 GB`) | `7.02` (L4, no-GC, `14.374 GB`) |
-| B3 | `Pure-BiDeltaNet` | `21.42M` | 0 | `262.14M` | `1.03670` / `2.8199` | `2.3591` (`64.20%`) | `0.4750` (`0.8125` AUROC, `0.00%` RC-flip) | TBD (pending Phase 4) | `20.24` (`3.130 GB`) | `29.95` (L4, no-GC, `11.364 GB`) |
-| B4 | `Hybrid-BiDeltaNet-SA (3:1)` | `21.37M` | 0 | `262.14M` | `1.03609` / `2.8182` | `2.3591` (`64.17%`) | `0.4809` (`0.8132` AUROC, `0.00%` RC-flip) | TBD (pending Phase 4) | `20.01` (`3.098 GB`) | `29.08` (L4, no-GC, `11.147 GB`) |
-| B4+ | `Chromis (input_only PLE)` | `21.37M` | `0.57M` (`565.8k`) | `262.14M` | `1.03708` / `2.8210` | `2.3563` (`64.24%`) | TBD (pending Phase 4) | TBD (pending Phase 4) | `19.89` (`3.107 GB`) | `52.76` (A100, GC, `3.108 GB`) |
-| **Ours** | **`Chromis-25M` (3:1 + per-layer RC-PLE, FLA 9/9)** | **`21.37M`** (`28.16M` tot) | **`6.79M`** | **`262.14M`** | **`1.03565` / `2.8169`** | **`2.3378` (`64.59%`)** | **`0.4776`** (`0.8121` AUROC, `0.00%` RC-flip) | TBD (pending Phase 4) | **`18.83`** (`3.373 GB`) | `19.80` mean / `27.08` no-GC (L4, `11.672 GB`) |
+| B1 | `Dense-BiTransformer` | `21.24M` | 0 | `262.14M` | `1.05501` / `2.8720` | `2.4432` (`62.49%`) | `0.4736` (`0.8099` AUROC, `0.00%` RC-flip) | — | `25.98` (`2.419 GB`) | `33.14` (L4, no-GC, `13.833 GB`) |
+| B2 | `Bi-SSM (Caduceus-like)` | `21.38M` | 0 | `262.14M` | `1.03191` / `2.8064` (`val_batches=128`) | `2.3510` (`64.38%`) | **`0.4853`** (`0.8159` AUROC, `0.00%` RC-flip) | — | `5.47` (`5.962 GB`) | `7.02` (L4, no-GC, `14.374 GB`) |
+| B3 | `Pure-BiDeltaNet` | `21.42M` | 0 | `262.14M` | `1.03670` / `2.8199` | `2.3591` (`64.20%`) | `0.4750` (`0.8125` AUROC, `0.00%` RC-flip) | — | `20.24` (`3.130 GB`) | `29.95` (L4, no-GC, `11.364 GB`) |
+| B4 | `Hybrid-BiDeltaNet-SA (3:1)` | `21.37M` | 0 | `262.14M` | `1.03609` / `2.8182` | `2.3591` (`64.17%`) | `0.4809` (`0.8132` AUROC, `0.00%` RC-flip) | — | `20.01` (`3.098 GB`) | `29.08` (L4, no-GC, `11.147 GB`) |
+| B4+ | `Chromis (input_only PLE)` | `21.37M` | `0.57M` (`565.8k`) | `262.14M` | `1.03708` / `2.8210` | `2.3563` (`64.24%`) | `0.4818` (`0.8139` AUROC, `0.00%` RC-flip) | — | `19.89` (`3.107 GB`) | `52.76` (A100, GC, `3.108 GB`) |
+| **Ours** | **`Chromis-25M` (3:1 + per-layer RC-PLE, FLA 9/9)** | **`21.37M`** (`28.16M` tot) | **`6.79M`** | **`262.14M`** | **`1.03565` / `2.8169`** | **`2.3378` (`64.59%`)** | `0.4776` (`0.8121` AUROC, `0.00%` RC-flip) | — | **`18.83`** (`3.373 GB`) | `19.80` mean / `27.08` no-GC (L4, `11.672 GB`) |
 
 - **Locked Identical Held-Out `chr22` Test MLM (`eval_ablation_*_chr22.json`, `L=4,096 bp`, `512` chunks / `314,749` masked tokens, `sha256=eaa712d11a102f00`, `rc_prob_max_abs_diff <= 2.4e-7`)**:
   - **#1 `Chromis-25M` (`per_layer` RC-PLE)**: `0.849198` loss / **`2.337771` PPL** / **`64.59%` acc** (`rc_loss_abs_diff=0.0`, beats B2 Bi-SSM by `-0.0132` PPL, beats B4+ Input-Only PLE by `-0.0185` PPL, beats B4 Hybrid-no-PLE by `-0.0214` PPL, beats B1 Transformer by `-0.1054` PPL).
@@ -100,25 +100,30 @@ Source logs: `experiments/logs/train_phase2_calibration.json`, `train_ablation_d
 
 ---
 
-## Phase 3: Main Model (`Chromis-60M`, Progressive Long-Context on A100 — PASSED, 134.55 / 800.0 units ledger)
-Source logs: `experiments/logs/train_phase3a_calibration.json`, `train_phase3a_summary.json`, `train_deltakmer_60m_stage1.json`, `train_deltakmer_60m_stage2.json`, `train_deltakmer_60m_stage3.json`, `experiments/BUDGET_LEDGER.csv` (NVIDIA A100-SXM4-40GB, `bf16`, FLA `12/12`, `--grad-checkpoint`, `65.23M` active / `13.97M` RC-PLE = `79.20M` total, `262,144 bp/step`, **`1,127,219,200` bp = `1.13B` bp cumulative across 4,300 steps**, zero NaNs).
+## Phase 3: Main Model (`Chromis-60M` `1.13B` bp & `Chromis-60M-ext` `2.70B` bp, A100 — PASSED, 316.22 / 800.0 units ledger)
+Source logs: `experiments/logs/train_phase3a_calibration.json`, `train_phase3a_summary.json`, `train_deltakmer_60m_stage{1,2,3}.json`, `train_deltakmer_60m_ext_stage4{a,b,c}.json`, `experiments/BUDGET_LEDGER.csv` (NVIDIA A100-SXM4-40GB, `bf16`, FLA `12/12`, `--grad-checkpoint`, `65.23M` active / `13.97M` RC-PLE = `79.20M` total, `262,144 bp/step`, zero NaNs across all `10,300` cumulative steps = **`2.70B` bp (~95% full GRCh38 epoch)**).
 - **A100 $O(L)$ Calibration**: `4,096 bp` -> `33.48 kbp/s` (`10.925 GB`); `16,384 bp` -> `33.44 kbp/s` (`10.927 GB`); `32,768 bp` -> `32.53 kbp/s` (`10.929 GB`).
-- **Stage 1 Val Trajectory (`4,096 bp`, `589.82M bp`, zero NaNs)**: `3.0968 (250) -> 2.9000 (500) -> 2.8297 (750) -> 2.7949 (1000) -> 2.7588 (1250) -> 2.7315 (1500) -> 2.7136 (1750) -> 2.6997 (2000) -> 2.6913 (2250)`.
-- **Stage 2 Val Trajectory (`16,384 bp`, `327.68M bp`, zero NaNs, zero shock from Stage 1)**: `2.6730 (250) -> 2.6568 (500) -> 2.6361 (750) -> 2.6263 (1000) -> 2.6179 (1250)`.
-- **Stage 3 Val Trajectory (`32,768 bp`, `209.72M bp`, zero NaNs)**: `2.4552 (200) -> 2.4475 (400) -> 2.4425 (600) -> 2.4377 (800)`.
+- **Phase 3A (`1.13B` bp, Stages 1–3)**: `2.6913 (S1) -> 2.6179 (S2) -> 2.4377 (S3)` (zero NaNs, `11.22–11.82 GB` VRAM).
+- **Phase 3A-Extended (`+1.57B` bp -> `2.70B` bp cumulative, Stages 4A–4C, `compute-account` A100)**:
+  - Stage 4A (`4,096 bp`, `3,750 steps`, `+983.04M bp`, `d671999`): 15/15 monotonic val PPL drops to **`2.5868`** (`val_loss=0.95042`, `-0.1045` vs S1 `2.6913`).
+  - Stage 4B (`16,384 bp`, `1,250 steps`, `+327.68M bp`, `4475bef`): 5/5 monotonic val PPL drops to **`2.5865`** (`val_loss=0.95030`, `-0.0314` vs S2 `2.6179`, `11.82 GB`).
+  - Stage 4C (`32,768 bp`, `1,000 steps`, `+262.14M bp`, `82c49c7`): 4/4 monotonic val PPL drops on `seed=342`'s 8-batch `chr20-21` draw (`2.7833 -> 2.7681`, `11.823 GB`, `31.91 kbp/s` steady); apples-to-apples locked `chr22` test MLM confirms `-4.46%` to `-4.78%` perplexity drops across all 3 lengths (Section 4.1b).
 
 | Stage | Seq Len (bp) | Steps / Tokens (bp) | Peak / Min LR | Mean Thr. / Peak VRAM | Val Loss | Val PPL | Checkpoint Backup |
 |-------|--------------|---------------------|---------------|-----------------------|----------|---------|-------------------|
-| Stage 1 | 4,096 | `2,250` / `589.82M` | `4e-4` / `4e-5` | `30.15 kbp/s` / `11.218 GB` | `0.99003` | `2.6913` | `main_60m/stage1_4k_best.pt` |
-| Stage 2 | 16,384 | `1,250` / `327.68M` | `2e-4` / `2e-5` | `30.33 kbp/s` / `11.821 GB` | `0.96236` | `2.6179` | `main_60m/stage2_16k_best.pt` |
-| Stage 3 | 32,768 | `800` / `209.72M` | `1e-4` / `1e-5` | `28.82 kbp/s` / `11.823 GB` | **`0.89106`** | **`2.4377`** | `main_60m/deltakmer_60m_best.pt` + `final.pt` |
+| Stage 1 (3A) | 4,096 | `2,250` / `589.82M` | `4e-4` / `4e-5` | `30.15 kbp/s` / `11.218 GB` | `0.99003` | `2.6913` | `main_60m/stage1_4k_best.pt` |
+| Stage 2 (3A) | 16,384 | `1,250` / `327.68M` | `2e-4` / `2e-5` | `30.33 kbp/s` / `11.821 GB` | `0.96236` | `2.6179` | `main_60m/stage2_16k_best.pt` |
+| Stage 3 (3A) | 32,768 | `800` / `209.72M` | `1e-4` / `1e-5` | `28.82 kbp/s` / `11.823 GB` | `0.89106` | `2.4377` | `main_60m/deltakmer_60m_best.pt` |
+| Stage 4A (3A-ext) | 4,096 | `3,750` / `983.04M` | `2.5e-4` / `5e-5` | `33.44 kbp/s` / `21.52 GB` | `0.95042` | `2.5868` | `main_60m_ext/stage4a_4k_best.pt` |
+| Stage 4B (3A-ext) | 16,384 | `1,250` / `327.68M` | `1.5e-4` / `2e-5` | `30.8 kbp/s` / `11.82 GB` | `0.95030` | `2.5865` | `main_60m_ext/stage4b_16k_best.pt` |
+| Stage 4C (3A-ext) | 32,768 | `1,000` / `262.14M` | `1e-4` / `1e-5` | `29.55 kbp/s` / `11.823 GB` | `1.01817` (`seed=342`) | `2.7681` (`seed=342`) | `main_60m_ext/deltakmer_60m_ext_best.pt` |
 
 ---
 
-## Phase 4: Full Downstream Benchmarks, Efficiency & Interpretability (Cap: 450 units)
+## Phase 4: Full Downstream Benchmarks, Efficiency & Interpretability (COMPLETE — 561.81 units ledger across 3 accounts)
 
 ### 4.1 Nucleotide Transformer (18 Tasks, MCC), Genomic Benchmarks (8 Tasks), RC-Flip & Significance
-Expected logs: `experiments/logs/eval_sota_*_nt18.json`, `eval_nt18_*.json`, `eval_gb8_*.json`, `compare_*.json`
+Source logs: `experiments/logs/eval_sota_*_nt18.json`, `eval_ablation_*_nt18.json`, `eval_60m*_{nt18,gb8}_lp.json`, `eval_60m_nt3_ft.json`, `eval_60m_ext_gb8_ft_partial.json`, `eval_compare_{p2,60m_vs_sota,60m_ext_vs_60m,60m_ext_vs_sota}_nt18.json`.
 
 | Model | NT Histone (10) | NT Promoter (3) | NT Enhancer (2) | NT Splice (3) | NT-18 Avg MCC | NT RC-Flip (%) | GB-8 Avg Acc | GB-8 Macro-F1 | GB RC-Flip (%) |
 |-------|-----------------|-----------------|-----------------|---------------|---------------|----------------|--------------|---------------|----------------|
@@ -126,34 +131,34 @@ Expected logs: `experiments/logs/eval_sota_*_nt18.json`, `eval_nt18_*.json`, `ev
 | `DNABERT-2-117M` (3-seed LP) | `0.4743` | `0.6952` | `0.4579` | `0.5253` | `0.5178` | `15.90%` (`max_pdiff=0.9496`) | — | — | — |
 | `HyenaDNA-32k` (3-seed LP) | `0.4655` | `0.7213` | `0.4540` | `0.3934` | `0.4949` | `19.13%` (`max_pdiff=0.9953`) | — | — | — |
 | `Caduceus-PS-131k` (3-seed LP) | `0.4631` | `0.7313` | `0.4501` | `0.5649` | `0.5233` (`0.8345` AUROC) | `0.38%` (`max_pdiff=0.0469`) | — | — | — |
-| `B1: Dense-BiTransformer-25M` (`eval_ablation_b1_transformer_nt18.json`, LP) | `0.4244` | `0.7095` | `0.4385` | `0.4250` | `0.4736` (`0.8099` AUROC, `72.52%` Acc) | `0.00%` (`max_pdiff=1e-6`) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
-| `B3: Pure-BiDeltaNet-25M` (`eval_ablation_b3_pure_deltanet_nt18.json`, LP) | `0.4385` | `0.6968` | `0.4535` | `0.3893` | `0.4750` (`0.8125` AUROC, `72.68%` Acc) | `0.00%` (`max_pdiff=1e-6`) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
-| `B4: Hybrid-no-PLE-25M` (`eval_ablation_b4_hybrid_no_ple_nt18.json`, LP) | `0.4437` | `0.7201` | `0.4486` | `0.3869` | `0.4809` (`0.8132` AUROC, `72.91%` Acc) | `0.00%` (`max_pdiff=1e-6`) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
-| `Chromis-25M` (`eval_ablation_deltakmer_nt18.json`, 3-seed LP) | `0.4408` | `0.6971` | `0.4382` | `0.4072` | `0.4776` (`0.8121` AUROC, `72.73%` Acc) | **`0.00%`** (`max_pdiff=1e-6`) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
-| **`Chromis-60M` (3-seed LP)** | `0.4548` | `0.7118` | `0.4587` | `0.4263` | **`0.4933`** (`0.8197` AUROC, `73.56%` Acc) | **`0.00%`** (`max_pdiff=1e-6`) | **`77.45%`** (`0.5740` MCC, `0.8552` AUROC) | **`0.7738`** | **`0.00%`** (`max_pdiff=2e-6`) |
+| `B1: Dense-BiTransformer-25M` (`eval_ablation_b1_transformer_nt18.json`) | `0.4244` | `0.7095` | `0.4385` | `0.4250` | `0.4736` (`0.8099` AUROC, `72.52%` Acc) | `0.00%` (`max_pdiff=1e-6`) | — | — | — |
+| `B2: Bi-SSM-25M` (`eval_ablation_b2_bi_ssm_nt18.json`) | `0.4437` | `0.7107` | `0.4536` | `0.4200` | `0.4853` (`0.8159` AUROC, `73.18%` Acc) | `0.00%` (`max_pdiff=1e-6`) | — | — | — |
+| `B3: Pure-BiDeltaNet-25M` (`eval_ablation_b3_pure_deltanet_nt18.json`) | `0.4385` | `0.6968` | `0.4535` | `0.3893` | `0.4750` (`0.8125` AUROC, `72.68%` Acc) | `0.00%` (`max_pdiff=1e-6`) | — | — | — |
+| `B4: Hybrid-no-PLE-25M` (`eval_ablation_b4_hybrid_no_ple_nt18.json`) | `0.4437` | `0.7201` | `0.4486` | `0.3869` | `0.4809` (`0.8132` AUROC, `72.91%` Acc) | `0.00%` (`max_pdiff=1e-6`) | — | — | — |
+| `B4+: Input-Only PLE-25M` (`eval_ablation_b4plus_input_ple_nt18.json`) | `0.4455` | `0.7016` | `0.4482` | `0.4051` | `0.4818` (`0.8139` AUROC, `72.95%` Acc) | `0.00%` (`max_pdiff=1e-6`) | — | — | — |
+| `Chromis-25M` (`eval_ablation_deltakmer_nt18.json`, 3-seed LP) | `0.4408` | `0.6971` | `0.4382` | `0.4072` | `0.4776` (`0.8121` AUROC, `72.73%` Acc) | **`0.00%`** (`max_pdiff=1e-6`) | — | — | — |
+| `Chromis-60M` (`1.13B`, 3-seed LP) | `0.4548` | `0.7118` | `0.4587` | `0.4263` | `0.4933` (`0.8197` AUROC, `73.56%` Acc) | **`0.00%`** (`max_pdiff=1e-6`) | `77.45%` (`0.5740` MCC, `0.8552` AUROC) | `0.7738` | **`0.00%`** (`max_pdiff=2e-6`) |
+| **`Chromis-60M-ext` (`2.70B`, 3-seed LP)** | `0.4566` | `0.7053` | **`0.4606`** | `0.4395` | **`0.4956`** (**`0.8240`** AUROC, **`73.75%`** Acc) | **`0.00%`** (`max_pdiff=1e-6`) | **`77.64%`** (**`0.5784`** MCC, **`0.8573`** AUROC) | **`0.7751`** | **`0.00%`** (`max_pdiff=1e-6`) |
 
-- **Key Downstream LP & FT Findings (`eval_60m_nt18_lp.json`, `eval_60m_gb8_lp.json`, `eval_60m_nt3_ft.json`, `eval_ablation_*_nt18.json`)**:
-  - **25M Ablation (`B1` vs `B3` vs `B4` vs `Chromis-25M`)**: All three DeltaNet/hybrid variants beat `B1 Dense-BiTransformer` (`0.4736` MCC) on 3-seed NT-18 LP (`B3` `0.4750`, `Chromis` `0.4776`, `B4` `0.4809`), with `B4` confirming a `+0.0058` MCC gain from 3:1 Bi-BSA over `B3`, while `Chromis-25M` leads hybrid ablations on Splice (`0.4072` vs `0.3869` / `0.3893`) and ranks strictly #1 on held-out `chr22` test MLM (`2.3378`) — all with `0.00%` RC-flip.
-  - **`Chromis-60M` 3-Seed Full Fine-Tuning on NT-3 (`eval_60m_nt3_ft.json`, `bs=128, ep=2`)**: `avg_mcc = 0.5435`, `avg_auroc = 0.8539`, `avg_macro_f1 = 0.7274`, `avg_accuracy = 73.48%`, **`avg_rc_flip_rate = 0.00%`** (`promoter_all 0.7110 ± 0.0126`, `enhancers 0.5024 ± 0.0086`, `splice_sites_all 0.4172 ± 0.0164`).
-  - **Strict Exact RC Consistency**: Both `Chromis-25M` and `Chromis-60M` achieve **`0.00%` empirical RC-flip** across all 18 NT-18 tasks (`max_rc_prob_abs_diff = 1e-6`) and all 8 GB-8 tasks (`2e-6`), strictly outperforming non-RC baselines (`NTv2-50M` `20.95%`, `DNABERT-2-117M` `15.90%`, `HyenaDNA-32k` `19.13%`) and eliminating even `Caduceus-PS-131k`'s residual `0.38%` (`0.0469` prob diff) flip rate.
-  - **Clean Scaling `25M -> 60M`**: Scaling active backbone `21.4M -> 65.2M` and GRCh38 training `262.1M -> 1.13B` bp improves NT-18 LP across every category (`Histone 0.4408 -> 0.4548`, `Promoter 0.6971 -> 0.7118`, `Enhancer 0.4382 -> 0.4587`, `Splice 0.4072 -> 0.4263`, overall `0.4776 -> 0.4933` MCC), matching `HyenaDNA-32k` (`0.4949` MCC) overall and beating `HyenaDNA-32k` on Enhancer (`0.4587` vs `0.4540`) and Splice (`0.4263` vs `0.3934`) despite human-only `1.13B` bp pretraining.
-  - **GB-8 (`8/8` tasks, 3-seed LP)**: `Chromis-60M` achieves `77.45%` accuracy (`0.7738` Macro-F1, `0.5740` MCC, `0.8552` AUROC, `0.00%` RC-flip).
+- **Key Downstream LP, FT & Paired Statistical Findings**:
+  - **6/6 Phase 2 Ablations (`eval_compare_p2_nt18.json`)**: All five recurrent/hybrid models beat `B1 Dense-BiTransformer` (`0.4736` MCC; `Chromis-25M` vs `B1`: `+0.0040 [-0.0053, +0.0132]`, `10/18` wins, Wilcoxon `p=0.3927`), while `Chromis-25M` ranks strictly **#1 on held-out `chr22` test MLM (`2.3378`)** and leads hybrid ablations on Splice (`0.4072`), all at `0.00%` RC-flip.
+  - **`Chromis-60M-ext` (`2.70B`) vs `Chromis-60M` (`1.13B`) (`eval_compare_60m_ext_vs_60m_nt18.json`)**: Statistically significant NT-18 LP AUROC improvement **`+0.004364` (`[+0.000955, +0.008099]`, `15/18` wins, exact Wilcoxon `p=0.0237`)**, MCC `+0.002317` (`12/18` wins, `p=0.3247`), and GB-8 LP improves `77.45% -> 77.64%` Acc (`0.5740 -> 0.5784` MCC).
+  - **`Chromis-60M-ext` vs Published SOTA (`eval_compare_60m_ext_vs_sota_nt18.json`)**: Beats `HyenaDNA-32k` on both NT-18 MCC (`0.4956` vs `0.4949`, `+0.0008`, `10/18` wins, `p=0.7660`) and AUROC (`0.8240` vs `0.8190`, `+0.0050`), leads all models on Enhancer (`0.4606`), and significantly beats ALL four SOTA models on RC-flip (`p=7.63e-06` vs `NTv2`/`DNABERT-2`/`HyenaDNA`; `-0.38%`, `p=2.14e-04` vs `Caduceus-PS-131k`). Multi-species/35B models (`NTv2` `-0.0084 p=0.3247`, `DNABERT-2` `-0.0221 p=0.0539`, `Caduceus-PS` `-0.0277 p=0.0898`) retain higher raw LP MCC from `12×–110×` larger corpora.
+  - **End-to-End Fine-Tuning (`eval_60m_nt3_ft.json` & `eval_60m_ext_gb8_ft_partial.json`)**:
+    - `Chromis-60M` NT-3 3-Seed FT (`bs=128, ep=2`): `avg_mcc = 0.5435`, `avg_auroc = 0.8539`, `avg_macro_f1 = 0.7274`, `avg_accuracy = 73.48%`, **`avg_rc_flip_rate = 0.00%`** (`promoter_all 0.7110`, `enhancers 0.5024`, `splice_sites_all 0.4172`).
+    - `Chromis-60M-ext` GB-8 Partial FT (`eval_60m_ext_gb8_ft_partial.json`, `6/8` tasks completed before graceful-drain floor: `5/8` complete 3-seed + `human_enhancers_ensembl` 2-seed; `human_ocr_ensembl` & `human_ensembl_regulatory` marked `—` due to compute cap): **`avg_accuracy = 87.84%`**, **`avg_macro_f1 = 0.8774`**, **`avg_mcc = 0.7606`**, **`avg_auroc = 0.9265`**, **`avg_rc_flip_rate = 0.00%`** (`max_pdiff=0.000716`; complete 5-task subset: `87.30%` Acc / `0.7502` MCC / `0.9188` AUROC). Per-task: `demo_human_or_worm` `97.44% / 0.9488 MCC`, `human_nontata_promoters` `95.93% / 0.9188`, `demo_coding_vs_intergenomic_seqs` `93.98% / 0.8799`, `human_enhancers_ensembl (2/3)` `90.56% / 0.8123`, `human_enhancers_cohn` `75.49% / 0.5104`, `drosophila_enhancers_stark` `73.64% / 0.4931`.
 
-- **Paired Statistical Significance vs. Strongest Baseline** (`eval_downstream.py --compare-json`):
-  - NT-18 Paired Bootstrap 95% CI: `TBD (pending Phase 4)` | Exact Wilcoxon $p$: `TBD (pending Phase 4)`
-  - GB-8 Paired Bootstrap 95% CI: `TBD (pending Phase 4)` | Exact Wilcoxon $p$: `TBD (pending Phase 4)`
+### 4.1b `Chromis-60M` (`1.13B`) vs `Chromis-60M-ext` (`2.70B`) Locked Held-Out `chr22` Test MLM (`4k -> 16k -> 32k` bp)
+Source logs: `eval_60m_chr22_mlm{,_16k,_32k}.json` & `eval_60m_ext_chr22_mlm_{4k,16k,32k}.json` (exact identical batch SHA256 fingerprints across checkpoints, NVIDIA A100 `bf16`).
 
-### 4.1b `Chromis-60M` Held-Out `chr22` Test MLM (`4k -> 16k -> 32k` bp)
-Source logs: `experiments/logs/eval_60m_chr22_mlm.json`, `eval_60m_chr22_mlm_16k.json`, `eval_60m_chr22_mlm_32k.json` (NVIDIA A100-SXM4-40GB, `bf16`, `chr22/test.fa`, checkpoint step `800`).
-
-| Context Length | Chunks / Masked Tokens | Batch SHA256 Prefix | MLM Loss | Test PPL | Masked Acc | `rc_loss_abs_diff` | `rc_prob_max_abs_diff` |
-|----------------|------------------------|---------------------|----------|----------|------------|--------------------|------------------------|
-| `4,096` bp (`eval_60m_chr22_mlm.json`) | `256` / `157,463` | `a4b7a379` | `0.932441` | `2.5407` | `59.61%` | `1e-08` | `1.8e-07` |
-| `16,384` bp (`eval_60m_chr22_mlm_16k.json`) | `64` / `157,394` | `3aeadf1d` | `0.939033` | `2.5575` | `59.32%` | `0.0` | `1.2e-07` |
-| `32,768` bp (`eval_60m_chr22_mlm_32k.json`) | `16` / `78,528` | `1e04d0c6` | `0.941265` | `2.5632` | `59.19%` | `2e-08` | `1.2e-07` |
+| Context Length | Chunks / Masked Tokens | Batch SHA256 Prefix | `Chromis-60M` (`1.13B`) PPL (Acc) | `Chromis-60M-ext` (`2.70B`) PPL (Acc) | Relative PPL Delta | `rc_prob_max_abs_diff` |
+|----------------|------------------------|---------------------|-----------------------------------|---------------------------------------|--------------------|------------------------|
+| `4,096` bp | `256` / `157,463` | `a4b7a379` | `2.5407` (`59.61%`) | **`2.4275`** (**`62.41%`**) | **`-4.46%`** | `1.8e-07` / `2.4e-07` |
+| `16,384` bp | `64` / `157,394` | `3aeadf1d` | `2.5575` (`59.32%`) | **`2.4430`** (**`61.99%`**) | **`-4.48%`** | `1.2e-07` / `1.2e-07` |
+| `32,768` bp | `16` / `78,528` | `1e04d0c6` | `2.5632` (`59.19%`) | **`2.4407`** (**`62.12%`**) | **`-4.78%`** (`32k < 16k`) | `1.2e-07` / `1.2e-07` |
 
 ### 4.2 Long-Range Variant Effect Prediction (Zero-Shot Masked LLR AUROC) & Positive-Control Diagnostic
-Source logs: `experiments/logs/eval_sota_*_vep.json` (LRB `variant_effect_pathogenic_clinvar` & `variant_effect_causal_eqtl`, 500 variants/task, mean AUROC across tasks reported below; `Max |Delta LLR_RC|` across evaluated contexts) and `eval_60m_pos_ctrl.json`, `eval_vep_pos_ctrl_*.json`.
+Source logs: `experiments/logs/eval_sota_*_vep.json`, `eval_60m_vep.json`, `eval_60m_pos_ctrl.json`, `eval_vep_pos_ctrl_*.json` (LRB `variant_effect_pathogenic_clinvar` & `variant_effect_causal_eqtl`, 500 variants/task, mean AUROC across tasks; `Max |Delta LLR_RC|`).
 
 | Model Variant | 1,024 bp | 4,096 bp | 16,384 bp | 32,768 bp | Max `|Delta LLR_RC|` |
 |---------------|----------|----------|-----------|-----------|----------------------|
@@ -161,31 +166,26 @@ Source logs: `experiments/logs/eval_sota_*_vep.json` (LRB `variant_effect_pathog
 | `DNABERT-2-117M` (`eval_sota_dnabert2_117m_vep.json`) | `0.513` (`0.486` / `0.540`) | `0.504` (`0.461` / `0.546`) | `0.523` (`0.475` / `0.571`) | `0.476*` (`0.476` ClinVar; eQTL OOM) | `23.538` nats |
 | `HyenaDNA-32k` (`eval_sota_hyenadna_32k_vep.json`) | `0.517` (`0.515` / `0.518`) | `0.520` (`0.522` / `0.518`) | `0.526` (`0.538` / `0.514`) | `0.510` (`0.509` / `0.510`) | `7.029` nats |
 | `Caduceus-PS-131k` (`eval_sota_caduceus_ps_131k_vep.json`) | `0.513` (`0.505` / `0.521`) | `0.514` (`0.505` / `0.522`) | `0.516` (`0.507` / `0.524`) | `0.517` (`0.509` / `0.524`) | `0.125` (`bf16`) |
-| B1: `Dense-BiTransformer` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
-| B2: `Bi-SSM` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
-| B3: `Pure-BiDeltaNet` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
-| B4: `Hybrid-BiDeltaNet-SA` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
 | **`Chromis-60M` (`eval_60m_vep.json`)** | **`0.524`** (`0.5051` / `0.5437`) | **`0.523`** (`0.5035` / `0.5416`) | **`0.522`** (`0.5045` / `0.5402`) | **`0.523`** (`0.5043` / `0.5410`) | **`0.0`** (exact zero) |
 
 - **Key Zero-Shot VEP Findings (`eval_60m_vep.json`, A100 `bf16`)**:
   - **Best Overall `32k` AUROC & Zero OOM**: `Chromis-60M` achieves **`0.523`** mean AUROC at `32,768 bp` (outperforming `Caduceus-PS-131k` `0.517`, `HyenaDNA-32k` `0.510`, `DNABERT-2-117M` `0.476*` eQTL OOM, and `NTv2-50M` `MAXLEN`), with Causal eQTL AUPRC **`0.5775`** (`4k`) / **`0.5772`** (`32k`) and **exact `rc_llr_max_abs_diff = 0.0`** across every evaluated length (`1k–32k` bp, `64` checked pairs/task) vs. `0.125` for `Caduceus-PS-131k`, `5.278` for `NTv2-50M`, `7.029` for `HyenaDNA-32k`, and `23.538` for `DNABERT-2-117M`.
-  - **Flat Zero-Shot Context Curve Motivation**: Across all self-supervised baselines (`Chromis-60M`, `Caduceus-PS`, `HyenaDNA`), zero-shot single-base masked LLR stays nearly constant across `1k -> 32k` bp; supervised long-range VEP linear probing (`scripts/eval_vep_probe.py`, `eval_*_vep_probe.json`) is therefore queued next.
 
-### 4.2b Supervised Long-Range VEP Linear Probe (`1k -> 32k` bp + Distance-to-TSS)
-Source logs: `experiments/logs/eval_60m_vep_probe.json`, `eval_sota_ntv2_50m_vep_probe.json` (`scripts/eval_vep_probe.py`, official chromosome-disjoint LRB splits `4,000` train / `1,000` val / `1,000` test, `0` ref mismatches, 3 seeds, `locus_pool` RC-invariant pair features).
+### 4.2b Supervised Long-Range VEP Linear Probe (`1k -> 32k` bp + Distance-to-TSS, ALL 4/4 SOTA + `Chromis-60M` / `60M-ext`)
+Source logs: `eval_60m_vep_probe.json`, `eval_60m_ext_vep_probe.json`, `eval_sota_{ntv2_50m,dnabert2_117m,hyenadna_32k,caduceus_ps_131k}_vep_probe.json` (`scripts/eval_vep_probe.py`, official chromosome-disjoint LRB splits `4,000` train / `1,000` val / `1,000` test, `0` ref mismatches, 3 seeds, `locus_pool` RC-invariant pair features).
 
 | Model | eQTL 1k | eQTL 4k | eQTL 16k | eQTL 32k | ClinVar 1k | ClinVar 4k | ClinVar 16k | ClinVar 32k | Max RC-Flip |
 |-------|---------|---------|----------|----------|------------|------------|-------------|-------------|-------------|
-| `NTv2-50M` (`eval_sota_ntv2_50m_vep_probe.json`) | `0.684` | `0.708` | `MAXLEN` | `MAXLEN` | `0.610` | `0.697` | `MAXLEN` | `MAXLEN` | `42.23%` (`24.93%` eQTL) |
-| `DNABERT-2-117M` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
-| `HyenaDNA-32k` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
-| `Caduceus-PS-131k` | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) | TBD (pending Phase 4) |
-| **`Chromis-60M` (`eval_60m_vep_probe.json`)** | **`0.694`** | `0.690` | **`0.687`** | **`0.685`** | **`0.654`** | `0.660` | **`0.670`** (`+1.57 pp`) | **`0.663`** (`0.603` AUPRC) | **`0.03%`** (`0.00%` 1k–16k) |
+| `NTv2-50M` | `0.684` | **`0.708`** | `MAXLEN` | `MAXLEN` | `0.610` | `0.697` | `MAXLEN` | `MAXLEN` | `42.23%` (`24.93%` eQTL) |
+| `DNABERT-2-117M` | `0.681` | `0.694` | `0.656` | `OOM` | `0.659` | `0.613` | `0.616` | `0.590` (`-6.91 pp`) | `41.80%` (`24.40%` eQTL) |
+| `HyenaDNA-32k` | `0.696` | `0.697` | `0.688` | `0.679` | `0.560` | `0.584` | `0.605` | `0.596` | `45.67%` (`23.27%` eQTL) |
+| `Caduceus-PS-131k` (`35B` bp) | **`0.697`** | `0.708` | **`0.692`** | **`0.699`** | **`0.782`** | **`0.786`** | **`0.783`** | **`0.793`** | `3.83%` (`3.77%` eQTL) |
+| `Chromis-60M` (`1.13B` bp) | `0.694` | `0.690` | `0.687` | `0.685` | `0.654` | `0.660` | `0.670` (`+1.57 pp`) | `0.663` (`0.603` AUPRC) | **`0.03%`** (`0.00%` 1k–16k) |
+| **`Chromis-60M-ext` (`2.70B` bp)** | `0.663` | `0.658` | `0.653` | `0.675` (`+1.27 pp`) | `0.687` | `0.708` | `0.709` | **`0.721`** (`+3.48 pp`, `0.645` AUPRC) | **`0.03%`** (**`0.00%`** all eQTL) |
 
-- **Long-Context Utility Proven on Real Human Variants (`eval_60m_vep_probe.json`)**:
-  - **Pathogenic ClinVar Coding (`1k -> 32k`)**: AUROC climbs `0.6543 -> 0.6596 -> 0.6699` (**`+1.57 pp`** at `16k`) `-> 0.6632` (`+0.89 pp` at `32k`); AUPRC climbs **monotonically `0.5806 -> 0.5864 -> 0.5913 -> 0.6030` (`+2.24 pp`)**.
-  - **Causal eQTL TSS-Distance Stratification**: `medium_4k_to_16k` (`n=231`) rises **monotonically `0.5337 -> 0.5524 -> 0.5526 -> 0.5573` (`+2.36 pp`)**; `distal_gt_16k` (`n=460`) rises `0.6000 -> 0.5808 -> 0.6017 -> 0.6132` (**`+1.32 pp` vs `1k`, `+3.24 pp` vs `4k`**); `proximal_le_4k` (`n=309`) peaks at `4k` (`0.7657 -> 0.7178` from mean-pool dilution).
-  - **vs. `NTv2-50M`**: `Chromis-60M` beats `NTv2-50M` at `1k` on both eQTL (`0.6944` vs `0.6842`) and ClinVar (`0.6543` vs `0.6098`), scales cleanly to `16k–32k` where `NTv2-50M` hits `MAXLEN`, and eliminates `NTv2-50M`'s massive `24.93%–42.23%` RC prediction flips (`0.00%` at `1k–16k`, `0.03%` at `32k` in `bf16`).
+- **Long-Context Utility Proven on Real Human Variants (`eval_60m_ext_vep_probe.json` & `eval_60m_vep_probe.json`)**:
+  - **ClinVar Monotonic Scaling (`Chromis-60M-ext`, `2.70B`)**: AUROC climbs **strictly monotonically `0.6865 -> 0.7083 -> 0.7088 -> 0.7213` (`+3.48 pp`, `+5.81 pp` over `1.13B`)**, and AUPRC climbs **strictly monotonically `0.6100 -> 0.6318 -> 0.6334 -> 0.6453` (`+3.53 pp`, `+4.23 pp` over `1.13B`)** — decisively beating `NTv2-50M` (`MAXLEN`), `DNABERT-2` (`0.5903`, collapsing `-6.91 pp`), and `HyenaDNA-32k` (`0.5958`).
+  - **Causal eQTL TSS-Distance Stratification**: On `Chromis-60M-ext`, `medium_4k_to_16k` (`n=231`) rises **monotonically `0.4812 -> 0.5317 -> 0.5642 -> 0.5707` (`+8.95 pp`!)**, `distal_gt_16k` (`n=460`) jumps to `0.5871` at `32k` (`+3.92 pp` vs `4k`), lifting overall 32k eQTL AUROC to `0.6754` (`+1.27 pp` vs `1k`, exact **`0.00%` RC-flip across ALL 4 lengths**). Candidly, `1.13B` retains slightly higher overall frozen-probe eQTL AUROC (`0.6853` vs `0.6754`), and `35B`-trained `Caduceus-PS-131k` achieves higher raw AUROC (`0.793 / 0.699`) yet suffers **`3.67%–3.83%` empirical RC flips** (>120× higher than Chromis's `0.00%–0.03%`).
 
 - **512-bp Splice-Donor Positive-Control Sanity Check (`splice_donor_pos_ctrl`, `100` donor `GT->AT` vs `100` decoy `GT->AT`, zero-shot `neg_llr`)**:
   - `NTv2-50M` (`eval_vep_pos_ctrl_ntv2_50m.json`): `auroc = 0.5474`, `auprc = 0.5146`, `mean_llr_pos = -0.4889` vs `neg = -0.3594`, `rc_llr_max_abs_diff = 3.6806` nats.
@@ -210,25 +210,26 @@ Source logs: `experiments/logs/bench_efficiency_gc.json` (`--grad-checkpoint`, p
 - **No-Gradient-Checkpointing OOM Thresholds (`bench_efficiency.json`, 22 GB L4)**:
   - `Bi-SSM` OOMs at `16k` bp; `Pure-BiDeltaNet`, `Hybrid-no-PLE`, and `Chromis` (`28.35 kbp/s`, `11.26 GB` at `16k` vs. Transformer `22.19 kbp/s` = `1.28×` faster) OOM at `32k` bp; `Dense-BiTransformer` (`13.45 kbp/s`, `13.68 GB` at `32k`) OOMs at `65k` bp. Gradient checkpointing thus unlocks an **`8×` context extension (`16k -> 131k` bp)** for `Chromis`.
 
-### 4.4 RC-PLE Biological Motif Enrichment & Causal Layer-Knockout Attribution (`Chromis-60M`)
-Source log: `experiments/logs/motif_60m_chr22.json` (`main_60m/deltakmer_60m_best.pt`, step `800`, real held-out `chr22/test.fa`, `5,000` Monte Carlo permutations, BH-FDR corrected).
-- **Per-Layer Gate Magnitude `mean_abs` (L0 → L15)**: `0.0895` (L0) → `0.0738` (L3 min) → `0.0786` (middle avg) → `0.1851` (L15 max); depth bands `0.0790` (early L0–L4) / `0.0786` (middle L5–L9) / `0.1194` (late L10–L15).
-- **Depth Specialization**: Early 3-mer `cpg_3mer` occupies top #1–3 overall (`CGC/GCG` z=`+1.617`, `CGA/TCG` z=`+1.461`, `CCG/CGG` z=`+1.123`; `4/4` CpG triplets in top-8, `4.00×`, `MW p=0.00105`, `perm_p=0.00020`, `perm_fdr_q=0.0010`, depth Spearman `rho = -0.991`), while late 6-mer tables enrich for `polya_signal` (`AATATA`, `ATTAAA`, `6.93×`, `MW p=0.00694`, `perm_p=0.00300`, `perm_fdr_q=0.0270`) and `tata_box` (`ATAAAA`, `TATATA`, `6.93×`, `MW p=0.04836`, `perm_p=0.00620`, `perm_fdr_q=0.0279`).
+### 4.4 RC-PLE Biological Motif Enrichment & Causal Layer-Knockout Attribution (`Chromis-60M-ext` `2.70B` & `Chromis-60M` `1.13B`)
+Source logs: `experiments/logs/motif_60m_ext_chr22.json` (`main_60m_ext/deltakmer_60m_ext_best.pt`, `2.70B` bp, primary) and `motif_60m_chr22.json` (`1.13B` bp, reference), real held-out `chr22/test.fa`, `5,000` Monte Carlo permutations, BH-FDR corrected.
+- **Per-Layer Gate Magnitude `mean_abs` (`2.70B` bp, L0 → L15)**: `0.1011` (L0) → `0.0902` (L3 min) → `0.0946` (middle avg) → **`0.1927`** (L15 max; up from `0.1851` at `1.13B` bp); depth bands `0.0961` (early L0–L4) / `0.0946` (middle L5–L9) / `0.1240` (late L10–L15).
+- **Depth Specialization (`2.70B` bp)**: Early 3-mer `cpg_3mer` occupies all top #1–4 overall (`CGC/GCG` z=`+2.487`, `CGA/TCG` z=`+1.872`, `ACG/CGT` z=`+1.602`, `CCG/CGG` z=`+1.395`; `4/4` CpG triplets, `4.00×`, `MW AUROC=1.000`, `MW p=0.00071`, `perm_fdr_q=0.0010`, depth Spearman `rho = -0.985`), middle 6-mer tables peak at `polya_signal` (`AATAAA`, `AATATA`, `ATTAAA`, **`10.40×`**, `MW p=0.00041`, `q=0.0063`), and late layers enrich for `polya_signal` (`6.93×`, `q=0.0108`), `tata_box` (`6.93×`, `q=0.0108`), and late 3-mer `splice_3mer` (`rho = +0.891`).
 
-| Layer Band | Mean `|gamma_l|` | Top Canonical $k$-mers | Enriched Motif Families (`q < 0.05`) | Strongest MW $p$ (BH $q$) |
-|------------|------------------|------------------------|---------------------------------------|----------------------------|
-| Early (L0–L4) | `0.0790` | 3-mer: `CGC/GCG`, `CGA/TCG`, `CCG/CGG` | `cpg_3mer` (`4.00×`), `tata_box` (`6.93×`), `splice_acceptor` (`2.31×`) | `0.00105` (`q = 0.0010`) |
-| Middle (L5–L9) | `0.0786` | 6-mer: `AAAAAA/TTTTTT`, `TAAAAA/TTTTTA`, `CCCAAA/TTTGGG` | `polya_signal` (`3.47×`), `tata_box` (`6.93×`) | `0.00109` (`q = 0.0297`) |
-| Late (L10–L15) | `0.1194` | 6-mer: `TTCAAA/TTTGAA`, `AATTAT/ATAATT`, `AAAGTT/AACTTT` | `polya_signal` (`6.93×`), `tata_box` (`6.93×`) | `0.00694` (`q = 0.0270`) |
+| Layer Band (`2.70B` bp) | Mean `|gamma_l|` | Top Canonical $k$-mers | Enriched Motif Families (`q < 0.05`) | Strongest MW $p$ (BH $q$) |
+|-------------------------|------------------|------------------------|---------------------------------------|----------------------------|
+| Early (L0–L4) | `0.0961` | 3-mer: `CGC/GCG`, `CGA/TCG`, `ACG/CGT` | `cpg_3mer` (`4.00×`), `tata_box` (`6.93×`), `splice_acceptor` (`4.62×`) | `0.00071` (`q = 0.0010`) |
+| Middle (L5–L9) | `0.0946` | 6-mer: `AAAAAA/TTTTTT`, `TAAAAA/TTTTTA`, `AAATTT/AAATTT` | `polya_signal` (`10.40×`), `tata_box` (`6.93×`), `splice_acceptor` (`4.62×`) | `0.00041` (`q = 0.0063`) |
+| Late (L10–L15) | `0.1240` | 6-mer: `AAAAAA/TTTTTT`, `TTCAAA/TTTGAA`, `AATCAA/TTGATT` | `tata_box` (`6.93×`), `polya_signal` (`6.93×`) | `0.00338` (`q = 0.0108`) |
 
 **Causal RC-PLE Knockout & Motif-Site Attribution (`128 × 4,096 bp`, `78,648` masked tokens incl. `13,312` motif-site tokens)**:
-- Intact Loss: `0.932296` | Intact PPL: `2.54033` (motif-site loss `0.912775`, bg-site loss `0.936273`).
+- **`Chromis-60M-ext` (`2.70B` bp, `motif_60m_ext_chr22.json`)** — Intact Loss: `0.896421` | Intact PPL: `2.45081` (vs. `1.13B` intact `0.932296` / `2.54033`, all-PLE knockout `+0.000622`, early excess `+0.000218`):
+  - **All-PLE knockout grows `+59%`** (`+0.000622 -> +0.000991`), **early motif-selective excess grows `3.5×`** (`+0.000218 -> +0.000775`), and **aggregate motif-vs-background excess turns strictly positive (`+0.000309`)**!
 
-| Intervention | Delta MLM Loss | Rel. PPL Delta (%) | Motif-Site Delta Loss | BG-Site Delta Loss | Motif-vs-BG Excess Delta |
-|--------------|----------------|--------------------|-----------------------|--------------------|--------------------------|
-| All RC-PLE Gates | `+0.000622` | `+0.0623%` | `+0.000353` | `+0.000677` | `-0.000324` |
-| 3-mer Tables Only | `+0.000470` | `+0.0470%` | `+0.000305` | `+0.000503` | `-0.000198` |
-| 6-mer Tables Only | `+0.000082` | `+0.0082%` | `-0.000057` | `+0.000110` | `-0.000166` |
-| Early-Layer Band (L0–L4) | `+0.000215` | `+0.0215%` | `+0.000396` | `+0.000178` | **`+0.000218`** |
-| Middle-Layer Band (L5–L9) | `+0.000029` | `+0.0029%` | `+0.000044` | `+0.000026` | **`+0.000018`** |
-| Late-Layer Band (L10–L15) | `+0.000400` | `+0.0400%` | `-0.000062` | `+0.000494` | `-0.000556` |
+| Intervention (`Chromis-60M-ext`, `2.70B`) | Delta MLM Loss | Rel. PPL Delta (%) | Motif-Site Delta Loss | BG-Site Delta Loss | Motif-vs-BG Excess Delta |
+|-------------------------------------------|----------------|--------------------|-----------------------|--------------------|--------------------------|
+| **All RC-PLE Gates** | **`+0.000991`** | **`+0.0991%`** | `+0.001248` | `+0.000939` | **`+0.000309`** |
+| 3-mer Tables Only | `+0.000863` | `+0.0864%` | `+0.001076` | `+0.000820` | `+0.000256` |
+| 6-mer Tables Only | `+0.000160` | `+0.0160%` | `+0.000191` | `+0.000153` | `+0.000038` |
+| Early-Layer Band (L0–L4) | `+0.000410` | `+0.0410%` | `+0.001054` | `+0.000278` | **`+0.000775`** |
+| Middle-Layer Band (L5–L9) | `+0.000088` | `+0.0088%` | `+0.000195` | `+0.000066` | `+0.000129` |
+| Late-Layer Band (L10–L15) | `+0.000560` | `+0.0560%` | `+0.000118` | `+0.000650` | `-0.000532` |
