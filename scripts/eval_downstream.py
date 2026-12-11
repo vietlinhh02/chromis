@@ -1307,6 +1307,49 @@ def run_linear_probe_seed(
     }
 
 
+def _disable_grad_checkpointing(obj: Any) -> None:
+    """Disable gradient_checkpointing on a config, model, backbone, and all submodules."""
+    if obj is None:
+        return
+    if hasattr(obj, "set_gradient_checkpointing"):
+        try:
+            obj.set_gradient_checkpointing(False)
+        except Exception:
+            pass
+    if hasattr(obj, "gradient_checkpointing"):
+        try:
+            setattr(obj, "gradient_checkpointing", False)
+        except Exception:
+            pass
+    for cfg_attr in ("cfg", "config"):
+        sub_cfg = getattr(obj, cfg_attr, None)
+        if sub_cfg is not None and hasattr(sub_cfg, "gradient_checkpointing"):
+            try:
+                setattr(sub_cfg, "gradient_checkpointing", False)
+            except Exception:
+                pass
+    modules_fn = getattr(obj, "modules", None)
+    if callable(modules_fn):
+        for mod in modules_fn():
+            if hasattr(mod, "set_gradient_checkpointing"):
+                try:
+                    mod.set_gradient_checkpointing(False)
+                except Exception:
+                    pass
+            if hasattr(mod, "gradient_checkpointing"):
+                try:
+                    setattr(mod, "gradient_checkpointing", False)
+                except Exception:
+                    pass
+
+
+def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(_sanitize_for_json(payload), indent=2, allow_nan=False), encoding="utf-8")
+    tmp.replace(path)
+
+
 def run_finetune_seed(
     model_cfg: Any,
     backbone_sd: dict[str, Any] | None,
@@ -1332,6 +1375,7 @@ def run_finetune_seed(
     measure_rc_flip: bool = True,
     max_tokens_per_microbatch: int = 32768,
     task_label: str = "",
+    disable_grad_checkpoint: bool = False,
 ) -> dict[str, Any]:
     """Full fine-tuning of DeltaKmerForSequenceClassification with val selection and OOM-safe microbatching."""
     import gc
@@ -1346,9 +1390,13 @@ def run_finetune_seed(
     optimizer = None
     scaler = None
     try:
+        if disable_grad_checkpoint:
+            _disable_grad_checkpointing(model_cfg)
         model = DeltaKmerForSequenceClassification(
             model_cfg, num_labels=num_labels, prefer_fla=prefer_fla
         ).to(device)
+        if disable_grad_checkpoint:
+            _disable_grad_checkpointing(model)
         if backbone_sd is not None:
             missing, unexpected = model.backbone.load_state_dict(backbone_sd, strict=False)
             if missing or unexpected:
@@ -1472,11 +1520,46 @@ def run_finetune_seed(
             torch.cuda.empty_cache()
 
 
-def _task_entry_complete(entry: Any, mode: str) -> bool:
+def _mode_entry_complete(mode_obj: Any, expected_seeds: Sequence[int] | None = None) -> bool:
+    if not isinstance(mode_obj, dict) or mode_obj.get("partial", False):
+        return False
+    if expected_seeds is None:
+        return True
+    runs = mode_obj.get("runs")
+    if not isinstance(runs, list):
+        return False
+    done_seeds = {
+        int(r["seed"])
+        for r in runs
+        if isinstance(r, dict) and "seed" in r and isinstance(r.get("test_metrics"), dict)
+    }
+    return all(int(s) in done_seeds for s in expected_seeds) and isinstance(mode_obj.get("summary"), dict)
+
+
+def _extract_resumed_seed_runs(prev_entry: Any, mode_key: str, expected_seeds: Sequence[int]) -> dict[int, dict[str, Any]]:
+    if not isinstance(prev_entry, dict):
+        return {}
+    mode_obj = prev_entry.get(mode_key)
+    if not isinstance(mode_obj, dict):
+        return {}
+    runs = mode_obj.get("runs")
+    if not isinstance(runs, list):
+        return {}
+    expected_set = {int(s) for s in expected_seeds}
+    out: dict[int, dict[str, Any]] = {}
+    for r in runs:
+        if isinstance(r, dict) and "seed" in r and isinstance(r.get("test_metrics"), dict):
+            s = int(r["seed"])
+            if s in expected_set:
+                out[s] = r
+    return out
+
+
+def _task_entry_complete(entry: Any, mode: str, expected_seeds: Sequence[int] | None = None) -> bool:
     if not isinstance(entry, dict):
         return False
     needed = ("linear_probe", "finetune") if mode == "both" else (mode,)
-    return all(isinstance(entry.get(k), dict) for k in needed)
+    return all(_mode_entry_complete(entry.get(k), expected_seeds) for k in needed)
 
 
 def _load_resumed_suite_tasks(out_path: Path, resume: bool) -> dict[str, dict[str, Any]]:
@@ -1524,9 +1607,11 @@ def evaluate_classification_suite(
 
     task_reports: dict[str, Any] = dict(initial_task_reports or {})
     for task in tasks:
-        if _task_entry_complete(task_reports.get(task), args.mode):
+        if _task_entry_complete(task_reports.get(task), args.mode, expected_seeds=seeds):
             print(f"[eval:{suite_name}] Resuming: skipping completed '{task}'", flush=True)
             continue
+        prev_entry = task_reports.get(task) if isinstance(task_reports.get(task), dict) else {}
+        prev_elapsed = float(prev_entry.get("elapsed_sec", 0.0) or 0.0)
         t0 = time.time()
         print(f"[eval:{suite_name}] Loading task '{task}'...", flush=True)
         train_all_s, train_all_y, test_s, test_y = loader_fn(
@@ -1557,73 +1642,88 @@ def evaluate_classification_suite(
         }
 
         if args.mode in ("linear_probe", "both"):
-            if backbone is None or model_cfg.max_seq_len > backbone_max_seq_len:
-                backbone = DeltaKmerBackbone(model_cfg, prefer_fla=not args.no_fla)
-                if backbone_sd is not None:
-                    backbone.load_state_dict(backbone_sd, strict=False)
-                backbone_max_seq_len = model_cfg.max_seq_len
-            backbone = backbone.to(device)
-            backbone.eval()
-            eff_emb_bs = max(1, min(args.embed_batch_size, (args.ft_max_tokens_per_batch * 2) // max(1, eff_max)))
-            # Extract embeddings once for train_all and test, then slice by seed split
-            x_train_all = extract_pooled_embeddings(
-                backbone, train_all_s, eff_emb_bs, device, use_amp, amp_dtype, max_len=args.max_seq_len
-            )
-            x_test = extract_pooled_embeddings(
-                backbone, test_s, eff_emb_bs, device, use_amp, amp_dtype, max_len=args.max_seq_len
-            )
-            x_test_rc = None
-            if not args.no_rc_check:
-                test_s_rc = truncate_and_reverse_complement(test_s, max_len=args.max_seq_len)
-                x_test_rc = extract_pooled_embeddings(
-                    backbone, test_s_rc, eff_emb_bs, device, use_amp, amp_dtype, max_len=args.max_seq_len
+            if _mode_entry_complete(prev_entry.get("linear_probe"), expected_seeds=seeds):
+                entry["linear_probe"] = prev_entry["linear_probe"]
+                print(f"[eval:{suite_name}:lp] Resuming: keeping completed linear_probe for '{task}'", flush=True)
+            else:
+                if backbone is None or model_cfg.max_seq_len > backbone_max_seq_len:
+                    if args.no_grad_checkpoint:
+                        _disable_grad_checkpointing(model_cfg)
+                    backbone = DeltaKmerBackbone(model_cfg, prefer_fla=not args.no_fla)
+                    if backbone_sd is not None:
+                        backbone.load_state_dict(backbone_sd, strict=False)
+                    if args.no_grad_checkpoint:
+                        _disable_grad_checkpointing(backbone)
+                    backbone_max_seq_len = model_cfg.max_seq_len
+                backbone = backbone.to(device)
+                backbone.eval()
+                eff_emb_bs = max(1, min(args.embed_batch_size, (args.ft_max_tokens_per_batch * 2) // max(1, eff_max)))
+                # Extract embeddings once for train_all and test, then slice by seed split
+                x_train_all = extract_pooled_embeddings(
+                    backbone, train_all_s, eff_emb_bs, device, use_amp, amp_dtype, max_len=args.max_seq_len
                 )
-            # Offload frozen backbone to CPU before fine-tuning to maximize available VRAM
-            backbone = backbone.cpu()
-            gc.collect()
-            if device.type == "cuda":
-                torch.cuda.empty_cache()
+                x_test = extract_pooled_embeddings(
+                    backbone, test_s, eff_emb_bs, device, use_amp, amp_dtype, max_len=args.max_seq_len
+                )
+                x_test_rc = None
+                if not args.no_rc_check:
+                    test_s_rc = truncate_and_reverse_complement(test_s, max_len=args.max_seq_len)
+                    x_test_rc = extract_pooled_embeddings(
+                        backbone, test_s_rc, eff_emb_bs, device, use_amp, amp_dtype, max_len=args.max_seq_len
+                    )
+                # Offload frozen backbone to CPU before fine-tuning to maximize available VRAM
+                backbone = backbone.cpu()
+                gc.collect()
+                if device.type == "cuda":
+                    torch.cuda.empty_cache()
 
-            lp_runs = []
-            for seed in seeds:
-                # Split indices deterministically without leakage
-                idxs = list(range(len(train_all_s)))
-                tr_idx_str, tr_y, va_idx_str, va_y = stratified_train_val_split(
-                    [str(i) for i in idxs], train_all_y, val_ratio=args.val_ratio, seed=seed
+                lp_runs = []
+                for seed in seeds:
+                    # Split indices deterministically without leakage
+                    idxs = list(range(len(train_all_s)))
+                    tr_idx_str, tr_y, va_idx_str, va_y = stratified_train_val_split(
+                        [str(i) for i in idxs], train_all_y, val_ratio=args.val_ratio, seed=seed
+                    )
+                    tr_idx = [int(i) for i in tr_idx_str]
+                    va_idx = [int(i) for i in va_idx_str]
+                    res = run_linear_probe_seed(
+                        x_train_all[tr_idx],
+                        tr_y,
+                        x_train_all[va_idx],
+                        va_y,
+                        x_test,
+                        test_y,
+                        num_labels=num_labels,
+                        seed=seed,
+                        device=device,
+                        epochs=args.probe_epochs,
+                        batch_size=args.probe_batch_size,
+                        lr=args.probe_lr,
+                        weight_decay=args.weight_decay,
+                        select_metric=select_metric,
+                        x_test_rc=x_test_rc,
+                    )
+                    lp_runs.append(res)
+                entry["linear_probe"] = {
+                    "runs": lp_runs,
+                    "summary": summarize_seed_metrics([r["test_metrics"] for r in lp_runs]),
+                }
+                print(
+                    f"[eval:{suite_name}:lp] '{task}' mcc={entry['linear_probe']['summary'].get('mcc', {}).get('mean')} "
+                    f"rc_flip={entry['linear_probe']['summary'].get('rc_flip_rate', {}).get('mean')}",
+                    flush=True,
                 )
-                tr_idx = [int(i) for i in tr_idx_str]
-                va_idx = [int(i) for i in va_idx_str]
-                res = run_linear_probe_seed(
-                    x_train_all[tr_idx],
-                    tr_y,
-                    x_train_all[va_idx],
-                    va_y,
-                    x_test,
-                    test_y,
-                    num_labels=num_labels,
-                    seed=seed,
-                    device=device,
-                    epochs=args.probe_epochs,
-                    batch_size=args.probe_batch_size,
-                    lr=args.probe_lr,
-                    weight_decay=args.weight_decay,
-                    select_metric=select_metric,
-                    x_test_rc=x_test_rc,
-                )
-                lp_runs.append(res)
-            entry["linear_probe"] = {
-                "runs": lp_runs,
-                "summary": summarize_seed_metrics([r["test_metrics"] for r in lp_runs]),
-            }
-            print(
-                f"[eval:{suite_name}:lp] '{task}' mcc={entry['linear_probe']['summary'].get('mcc', {}).get('mean')} "
-                f"rc_flip={entry['linear_probe']['summary'].get('rc_flip_rate', {}).get('mean')}",
-                flush=True,
-            )
+                if args.mode == "both" and on_task_complete is not None:
+                    entry["elapsed_sec"] = round(prev_elapsed + (time.time() - t0), 2)
+                    task_reports[task] = entry
+                    on_task_complete(suite_name, task_reports)
 
         if args.mode in ("finetune", "both"):
-            ft_runs = []
+            ft_runs_by_seed = _extract_resumed_seed_runs(prev_entry, "finetune", seeds)
             for seed in seeds:
+                if seed in ft_runs_by_seed:
+                    print(f"[eval:{suite_name}:ft] Resuming '{task}': skipping completed seed={seed}", flush=True)
+                    continue
                 tr_s, tr_y, va_s, va_y = stratified_train_val_split(
                     train_all_s, train_all_y, val_ratio=args.val_ratio, seed=seed
                 )
@@ -1652,14 +1752,30 @@ def evaluate_classification_suite(
                     measure_rc_flip=not args.no_rc_check,
                     max_tokens_per_microbatch=args.ft_max_tokens_per_batch,
                     task_label=f"{suite_name}:{task}",
+                    disable_grad_checkpoint=args.no_grad_checkpoint,
                 )
-                ft_runs.append(res)
-            entry["finetune"] = {
-                "runs": ft_runs,
-                "summary": summarize_seed_metrics([r["test_metrics"] for r in ft_runs]),
-            }
+                ft_runs_by_seed[seed] = res
+                ordered_ft_runs = [ft_runs_by_seed[s] for s in seeds if s in ft_runs_by_seed]
+                all_seeds_done = all(s in ft_runs_by_seed for s in seeds)
+                ft_payload: dict[str, Any] = {
+                    "runs": ordered_ft_runs,
+                    "summary": summarize_seed_metrics([r["test_metrics"] for r in ordered_ft_runs]),
+                }
+                if not all_seeds_done:
+                    ft_payload["partial"] = True
+                entry["finetune"] = ft_payload
+                entry["elapsed_sec"] = round(prev_elapsed + (time.time() - t0), 2)
+                task_reports[task] = entry
+                if on_task_complete is not None:
+                    on_task_complete(suite_name, task_reports)
+            if "finetune" not in entry and ft_runs_by_seed:
+                ordered_ft_runs = [ft_runs_by_seed[s] for s in seeds if s in ft_runs_by_seed]
+                entry["finetune"] = {
+                    "runs": ordered_ft_runs,
+                    "summary": summarize_seed_metrics([r["test_metrics"] for r in ordered_ft_runs]),
+                }
 
-        entry["elapsed_sec"] = round(time.time() - t0, 2)
+        entry["elapsed_sec"] = round(prev_elapsed + (time.time() - t0), 2)
         task_reports[task] = entry
         print(f"[eval:{suite_name}] Finished '{task}' in {entry['elapsed_sec']}s", flush=True)
         if on_task_complete is not None:
@@ -2835,9 +2951,11 @@ def evaluate_hf_classification_suite(
 
     task_reports: dict[str, Any] = dict(initial_task_reports or {})
     for task in tasks:
-        if _task_entry_complete(task_reports.get(task), args.mode):
+        if _task_entry_complete(task_reports.get(task), args.mode, expected_seeds=seeds):
             print(f"[eval:hf:{suite_name}] Resuming: skipping completed '{task}'", flush=True)
             continue
+        prev_entry = task_reports.get(task) if isinstance(task_reports.get(task), dict) else {}
+        prev_elapsed = float(prev_entry.get("elapsed_sec", 0.0) or 0.0)
         t0 = time.time()
         print(f"[eval:hf:{suite_name}] Loading task '{task}' for {repo_id}...", flush=True)
         train_all_s, train_all_y, test_s, test_y = loader_fn(
@@ -2862,66 +2980,77 @@ def evaluate_hf_classification_suite(
         }
 
         if args.mode in ("linear_probe", "both"):
-            assert encoder is not None
-            encoder = encoder.to(device)
-            encoder.eval()
-            eff_emb_bs = max(1, min(args.embed_batch_size, (args.ft_max_tokens_per_batch * 2) // max(1, eff_max)))
-            x_train_all = extract_hf_pooled_embeddings(
-                encoder, tok, train_all_s, eff_emb_bs, device, use_amp, amp_dtype, max_len=args.max_seq_len
-            )
-            x_test = extract_hf_pooled_embeddings(
-                encoder, tok, test_s, eff_emb_bs, device, use_amp, amp_dtype, max_len=args.max_seq_len
-            )
-            x_test_rc = None
-            if not args.no_rc_check:
-                test_s_rc = truncate_and_reverse_complement(test_s, max_len=args.max_seq_len)
-                x_test_rc = extract_hf_pooled_embeddings(
-                    encoder, tok, test_s_rc, eff_emb_bs, device, use_amp, amp_dtype, max_len=args.max_seq_len
+            if _mode_entry_complete(prev_entry.get("linear_probe"), expected_seeds=seeds):
+                entry["linear_probe"] = prev_entry["linear_probe"]
+                print(f"[eval:hf:{suite_name}:lp] Resuming: keeping completed linear_probe for '{task}'", flush=True)
+            else:
+                assert encoder is not None
+                encoder = encoder.to(device)
+                encoder.eval()
+                eff_emb_bs = max(1, min(args.embed_batch_size, (args.ft_max_tokens_per_batch * 2) // max(1, eff_max)))
+                x_train_all = extract_hf_pooled_embeddings(
+                    encoder, tok, train_all_s, eff_emb_bs, device, use_amp, amp_dtype, max_len=args.max_seq_len
                 )
-            encoder = encoder.cpu()
-            gc.collect()
-            if device.type == "cuda":
-                torch.cuda.empty_cache()
+                x_test = extract_hf_pooled_embeddings(
+                    encoder, tok, test_s, eff_emb_bs, device, use_amp, amp_dtype, max_len=args.max_seq_len
+                )
+                x_test_rc = None
+                if not args.no_rc_check:
+                    test_s_rc = truncate_and_reverse_complement(test_s, max_len=args.max_seq_len)
+                    x_test_rc = extract_hf_pooled_embeddings(
+                        encoder, tok, test_s_rc, eff_emb_bs, device, use_amp, amp_dtype, max_len=args.max_seq_len
+                    )
+                encoder = encoder.cpu()
+                gc.collect()
+                if device.type == "cuda":
+                    torch.cuda.empty_cache()
 
-            lp_runs = []
-            for seed in seeds:
-                idxs = list(range(len(train_all_s)))
-                tr_idx_str, tr_y, va_idx_str, va_y = stratified_train_val_split(
-                    [str(i) for i in idxs], train_all_y, val_ratio=args.val_ratio, seed=seed
+                lp_runs = []
+                for seed in seeds:
+                    idxs = list(range(len(train_all_s)))
+                    tr_idx_str, tr_y, va_idx_str, va_y = stratified_train_val_split(
+                        [str(i) for i in idxs], train_all_y, val_ratio=args.val_ratio, seed=seed
+                    )
+                    tr_idx = [int(i) for i in tr_idx_str]
+                    va_idx = [int(i) for i in va_idx_str]
+                    res = run_linear_probe_seed(
+                        x_train_all[tr_idx],
+                        tr_y,
+                        x_train_all[va_idx],
+                        va_y,
+                        x_test,
+                        test_y,
+                        num_labels=num_labels,
+                        seed=seed,
+                        device=device,
+                        epochs=args.probe_epochs,
+                        batch_size=args.probe_batch_size,
+                        lr=args.probe_lr,
+                        weight_decay=args.weight_decay,
+                        select_metric=select_metric,
+                        x_test_rc=x_test_rc,
+                    )
+                    lp_runs.append(res)
+                entry["linear_probe"] = {
+                    "runs": lp_runs,
+                    "summary": summarize_seed_metrics([r["test_metrics"] for r in lp_runs]),
+                }
+                print(
+                    f"[eval:hf:{suite_name}:lp] '{task}' mcc={entry['linear_probe']['summary'].get('mcc', {}).get('mean')} "
+                    f"rc_flip={entry['linear_probe']['summary'].get('rc_flip_rate', {}).get('mean')}",
+                    flush=True,
                 )
-                tr_idx = [int(i) for i in tr_idx_str]
-                va_idx = [int(i) for i in va_idx_str]
-                res = run_linear_probe_seed(
-                    x_train_all[tr_idx],
-                    tr_y,
-                    x_train_all[va_idx],
-                    va_y,
-                    x_test,
-                    test_y,
-                    num_labels=num_labels,
-                    seed=seed,
-                    device=device,
-                    epochs=args.probe_epochs,
-                    batch_size=args.probe_batch_size,
-                    lr=args.probe_lr,
-                    weight_decay=args.weight_decay,
-                    select_metric=select_metric,
-                    x_test_rc=x_test_rc,
-                )
-                lp_runs.append(res)
-            entry["linear_probe"] = {
-                "runs": lp_runs,
-                "summary": summarize_seed_metrics([r["test_metrics"] for r in lp_runs]),
-            }
-            print(
-                f"[eval:hf:{suite_name}:lp] '{task}' mcc={entry['linear_probe']['summary'].get('mcc', {}).get('mean')} "
-                f"rc_flip={entry['linear_probe']['summary'].get('rc_flip_rate', {}).get('mean')}",
-                flush=True,
-            )
+                if args.mode == "both" and on_task_complete is not None:
+                    entry["elapsed_sec"] = round(prev_elapsed + (time.time() - t0), 2)
+                    task_reports[task] = entry
+                    on_task_complete(suite_name, task_reports)
 
         if args.mode in ("finetune", "both"):
-            ft_runs = []
+            ft_runs_by_seed = _extract_resumed_seed_runs(prev_entry, "finetune", seeds)
             for seed in seeds:
+                if seed in ft_runs_by_seed:
+                    print(f"[eval:hf:{suite_name}:ft] Resuming '{task}': skipping completed seed={seed}", flush=True)
+                    continue
                 tr_s, tr_y, va_s, va_y = stratified_train_val_split(
                     train_all_s, train_all_y, val_ratio=args.val_ratio, seed=seed
                 )
@@ -2951,13 +3080,28 @@ def evaluate_hf_classification_suite(
                     trust_remote_code=args.hf_trust_remote_code,
                     task_label=f"hf:{suite_name}:{task}",
                 )
-                ft_runs.append(res)
-            entry["finetune"] = {
-                "runs": ft_runs,
-                "summary": summarize_seed_metrics([r["test_metrics"] for r in ft_runs]),
-            }
+                ft_runs_by_seed[seed] = res
+                ordered_ft_runs = [ft_runs_by_seed[s] for s in seeds if s in ft_runs_by_seed]
+                all_seeds_done = all(s in ft_runs_by_seed for s in seeds)
+                ft_payload: dict[str, Any] = {
+                    "runs": ordered_ft_runs,
+                    "summary": summarize_seed_metrics([r["test_metrics"] for r in ordered_ft_runs]),
+                }
+                if not all_seeds_done:
+                    ft_payload["partial"] = True
+                entry["finetune"] = ft_payload
+                entry["elapsed_sec"] = round(prev_elapsed + (time.time() - t0), 2)
+                task_reports[task] = entry
+                if on_task_complete is not None:
+                    on_task_complete(suite_name, task_reports)
+            if "finetune" not in entry and ft_runs_by_seed:
+                ordered_ft_runs = [ft_runs_by_seed[s] for s in seeds if s in ft_runs_by_seed]
+                entry["finetune"] = {
+                    "runs": ordered_ft_runs,
+                    "summary": summarize_seed_metrics([r["test_metrics"] for r in ordered_ft_runs]),
+                }
 
-        entry["elapsed_sec"] = round(time.time() - t0, 2)
+        entry["elapsed_sec"] = round(prev_elapsed + (time.time() - t0), 2)
         task_reports[task] = entry
         print(f"[eval:hf:{suite_name}] Finished '{task}' in {entry['elapsed_sec']}s", flush=True)
         if on_task_complete is not None:
@@ -3381,6 +3525,41 @@ def run_dry_run_checks() -> None:
     assert _hf_resolve_max_tokens(_DummyObj(), _DummyObj()) == 2048
     assert _hf_resolve_max_tokens(_DummyAlibiObj(), _DummyAlibiObj()) is None
 
+    # Verify per-seed resume completeness checks & --no-grad-checkpoint helper
+    class _DummyMod:
+        def __init__(self) -> None:
+            self.gradient_checkpointing = True
+            self.cfg = type("_Cfg", (), {"gradient_checkpointing": True})()
+        def set_gradient_checkpointing(self, enabled: bool) -> None:
+            self.gradient_checkpointing = bool(enabled)
+        def modules(self) -> list[Any]:
+            return [self]
+
+    dm = _DummyMod()
+    _disable_grad_checkpointing(dm)
+    assert dm.gradient_checkpointing is False and dm.cfg.gradient_checkpointing is False
+
+    partial_entry = {
+        "finetune": {
+            "runs": [{"seed": 42, "test_metrics": {"mcc": 0.5}}],
+            "summary": {"mcc": {"mean": 0.5}},
+            "partial": True,
+        }
+    }
+    full_entry = {
+        "finetune": {
+            "runs": [
+                {"seed": 42, "test_metrics": {"mcc": 0.5}},
+                {"seed": 43, "test_metrics": {"mcc": 0.6}},
+            ],
+            "summary": {"mcc": {"mean": 0.55}},
+        }
+    }
+    assert not _task_entry_complete(partial_entry, "finetune", expected_seeds=[42, 43])
+    assert _extract_resumed_seed_runs(partial_entry, "finetune", [42, 43]).keys() == {42}
+    assert _task_entry_complete(full_entry, "finetune", expected_seeds=[42, 43])
+    assert not _task_entry_complete(full_entry, "finetune", expected_seeds=[42, 43, 44])
+
     print(
         json.dumps(
             {
@@ -3525,8 +3704,17 @@ def build_arg_parser() -> argparse.ArgumentParser:
     # Runtime options
     parser.add_argument("--dtype", choices=["bf16", "fp16", "fp32"], default="bf16", help="AMP precision on CUDA")
     parser.add_argument("--no-fla", action="store_true", help="Disable flash-linear-attention Triton kernel")
+    parser.add_argument(
+        "--no-grad-checkpoint",
+        action="store_true",
+        help="Disable gradient_checkpointing on loaded DeltaKmer models (faster FT on short sequences)",
+    )
     parser.add_argument("--out-json", default=None, help="Output JSON path (default: experiments/logs/eval_<name>.json)")
-    parser.add_argument("--resume", action="store_true", help="Resume completed classification tasks from existing --out-json")
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Resume completed classification tasks and per-seed FT progress from existing --out-json",
+    )
     parser.add_argument("--dry-run", action="store_true", help="Run pure-Python verification checks and exit")
     return parser
 
@@ -3621,7 +3809,7 @@ def main() -> None:
 
         def _save_partial_hf(suite_key: str, partial_tasks: dict[str, Any]) -> None:
             report["suites"][suite_key] = {"tasks": partial_tasks, "partial": True}
-            out_path.write_text(json.dumps(_sanitize_for_json(report), indent=2, allow_nan=False), encoding="utf-8")
+            _write_json_atomic(out_path, report)
 
         for suite in suites_to_run:
             if suite == "nt3":
@@ -3673,6 +3861,9 @@ def main() -> None:
         variant_override=args.variant,
         min_max_seq_len=args.max_seq_len,
     )
+    if args.no_grad_checkpoint:
+        _disable_grad_checkpointing(model_cfg)
+        print("[eval] Disabled gradient_checkpointing (--no-grad-checkpoint).", flush=True)
 
     report: dict[str, Any] = {
         "name": args.name,
@@ -3691,7 +3882,7 @@ def main() -> None:
 
     def _save_partial(suite_key: str, partial_tasks: dict[str, Any]) -> None:
         report["suites"][suite_key] = {"tasks": partial_tasks, "partial": True}
-        out_path.write_text(json.dumps(_sanitize_for_json(report), indent=2, allow_nan=False), encoding="utf-8")
+        _write_json_atomic(out_path, report)
 
     for suite in suites_to_run:
         if suite == "nt3":
@@ -3721,7 +3912,7 @@ def main() -> None:
                 model_cfg, full_sd, args, device, use_amp, amp_dtype
             )
 
-    out_path.write_text(json.dumps(_sanitize_for_json(report), indent=2, allow_nan=False), encoding="utf-8")
+    _write_json_atomic(out_path, report)
     print(f"[eval] Saved evaluation report to {out_path}", flush=True)
 
 
