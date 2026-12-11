@@ -1,0 +1,65 @@
+{
+  "name": "60m_ext_chr22_mlm_16k",
+  "timestamp_utc": "2026-12-11T07:29:36.158129+00:00",
+  "checkpoint": "<local-path>/deltakmer_60m_ext_best.pt",
+  "hf_remote_file": null,
+  "checkpoint_step": 1000,
+  "model_cfg": {
+    "variant": "deltakmer",
+    "vocab_size": 8,
+    "d_model": 384,
+    "n_layers": 16,
+    "n_heads": 12,
+    "sparse_interval": 4,
+    "sparse_block_size": 64,
+    "sparse_top_k_blocks": 12,
+    "ssm_d_state": 64,
+    "ssm_expand": 2,
+    "ssm_chunk_size": 64,
+    "use_rc_equivariance": true,
+    "use_rc_ple": true,
+    "ple_injection_mode": "per_layer",
+    "ple_k_values": [
+      3,
+      6
+    ],
+    "ple_dim": 192,
+    "mlp_ratio": 2.667,
+    "iso_active_params": true,
+    "dropout": 0.0,
+    "max_seq_len": 32768,
+    "rms_norm_eps": 1e-06,
+    "gradient_checkpointing": true
+  },
+  "device": "cuda",
+  "gpu_name": "NVIDIA L4",
+  "dtype": "bfloat16",
+  "mode": "both",
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "suites": {
+    "mlm_test": {
+      "fasta": "<local-path>/test.fa",
+      "chroms": [
+        "chr22"
+      ],
+      "seq_len": 16384,
+      "n_batches": 32,
+      "n_chunks": 64,
+      "n_tokens_evaluated": 157394,
+      "mask_prob": 0.15,
+      "seed": 42,
+      "batch_fingerprint_sha256": "3aeadf1d0d27d31ccd208b9dacfecf9bbd484c9c370df2a132aacc73b0b49c72",
+      "mlm_loss": 0.893246,
+      "perplexity": 2.443047,
+      "masked_accuracy": 0.619916,
+      "rc_checked_batches": 8,
+      "rc_loss_abs_diff": 1e-08,
+      "rc_prob_max_abs_diff": 1.2e-07,
+      "elapsed_sec": 43.63
+    }
+  }
+}
