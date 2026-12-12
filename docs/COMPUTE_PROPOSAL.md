@@ -16,7 +16,7 @@ reached 0.8240 AUROC on NT-18 frozen linear probes. End-to-end GB-8 fine-tuning
 covered five tasks with three seeds and one with two seeds. These figures describe
 the completed study and provide baselines for the proposed work.
 
-[Manuscript](../paper/main.pdf) · [Poster](../paper/poster.pdf) ·
+[Manuscript](../paper/Chromis-paper.pdf) · [Poster](../paper/poster.pdf) ·
 [Experiment report](../experiments/RESULTS.md)
 
 ## Proposed work

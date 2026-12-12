@@ -1728,7 +1728,7 @@ article .links {{ padding: 0 16px 14px; }}
 </head>
 <body><main><header>
 <h1>Chromis figures</h1>
-<nav><a href="main.pdf">Manuscript PDF</a> <a href="poster.html">HTML poster</a>
+<nav><a href="Chromis-paper.pdf">Manuscript PDF</a> <a href="poster.html">HTML poster</a>
 <a href="poster.pdf">Poster PDF</a></nav>
 </header>{body}</main></body></html>
 """,

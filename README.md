@@ -4,7 +4,7 @@ Chromis is a bidirectional DNA sequence model for studying long-range context in
 human reference genome. It processes one base per token and uses a paired-strand
 architecture to preserve reverse-complement (RC) symmetry.
 
-[Manuscript](paper/main.pdf) · [Research poster](paper/poster.html) · [Figure preview](paper/preview.html) ·
+[Manuscript](paper/Chromis-paper.pdf) · [Research poster](paper/poster.html) · [Figure preview](paper/preview.html) ·
 [Results and protocols](experiments/RESULTS.md) · [Run artifacts](experiments/logs) ·
 [Compute collaboration](#compute-collaboration)
 
@@ -25,7 +25,7 @@ to the private repository.
 ### 1. Clone and run the CPU checks
 
 ```bash
-git clone https://github.com/vietlinhh02/chromis-clean.git
+git clone https://github.com/vietlinhh02/chromis.git
 cd chromis
 uv venv --python 3.13
 uv pip install -e .
