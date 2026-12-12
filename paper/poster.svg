@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1080" height="1350" viewBox="0 0 1080 1350">
+<title>Chromis research poster and compute partnership call</title>
+<desc>Human reference DNA modeling with paired strands, selected results, and a call for compute partners.</desc>
+<defs>
+<style>
+text { font-family: Lato, DejaVu Sans, sans-serif; fill: #172D36; }
+.headline { font-family: 'Bricolage Grotesque', Lato, sans-serif; font-weight: 800; fill: #fff; }
+.light { fill: #D7EBE7; }
+.mint { fill: #92E2D3; }
+.muted { fill: #51646F; }
+.dark { fill: #172D36; }
+.white { fill: #fff; }
+.label { font-size: 23px; font-weight: 700; letter-spacing: 1.4px; }
+.card { fill: #fff; stroke: #D9E6E3; stroke-width: 2px; }
+</style>
+</defs>
+<rect width="1080" height="1350" fill="#F1F6F4"/>
+<rect width="1080" height="405" fill="#132E36"/>
+<path d="M778 35C1029 97 1058 159 879 221S750 332 1044 393M1029 36C808 94 782 156 950 220S1095 335 811 392" stroke="#39847A" stroke-width="3" fill="none"/>
+<path d="M829 49H984M884 72H944M839 110H978M824 139H1006M841 166H1002M878 194H976M865 232H982M826 260H1021M810 287H1034M819 315H1022M854 344H978" stroke="#28535A" stroke-width="2"/>
+<text x="62" y="77" class="mint label">HUMAN REFERENCE GENOMICS</text>
+<text x="60" y="204" font-size="128" class="headline">Chromis</text>
+<text x="64" y="271" class="white" font-size="42" font-weight="700">Long-context DNA modeling</text>
+<text x="64" y="321" class="light" font-size="29">Single-base resolution and strand symmetry</text>
+<text x="64" y="369" class="light" font-size="24">Chromis Research Team</text>
+
+<text x="62" y="468" class="label">MODEL</text>
+<rect x="60" y="492" width="960" height="127" rx="18" class="card"/>
+<text x="89" y="536" font-size="25" font-weight="700">Paired DNA strands</text>
+<text x="89" y="570" font-size="21" class="muted">One base per token</text>
+<text x="377" y="550" font-size="32" fill="#087F75">→</text>
+<text x="446" y="536" font-size="25" font-weight="700">3:1 hybrid backbone</text>
+<text x="446" y="570" font-size="21" class="muted">Gated DeltaNet + sparse attention</text>
+<text x="805" y="536" font-size="25" font-weight="700">Local features</text>
+<text x="805" y="570" font-size="21" class="muted">3- and 6-mer tables</text>
+<line x1="780" y1="523" x2="780" y2="587" stroke="#D9E6E3" stroke-width="2"/>
+
+<text x="62" y="677" class="label">MEASURED RESULTS</text>
+<rect x="60" y="701" width="306" height="180" rx="17" class="card"/>
+<rect x="387" y="701" width="306" height="180" rx="17" class="card"/>
+<rect x="714" y="701" width="306" height="180" rx="17" class="card"/>
+<text x="83" y="769" font-size="49" font-weight="800" fill="#087F75">2.3378</text>
+<text x="410" y="769" font-size="49" font-weight="800" fill="#087F75">0.8240</text>
+<text x="737" y="769" font-size="49" font-weight="800" fill="#087F75">4.92×</text>
+<text x="83" y="806" font-size="22" font-weight="700">Held-out chr22 perplexity</text>
+<text x="410" y="806" font-size="22" font-weight="700">NT-18 probe AUROC</text>
+<text x="737" y="806" font-size="22" font-weight="700">Throughput vs. dense</text>
+<text x="83" y="840" font-size="19" class="muted">Lowest of six variants at 4 kb</text>
+<text x="410" y="840" font-size="19" class="muted">After 2.70B processed bases</text>
+<text x="737" y="840" font-size="19" class="muted">131 kb · L4 · ablation models</text>
+<text x="62" y="921" font-size="20" class="muted">At 131 kb, peak GPU memory was 11.86 GB for Chromis and 8.45 GB for dense attention.</text>
+
+<rect x="60" y="961" width="960" height="271" rx="22" fill="#DCEFE9"/>
+<text x="90" y="1013" font-size="31" font-weight="800">Help us test the next model scale</text>
+<text x="90" y="1060" font-size="25">Seeking GPU credits, cluster time, or a research partnership.</text>
+<text x="90" y="1101" font-size="24">We propose a ~100M-active model on human reference DNA,</text>
+<text x="90" y="1136" font-size="24">a controlled comparison with the 60M family, and complete GB-8 fine-tuning.</text>
+<a xlink:href="https://github.com/vietlinhh02">
+<rect x="90" y="1163" width="326" height="45" rx="7" fill="#087F75"/>
+<text x="111" y="1193" font-size="22" font-weight="700" class="white">Contact the project maintainer</text>
+</a>
+<a xlink:href="https://github.com/vietlinhh02/deltakmer-dna">
+<text x="63" y="1286" font-size="25" font-weight="700">github.com/vietlinhh02/deltakmer-dna</text>
+</a>
+<text x="63" y="1321" font-size="19" class="muted">Manuscript, evaluation protocols, and run logs in the repository.</text>
+</svg>

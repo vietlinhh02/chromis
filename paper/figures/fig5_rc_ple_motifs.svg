@@ -1,321 +1,308 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="496" viewBox="0 0 1200 496">
-<title>Chromis-60M-ext, 2.70B bp RC-PLE Biological Interpretability &amp; Causal Knockout</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="574" viewBox="0 0 900 574">
+<title>Embedding gates, motif enrichment, and interventions</title>
 <defs>
-<style>@import url('https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap');</style>
 <marker id="mmArrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M 0 1.4 L 9 5 L 0 8.6 z" fill="#8C8C8C"/></marker>
-<marker id="mmArrowHero" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M 0 1.4 L 9 5 L 0 8.6 z" fill="#DE4C48"/></marker>
+<marker id="mmArrowHero" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M 0 1.4 L 9 5 L 0 8.6 z" fill="#087F75"/></marker>
 <marker id="mmArrowPle" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M 0 1.4 L 9 5 L 0 8.6 z" fill="#C67B34"/></marker>
 <marker id="mmArrowGdn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M 0 1.4 L 9 5 L 0 8.6 z" fill="#7C56D4"/></marker>
+<clipPath id="panel-900-574-68-121"><rect x="63" y="116" width="327" height="147"/></clipPath>
 </defs>
-<rect x="0" y="0" width="1200" height="496" fill="#FFFFFF"/>
-<text x="28.0" y="34.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="16.5" font-weight="700" fill="#202226">Depth-Resolved RC-PLE Motif Specialization &amp; Causal Knockout (Chromis-60M-ext, 2.70B bp)</text>
-<text x="28.0" y="54.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="11.0" font-weight="400" fill="#6D717E">Learned gate magnitudes, signed enrichment z-scores across 16 layers, and 78,648-token held-out chr22 causal interventions</text>
-<line x1="28.0" y1="66.0" x2="1172.0" y2="66.0" stroke="#E6E6EC" stroke-width="0.90"/>
-<rect x="28.0" y="78.0" width="336.0" height="400.0" rx="10.0" fill="#FFFFFF" stroke="#D7D9E2" stroke-width="0.85"/>
-<text x="46.0" y="102.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="11.6" font-weight="700" fill="#202226">(a) RC-PLE Gate Magnitude |γ_ℓ|</text>
-<rect x="46.0" y="112.0" width="232.4" height="22.0" rx="11.0" fill="#FFF2F2" stroke="#E5B0AE" stroke-width="0.85"/>
-<text x="162.2" y="126.7" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.2" font-weight="700" fill="#A4312E">Peak L15: 0.1927 (Min L3: 0.0902)</text>
-<line x1="84.0" y1="404.0" x2="342.0" y2="404.0" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="76.0" y="407.5" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="400" fill="#6D717E">0.06</text>
-<line x1="84.0" y1="320.0" x2="342.0" y2="320.0" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="76.0" y="323.5" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="400" fill="#6D717E">0.11</text>
-<line x1="84.0" y1="236.0" x2="342.0" y2="236.0" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="76.0" y="239.5" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="400" fill="#6D717E">0.16</text>
-<line x1="84.0" y1="152.0" x2="342.0" y2="152.0" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="76.0" y="155.5" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="400" fill="#6D717E">0.21</text>
-<line x1="84.0" y1="404.0" x2="342.0" y2="404.0" stroke="#D7D9E2" stroke-width="0.90"/>
-<line x1="84.0" y1="152.0" x2="84.0" y2="404.0" stroke="#D7D9E2" stroke-width="0.90"/>
-<text x="84.0" y="421.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="400" fill="#6D717E">L0</text>
-<text x="135.6" y="421.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="400" fill="#6D717E">L3</text>
-<text x="187.2" y="421.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="400" fill="#6D717E">L6</text>
-<text x="238.8" y="421.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="400" fill="#6D717E">L9</text>
-<text x="290.4" y="421.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="400" fill="#6D717E">L12</text>
-<text x="342.0" y="421.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="400" fill="#6D717E">L15</text>
-<text x="213.0" y="442.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.6" font-weight="600" fill="#28292D">Layer Index ℓ</text>
-<polygon points="84.0,404.0 84.0,335.0 101.2,331.2 118.4,347.0 135.6,353.3 152.8,350.3 170.0,346.9 187.2,345.3 204.4,343.0 221.6,350.8 238.8,343.1 256.0,340.2 273.2,332.5 290.4,332.7 307.6,311.5 324.8,280.7 342.0,181.0 342.0,404.0" fill="#DE4C48" fill-opacity="0.10" stroke="none"/>
-<polyline points="84.0,335.0 101.2,331.2 118.4,347.0 135.6,353.3 152.8,350.3 170.0,346.9 187.2,345.3 204.4,343.0 221.6,350.8 238.8,343.1 256.0,340.2 273.2,332.5 290.4,332.7 307.6,311.5 324.8,280.7 342.0,181.0" fill="none" stroke="#DE4C48" stroke-width="2.50" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="84.0" cy="335.0" r="3.2" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="101.2" cy="331.2" r="3.2" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="118.4" cy="347.0" r="3.2" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="135.6" cy="353.3" r="3.2" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="152.8" cy="350.3" r="3.2" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="170.0" cy="346.9" r="3.2" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="187.2" cy="345.3" r="3.2" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="204.4" cy="343.0" r="3.2" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="221.6" cy="350.8" r="3.2" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="238.8" cy="343.1" r="3.2" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="256.0" cy="340.2" r="3.2" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="273.2" cy="332.5" r="3.2" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="290.4" cy="332.7" r="3.2" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="307.6" cy="311.5" r="3.2" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="324.8" cy="280.7" r="3.2" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<circle cx="342.0" cy="181.0" r="3.2" fill="#DE4C48" stroke="#FFFFFF" stroke-width="1.00"/>
-<rect x="378.0" y="78.0" width="438.0" height="400.0" rx="10.0" fill="#FFFFFF" stroke="#D7D9E2" stroke-width="0.85"/>
-<text x="396.0" y="102.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="11.6" font-weight="700" fill="#202226">(b) Motif Family Enrichment (Mean z-score)</text>
-<rect x="396.0" y="112.0" width="188.7" height="22.0" rx="11.0" fill="#FFF2F2" stroke="#E5B0AE" stroke-width="0.85"/>
-<text x="490.3" y="126.7" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.2" font-weight="700" fill="#A4312E">CpG ρ=−0.985 · PolyA 6.93×</text>
-<text x="492.0" y="168.3" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="700" fill="#A4312E">CpG (3-mer)</text>
-<rect x="500.6" y="152.6" width="17.2" height="22.8" rx="2.0" fill="#C63834" stroke="none" stroke-width="0.80"/>
-<rect x="519.0" y="152.6" width="17.2" height="22.8" rx="2.0" fill="#D2625F" stroke="none" stroke-width="0.80"/>
-<rect x="537.4" y="152.6" width="17.2" height="22.8" rx="2.0" fill="#CA4743" stroke="none" stroke-width="0.80"/>
-<rect x="555.7" y="152.6" width="17.2" height="22.8" rx="2.0" fill="#D56C69" stroke="none" stroke-width="0.80"/>
-<rect x="574.1" y="152.6" width="17.2" height="22.8" rx="2.0" fill="#D77572" stroke="none" stroke-width="0.80"/>
-<rect x="592.5" y="152.6" width="17.2" height="22.8" rx="2.0" fill="#E4A2A0" stroke="none" stroke-width="0.80"/>
-<rect x="610.9" y="152.6" width="17.2" height="22.8" rx="2.0" fill="#E0928F" stroke="none" stroke-width="0.80"/>
-<rect x="629.2" y="152.6" width="17.2" height="22.8" rx="2.0" fill="#FDF9F9" stroke="none" stroke-width="0.80"/>
-<rect x="647.6" y="152.6" width="17.2" height="22.8" rx="2.0" fill="#FBF0F0" stroke="none" stroke-width="0.80"/>
-<rect x="666.0" y="152.6" width="17.2" height="22.8" rx="2.0" fill="#D2DAE5" stroke="none" stroke-width="0.80"/>
-<rect x="684.4" y="152.6" width="17.2" height="22.8" rx="2.0" fill="#C9D2E0" stroke="none" stroke-width="0.80"/>
-<rect x="702.7" y="152.6" width="17.2" height="22.8" rx="2.0" fill="#B8C4D6" stroke="none" stroke-width="0.80"/>
-<rect x="721.1" y="152.6" width="17.2" height="22.8" rx="2.0" fill="#C7D1DF" stroke="none" stroke-width="0.80"/>
-<rect x="739.5" y="152.6" width="17.2" height="22.8" rx="2.0" fill="#AEBCD0" stroke="none" stroke-width="0.80"/>
-<rect x="757.9" y="152.6" width="17.2" height="22.8" rx="2.0" fill="#B0BDD2" stroke="none" stroke-width="0.80"/>
-<rect x="776.2" y="152.6" width="17.2" height="22.8" rx="2.0" fill="#95A7C2" stroke="none" stroke-width="0.80"/>
-<text x="492.0" y="192.3" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="500" fill="#28292D">tata box</text>
-<rect x="500.6" y="176.6" width="17.2" height="22.8" rx="2.0" fill="#DD8A87" stroke="none" stroke-width="0.80"/>
-<rect x="519.0" y="176.6" width="17.2" height="22.8" rx="2.0" fill="#E19795" stroke="none" stroke-width="0.80"/>
-<rect x="537.4" y="176.6" width="17.2" height="22.8" rx="2.0" fill="#E4A19F" stroke="none" stroke-width="0.80"/>
-<rect x="555.7" y="176.6" width="17.2" height="22.8" rx="2.0" fill="#E29997" stroke="none" stroke-width="0.80"/>
-<rect x="574.1" y="176.6" width="17.2" height="22.8" rx="2.0" fill="#DC8684" stroke="none" stroke-width="0.80"/>
-<rect x="592.5" y="176.6" width="17.2" height="22.8" rx="2.0" fill="#DD8987" stroke="none" stroke-width="0.80"/>
-<rect x="610.9" y="176.6" width="17.2" height="22.8" rx="2.0" fill="#E7AAA8" stroke="none" stroke-width="0.80"/>
-<rect x="629.2" y="176.6" width="17.2" height="22.8" rx="2.0" fill="#D97A78" stroke="none" stroke-width="0.80"/>
-<rect x="647.6" y="176.6" width="17.2" height="22.8" rx="2.0" fill="#DB8280" stroke="none" stroke-width="0.80"/>
-<rect x="666.0" y="176.6" width="17.2" height="22.8" rx="2.0" fill="#DF8E8B" stroke="none" stroke-width="0.80"/>
-<rect x="684.4" y="176.6" width="17.2" height="22.8" rx="2.0" fill="#D87572" stroke="none" stroke-width="0.80"/>
-<rect x="702.7" y="176.6" width="17.2" height="22.8" rx="2.0" fill="#E5A4A2" stroke="none" stroke-width="0.80"/>
-<rect x="721.1" y="176.6" width="17.2" height="22.8" rx="2.0" fill="#EDC0BF" stroke="none" stroke-width="0.80"/>
-<rect x="739.5" y="176.6" width="17.2" height="22.8" rx="2.0" fill="#D05A56" stroke="none" stroke-width="0.80"/>
-<rect x="757.9" y="176.6" width="17.2" height="22.8" rx="2.0" fill="#D05B58" stroke="none" stroke-width="0.80"/>
-<rect x="776.2" y="176.6" width="17.2" height="22.8" rx="2.0" fill="#EAB7B5" stroke="none" stroke-width="0.80"/>
-<text x="492.0" y="216.3" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="500" fill="#28292D">caat box</text>
-<rect x="500.6" y="200.6" width="17.2" height="22.8" rx="2.0" fill="#F9EBEB" stroke="none" stroke-width="0.80"/>
-<rect x="519.0" y="200.6" width="17.2" height="22.8" rx="2.0" fill="#EAB6B5" stroke="none" stroke-width="0.80"/>
-<rect x="537.4" y="200.6" width="17.2" height="22.8" rx="2.0" fill="#EAB5B3" stroke="none" stroke-width="0.80"/>
-<rect x="555.7" y="200.6" width="17.2" height="22.8" rx="2.0" fill="#F8E8E8" stroke="none" stroke-width="0.80"/>
-<rect x="574.1" y="200.6" width="17.2" height="22.8" rx="2.0" fill="#F3D6D5" stroke="none" stroke-width="0.80"/>
-<rect x="592.5" y="200.6" width="17.2" height="22.8" rx="2.0" fill="#F9E9E8" stroke="none" stroke-width="0.80"/>
-<rect x="610.9" y="200.6" width="17.2" height="22.8" rx="2.0" fill="#EEC4C3" stroke="none" stroke-width="0.80"/>
-<rect x="629.2" y="200.6" width="17.2" height="22.8" rx="2.0" fill="#EEC3C1" stroke="none" stroke-width="0.80"/>
-<rect x="647.6" y="200.6" width="17.2" height="22.8" rx="2.0" fill="#F3D4D3" stroke="none" stroke-width="0.80"/>
-<rect x="666.0" y="200.6" width="17.2" height="22.8" rx="2.0" fill="#FDFEFE" stroke="none" stroke-width="0.80"/>
-<rect x="684.4" y="200.6" width="17.2" height="22.8" rx="2.0" fill="#F5DBDB" stroke="none" stroke-width="0.80"/>
-<rect x="702.7" y="200.6" width="17.2" height="22.8" rx="2.0" fill="#F3D7D6" stroke="none" stroke-width="0.80"/>
-<rect x="721.1" y="200.6" width="17.2" height="22.8" rx="2.0" fill="#F7E4E4" stroke="none" stroke-width="0.80"/>
-<rect x="739.5" y="200.6" width="17.2" height="22.8" rx="2.0" fill="#EEF1F5" stroke="none" stroke-width="0.80"/>
-<rect x="757.9" y="200.6" width="17.2" height="22.8" rx="2.0" fill="#FDF7F7" stroke="none" stroke-width="0.80"/>
-<rect x="776.2" y="200.6" width="17.2" height="22.8" rx="2.0" fill="#ECF0F4" stroke="none" stroke-width="0.80"/>
-<text x="492.0" y="240.3" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="500" fill="#28292D">gc box</text>
-<rect x="500.6" y="224.6" width="17.2" height="22.8" rx="2.0" fill="#EBBAB9" stroke="none" stroke-width="0.80"/>
-<rect x="519.0" y="224.6" width="17.2" height="22.8" rx="2.0" fill="#9BACC5" stroke="none" stroke-width="0.80"/>
-<rect x="537.4" y="224.6" width="17.2" height="22.8" rx="2.0" fill="#C8D2E0" stroke="none" stroke-width="0.80"/>
-<rect x="555.7" y="224.6" width="17.2" height="22.8" rx="2.0" fill="#BBC7D8" stroke="none" stroke-width="0.80"/>
-<rect x="574.1" y="224.6" width="17.2" height="22.8" rx="2.0" fill="#B4C1D4" stroke="none" stroke-width="0.80"/>
-<rect x="592.5" y="224.6" width="17.2" height="22.8" rx="2.0" fill="#AEBBD0" stroke="none" stroke-width="0.80"/>
-<rect x="610.9" y="224.6" width="17.2" height="22.8" rx="2.0" fill="#B9C5D7" stroke="none" stroke-width="0.80"/>
-<rect x="629.2" y="224.6" width="17.2" height="22.8" rx="2.0" fill="#A9B8CE" stroke="none" stroke-width="0.80"/>
-<rect x="647.6" y="224.6" width="17.2" height="22.8" rx="2.0" fill="#D2DAE5" stroke="none" stroke-width="0.80"/>
-<rect x="666.0" y="224.6" width="17.2" height="22.8" rx="2.0" fill="#D7DEE8" stroke="none" stroke-width="0.80"/>
-<rect x="684.4" y="224.6" width="17.2" height="22.8" rx="2.0" fill="#F9FAFC" stroke="none" stroke-width="0.80"/>
-<rect x="702.7" y="224.6" width="17.2" height="22.8" rx="2.0" fill="#FCF4F4" stroke="none" stroke-width="0.80"/>
-<rect x="721.1" y="224.6" width="17.2" height="22.8" rx="2.0" fill="#F9E9E9" stroke="none" stroke-width="0.80"/>
-<rect x="739.5" y="224.6" width="17.2" height="22.8" rx="2.0" fill="#EFC6C5" stroke="none" stroke-width="0.80"/>
-<rect x="757.9" y="224.6" width="17.2" height="22.8" rx="2.0" fill="#F2D0CF" stroke="none" stroke-width="0.80"/>
-<rect x="776.2" y="224.6" width="17.2" height="22.8" rx="2.0" fill="#ECBBBA" stroke="none" stroke-width="0.80"/>
-<text x="492.0" y="264.3" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="500" fill="#28292D">splice donor</text>
-<rect x="500.6" y="248.6" width="17.2" height="22.8" rx="2.0" fill="#D8DFE9" stroke="none" stroke-width="0.80"/>
-<rect x="519.0" y="248.6" width="17.2" height="22.8" rx="2.0" fill="#EFF2F6" stroke="none" stroke-width="0.80"/>
-<rect x="537.4" y="248.6" width="17.2" height="22.8" rx="2.0" fill="#DEE3EC" stroke="none" stroke-width="0.80"/>
-<rect x="555.7" y="248.6" width="17.2" height="22.8" rx="2.0" fill="#F6F7FA" stroke="none" stroke-width="0.80"/>
-<rect x="574.1" y="248.6" width="17.2" height="22.8" rx="2.0" fill="#F6F7FA" stroke="none" stroke-width="0.80"/>
-<rect x="592.5" y="248.6" width="17.2" height="22.8" rx="2.0" fill="#E3E8EF" stroke="none" stroke-width="0.80"/>
-<rect x="610.9" y="248.6" width="17.2" height="22.8" rx="2.0" fill="#FCFCFD" stroke="none" stroke-width="0.80"/>
-<rect x="629.2" y="248.6" width="17.2" height="22.8" rx="2.0" fill="#F7E3E2" stroke="none" stroke-width="0.80"/>
-<rect x="647.6" y="248.6" width="17.2" height="22.8" rx="2.0" fill="#FDFDFE" stroke="none" stroke-width="0.80"/>
-<rect x="666.0" y="248.6" width="17.2" height="22.8" rx="2.0" fill="#FBF2F2" stroke="none" stroke-width="0.80"/>
-<rect x="684.4" y="248.6" width="17.2" height="22.8" rx="2.0" fill="#F6F7FA" stroke="none" stroke-width="0.80"/>
-<rect x="702.7" y="248.6" width="17.2" height="22.8" rx="2.0" fill="#FAEDEC" stroke="none" stroke-width="0.80"/>
-<rect x="721.1" y="248.6" width="17.2" height="22.8" rx="2.0" fill="#E9EDF3" stroke="none" stroke-width="0.80"/>
-<rect x="739.5" y="248.6" width="17.2" height="22.8" rx="2.0" fill="#FDFEFE" stroke="none" stroke-width="0.80"/>
-<rect x="757.9" y="248.6" width="17.2" height="22.8" rx="2.0" fill="#FCF4F4" stroke="none" stroke-width="0.80"/>
-<rect x="776.2" y="248.6" width="17.2" height="22.8" rx="2.0" fill="#F5F7F9" stroke="none" stroke-width="0.80"/>
-<text x="492.0" y="288.3" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="500" fill="#28292D">splice acceptor</text>
-<rect x="500.6" y="272.6" width="17.2" height="22.8" rx="2.0" fill="#F4DAD9" stroke="none" stroke-width="0.80"/>
-<rect x="519.0" y="272.6" width="17.2" height="22.8" rx="2.0" fill="#EEC3C2" stroke="none" stroke-width="0.80"/>
-<rect x="537.4" y="272.6" width="17.2" height="22.8" rx="2.0" fill="#EDC0BF" stroke="none" stroke-width="0.80"/>
-<rect x="555.7" y="272.6" width="17.2" height="22.8" rx="2.0" fill="#E4A19F" stroke="none" stroke-width="0.80"/>
-<rect x="574.1" y="272.6" width="17.2" height="22.8" rx="2.0" fill="#E39E9C" stroke="none" stroke-width="0.80"/>
-<rect x="592.5" y="272.6" width="17.2" height="22.8" rx="2.0" fill="#EFC9C7" stroke="none" stroke-width="0.80"/>
-<rect x="610.9" y="272.6" width="17.2" height="22.8" rx="2.0" fill="#F1CECD" stroke="none" stroke-width="0.80"/>
-<rect x="629.2" y="272.6" width="17.2" height="22.8" rx="2.0" fill="#E9B3B2" stroke="none" stroke-width="0.80"/>
-<rect x="647.6" y="272.6" width="17.2" height="22.8" rx="2.0" fill="#E5A6A4" stroke="none" stroke-width="0.80"/>
-<rect x="666.0" y="272.6" width="17.2" height="22.8" rx="2.0" fill="#F2D2D1" stroke="none" stroke-width="0.80"/>
-<rect x="684.4" y="272.6" width="17.2" height="22.8" rx="2.0" fill="#E7ADAB" stroke="none" stroke-width="0.80"/>
-<rect x="702.7" y="272.6" width="17.2" height="22.8" rx="2.0" fill="#EAB5B3" stroke="none" stroke-width="0.80"/>
-<rect x="721.1" y="272.6" width="17.2" height="22.8" rx="2.0" fill="#F0CCCB" stroke="none" stroke-width="0.80"/>
-<rect x="739.5" y="272.6" width="17.2" height="22.8" rx="2.0" fill="#FAFBFC" stroke="none" stroke-width="0.80"/>
-<rect x="757.9" y="272.6" width="17.2" height="22.8" rx="2.0" fill="#F9FAFC" stroke="none" stroke-width="0.80"/>
-<rect x="776.2" y="272.6" width="17.2" height="22.8" rx="2.0" fill="#FAFBFC" stroke="none" stroke-width="0.80"/>
-<text x="492.0" y="312.3" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="500" fill="#28292D">kozak</text>
-<rect x="500.6" y="296.6" width="17.2" height="22.8" rx="2.0" fill="#FBF1F0" stroke="none" stroke-width="0.80"/>
-<rect x="519.0" y="296.6" width="17.2" height="22.8" rx="2.0" fill="#F3D5D4" stroke="none" stroke-width="0.80"/>
-<rect x="537.4" y="296.6" width="17.2" height="22.8" rx="2.0" fill="#F8E7E6" stroke="none" stroke-width="0.80"/>
-<rect x="555.7" y="296.6" width="17.2" height="22.8" rx="2.0" fill="#EFC8C7" stroke="none" stroke-width="0.80"/>
-<rect x="574.1" y="296.6" width="17.2" height="22.8" rx="2.0" fill="#F1CFCE" stroke="none" stroke-width="0.80"/>
-<rect x="592.5" y="296.6" width="17.2" height="22.8" rx="2.0" fill="#FCF3F3" stroke="none" stroke-width="0.80"/>
-<rect x="610.9" y="296.6" width="17.2" height="22.8" rx="2.0" fill="#E2E7EE" stroke="none" stroke-width="0.80"/>
-<rect x="629.2" y="296.6" width="17.2" height="22.8" rx="2.0" fill="#F7E4E3" stroke="none" stroke-width="0.80"/>
-<rect x="647.6" y="296.6" width="17.2" height="22.8" rx="2.0" fill="#FAECEC" stroke="none" stroke-width="0.80"/>
-<rect x="666.0" y="296.6" width="17.2" height="22.8" rx="2.0" fill="#F9ECEB" stroke="none" stroke-width="0.80"/>
-<rect x="684.4" y="296.6" width="17.2" height="22.8" rx="2.0" fill="#FAEDED" stroke="none" stroke-width="0.80"/>
-<rect x="702.7" y="296.6" width="17.2" height="22.8" rx="2.0" fill="#FBF2F2" stroke="none" stroke-width="0.80"/>
-<rect x="721.1" y="296.6" width="17.2" height="22.8" rx="2.0" fill="#F5F7F9" stroke="none" stroke-width="0.80"/>
-<rect x="739.5" y="296.6" width="17.2" height="22.8" rx="2.0" fill="#D8DFE9" stroke="none" stroke-width="0.80"/>
-<rect x="757.9" y="296.6" width="17.2" height="22.8" rx="2.0" fill="#FCFDFD" stroke="none" stroke-width="0.80"/>
-<rect x="776.2" y="296.6" width="17.2" height="22.8" rx="2.0" fill="#FCFCFD" stroke="none" stroke-width="0.80"/>
-<text x="492.0" y="336.3" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="500" fill="#28292D">polya signal</text>
-<rect x="500.6" y="320.6" width="17.2" height="22.8" rx="2.0" fill="#FFFFFF" stroke="none" stroke-width="0.80"/>
-<rect x="519.0" y="320.6" width="17.2" height="22.8" rx="2.0" fill="#E9B1B0" stroke="none" stroke-width="0.80"/>
-<rect x="537.4" y="320.6" width="17.2" height="22.8" rx="2.0" fill="#E6A8A6" stroke="none" stroke-width="0.80"/>
-<rect x="555.7" y="320.6" width="17.2" height="22.8" rx="2.0" fill="#D77572" stroke="none" stroke-width="0.80"/>
-<rect x="574.1" y="320.6" width="17.2" height="22.8" rx="2.0" fill="#DF8F8C" stroke="none" stroke-width="0.80"/>
-<rect x="592.5" y="320.6" width="17.2" height="22.8" rx="2.0" fill="#DC8481" stroke="none" stroke-width="0.80"/>
-<rect x="610.9" y="320.6" width="17.2" height="22.8" rx="2.0" fill="#DD8785" stroke="none" stroke-width="0.80"/>
-<rect x="629.2" y="320.6" width="17.2" height="22.8" rx="2.0" fill="#D36663" stroke="none" stroke-width="0.80"/>
-<rect x="647.6" y="320.6" width="17.2" height="22.8" rx="2.0" fill="#DB827F" stroke="none" stroke-width="0.80"/>
-<rect x="666.0" y="320.6" width="17.2" height="22.8" rx="2.0" fill="#E39D9B" stroke="none" stroke-width="0.80"/>
-<rect x="684.4" y="320.6" width="17.2" height="22.8" rx="2.0" fill="#DD8A88" stroke="none" stroke-width="0.80"/>
-<rect x="702.7" y="320.6" width="17.2" height="22.8" rx="2.0" fill="#D15D5A" stroke="none" stroke-width="0.80"/>
-<rect x="721.1" y="320.6" width="17.2" height="22.8" rx="2.0" fill="#D66F6C" stroke="none" stroke-width="0.80"/>
-<rect x="739.5" y="320.6" width="17.2" height="22.8" rx="2.0" fill="#D77471" stroke="none" stroke-width="0.80"/>
-<rect x="757.9" y="320.6" width="17.2" height="22.8" rx="2.0" fill="#E7ADAB" stroke="none" stroke-width="0.80"/>
-<rect x="776.2" y="320.6" width="17.2" height="22.8" rx="2.0" fill="#EFC6C5" stroke="none" stroke-width="0.80"/>
-<text x="492.0" y="360.3" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="500" fill="#28292D">ctcf core</text>
-<rect x="500.6" y="344.6" width="17.2" height="22.8" rx="2.0" fill="#F6E0DF" stroke="none" stroke-width="0.80"/>
-<rect x="519.0" y="344.6" width="17.2" height="22.8" rx="2.0" fill="#DCE2EB" stroke="none" stroke-width="0.80"/>
-<rect x="537.4" y="344.6" width="17.2" height="22.8" rx="2.0" fill="#CBD4E1" stroke="none" stroke-width="0.80"/>
-<rect x="555.7" y="344.6" width="17.2" height="22.8" rx="2.0" fill="#CCD5E2" stroke="none" stroke-width="0.80"/>
-<rect x="574.1" y="344.6" width="17.2" height="22.8" rx="2.0" fill="#D3DAE6" stroke="none" stroke-width="0.80"/>
-<rect x="592.5" y="344.6" width="17.2" height="22.8" rx="2.0" fill="#EEF1F5" stroke="none" stroke-width="0.80"/>
-<rect x="610.9" y="344.6" width="17.2" height="22.8" rx="2.0" fill="#CFD7E3" stroke="none" stroke-width="0.80"/>
-<rect x="629.2" y="344.6" width="17.2" height="22.8" rx="2.0" fill="#E2E7EE" stroke="none" stroke-width="0.80"/>
-<rect x="647.6" y="344.6" width="17.2" height="22.8" rx="2.0" fill="#DBE1EA" stroke="none" stroke-width="0.80"/>
-<rect x="666.0" y="344.6" width="17.2" height="22.8" rx="2.0" fill="#C6D0DF" stroke="none" stroke-width="0.80"/>
-<rect x="684.4" y="344.6" width="17.2" height="22.8" rx="2.0" fill="#D7DEE8" stroke="none" stroke-width="0.80"/>
-<rect x="702.7" y="344.6" width="17.2" height="22.8" rx="2.0" fill="#EDF0F5" stroke="none" stroke-width="0.80"/>
-<rect x="721.1" y="344.6" width="17.2" height="22.8" rx="2.0" fill="#DBE1EA" stroke="none" stroke-width="0.80"/>
-<rect x="739.5" y="344.6" width="17.2" height="22.8" rx="2.0" fill="#D2DAE5" stroke="none" stroke-width="0.80"/>
-<rect x="757.9" y="344.6" width="17.2" height="22.8" rx="2.0" fill="#E6EAF1" stroke="none" stroke-width="0.80"/>
-<rect x="776.2" y="344.6" width="17.2" height="22.8" rx="2.0" fill="#F2F4F7" stroke="none" stroke-width="0.80"/>
-<text x="492.0" y="384.3" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="500" fill="#28292D">cpg island</text>
-<rect x="500.6" y="368.6" width="17.2" height="22.8" rx="2.0" fill="#FAFBFC" stroke="none" stroke-width="0.80"/>
-<rect x="519.0" y="368.6" width="17.2" height="22.8" rx="2.0" fill="#879CBA" stroke="none" stroke-width="0.80"/>
-<rect x="537.4" y="368.6" width="17.2" height="22.8" rx="2.0" fill="#8C9FBD" stroke="none" stroke-width="0.80"/>
-<rect x="555.7" y="368.6" width="17.2" height="22.8" rx="2.0" fill="#97A9C3" stroke="none" stroke-width="0.80"/>
-<rect x="574.1" y="368.6" width="17.2" height="22.8" rx="2.0" fill="#7A91B3" stroke="none" stroke-width="0.80"/>
-<rect x="592.5" y="368.6" width="17.2" height="22.8" rx="2.0" fill="#8C9FBD" stroke="none" stroke-width="0.80"/>
-<rect x="610.9" y="368.6" width="17.2" height="22.8" rx="2.0" fill="#A2B2CA" stroke="none" stroke-width="0.80"/>
-<rect x="629.2" y="368.6" width="17.2" height="22.8" rx="2.0" fill="#8FA2BF" stroke="none" stroke-width="0.80"/>
-<rect x="647.6" y="368.6" width="17.2" height="22.8" rx="2.0" fill="#A6B5CC" stroke="none" stroke-width="0.80"/>
-<rect x="666.0" y="368.6" width="17.2" height="22.8" rx="2.0" fill="#A8B6CD" stroke="none" stroke-width="0.80"/>
-<rect x="684.4" y="368.6" width="17.2" height="22.8" rx="2.0" fill="#ABB9CF" stroke="none" stroke-width="0.80"/>
-<rect x="702.7" y="368.6" width="17.2" height="22.8" rx="2.0" fill="#9CADC6" stroke="none" stroke-width="0.80"/>
-<rect x="721.1" y="368.6" width="17.2" height="22.8" rx="2.0" fill="#A7B6CD" stroke="none" stroke-width="0.80"/>
-<rect x="739.5" y="368.6" width="17.2" height="22.8" rx="2.0" fill="#B1BED2" stroke="none" stroke-width="0.80"/>
-<rect x="757.9" y="368.6" width="17.2" height="22.8" rx="2.0" fill="#B1BED2" stroke="none" stroke-width="0.80"/>
-<rect x="776.2" y="368.6" width="17.2" height="22.8" rx="2.0" fill="#C0CBDB" stroke="none" stroke-width="0.80"/>
-<text x="509.2" y="408.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="400" fill="#6D717E">L0</text>
-<text x="564.3" y="408.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="400" fill="#6D717E">L3</text>
-<text x="619.4" y="408.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="400" fill="#6D717E">L6</text>
-<text x="674.6" y="408.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="400" fill="#6D717E">L9</text>
-<text x="729.7" y="408.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="400" fill="#6D717E">L12</text>
-<text x="784.8" y="408.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="400" fill="#6D717E">L15</text>
-<rect x="544.0" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#4F6D9A" stroke="none" stroke-width="0.80"/>
-<rect x="548.9" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#58749F" stroke="none" stroke-width="0.80"/>
-<rect x="553.8" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#607BA4" stroke="none" stroke-width="0.80"/>
-<rect x="558.7" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#6982A9" stroke="none" stroke-width="0.80"/>
-<rect x="563.6" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#7189AE" stroke="none" stroke-width="0.80"/>
-<rect x="568.5" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#7A91B3" stroke="none" stroke-width="0.80"/>
-<rect x="573.4" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#8398B8" stroke="none" stroke-width="0.80"/>
-<rect x="578.3" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#8B9FBC" stroke="none" stroke-width="0.80"/>
-<rect x="583.2" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#94A6C1" stroke="none" stroke-width="0.80"/>
-<rect x="588.1" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#9CADC6" stroke="none" stroke-width="0.80"/>
-<rect x="593.0" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#A5B4CB" stroke="none" stroke-width="0.80"/>
-<rect x="598.0" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#ADBBD0" stroke="none" stroke-width="0.80"/>
-<rect x="602.9" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#B6C2D5" stroke="none" stroke-width="0.80"/>
-<rect x="607.8" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#BFCADA" stroke="none" stroke-width="0.80"/>
-<rect x="612.7" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#C7D1DF" stroke="none" stroke-width="0.80"/>
-<rect x="617.6" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#D0D8E4" stroke="none" stroke-width="0.80"/>
-<rect x="622.5" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#D8DFE9" stroke="none" stroke-width="0.80"/>
-<rect x="627.4" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#E1E6EE" stroke="none" stroke-width="0.80"/>
-<rect x="632.3" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#EAEDF3" stroke="none" stroke-width="0.80"/>
-<rect x="637.2" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#F2F4F8" stroke="none" stroke-width="0.80"/>
-<rect x="642.1" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#FBFBFD" stroke="none" stroke-width="0.80"/>
-<rect x="647.0" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#FEFAFA" stroke="none" stroke-width="0.80"/>
-<rect x="651.9" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#FBF0F0" stroke="none" stroke-width="0.80"/>
-<rect x="656.8" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#F8E7E6" stroke="none" stroke-width="0.80"/>
-<rect x="661.7" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#F5DDDC" stroke="none" stroke-width="0.80"/>
-<rect x="666.6" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#F2D3D2" stroke="none" stroke-width="0.80"/>
-<rect x="671.5" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#F0CAC9" stroke="none" stroke-width="0.80"/>
-<rect x="676.4" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#EDC0BF" stroke="none" stroke-width="0.80"/>
-<rect x="681.3" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#EAB6B5" stroke="none" stroke-width="0.80"/>
-<rect x="686.2" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#E7ACAB" stroke="none" stroke-width="0.80"/>
-<rect x="691.1" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#E5A3A1" stroke="none" stroke-width="0.80"/>
-<rect x="696.0" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#E29997" stroke="none" stroke-width="0.80"/>
-<rect x="701.0" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#DF8F8D" stroke="none" stroke-width="0.80"/>
-<rect x="705.9" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#DC8683" stroke="none" stroke-width="0.80"/>
-<rect x="710.8" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#D97C79" stroke="none" stroke-width="0.80"/>
-<rect x="715.7" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#D7726F" stroke="none" stroke-width="0.80"/>
-<rect x="720.6" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#D46966" stroke="none" stroke-width="0.80"/>
-<rect x="725.5" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#D15F5C" stroke="none" stroke-width="0.80"/>
-<rect x="730.4" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#CE5552" stroke="none" stroke-width="0.80"/>
-<rect x="735.3" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#CC4B48" stroke="none" stroke-width="0.80"/>
-<rect x="740.2" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#C9423E" stroke="none" stroke-width="0.80"/>
-<rect x="745.1" y="426.0" width="5.4" height="10.0" rx="0.0" fill="#C63834" stroke="none" stroke-width="0.80"/>
-<rect x="544.0" y="426.0" width="206.0" height="10.0" rx="0.0" fill="none" stroke="#D7D9E2" stroke-width="0.60"/>
-<text x="536.0" y="434.5" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#6D717E">−2.2</text>
-<text x="647.0" y="452.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="400" fill="#6D717E">Mean z-score</text>
-<text x="758.0" y="434.5" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="400" fill="#6D717E">+2.2</text>
-<rect x="830.0" y="78.0" width="342.0" height="400.0" rx="10.0" fill="#FFFFFF" stroke="#D7D9E2" stroke-width="0.85"/>
-<text x="848.0" y="102.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="11.6" font-weight="700" fill="#202226">(c) Causal chr22 Knockout (×10⁻⁴)</text>
-<rect x="848.0" y="112.0" width="157.4" height="22.0" rx="11.0" fill="#FFF2F2" stroke="#E5B0AE" stroke-width="0.85"/>
-<text x="926.7" y="126.7" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.2" font-weight="700" fill="#A4312E">All-PLE: +0.0991% PPL</text>
-<line x1="945.9" y1="152.0" x2="945.9" y2="388.0" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="945.9" y="404.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="400" fill="#6D717E">0</text>
-<line x1="993.4" y1="152.0" x2="993.4" y2="388.0" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="993.4" y="404.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="400" fill="#6D717E">+4</text>
-<line x1="1040.9" y1="152.0" x2="1040.9" y2="388.0" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="1040.9" y="404.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="400" fill="#6D717E">+8</text>
-<line x1="1088.5" y1="152.0" x2="1088.5" y2="388.0" stroke="#E6E6EC" stroke-width="0.70"/>
-<text x="1088.5" y="404.0" text-anchor="middle" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="400" fill="#6D717E">+12</text>
-<line x1="945.9" y1="152.0" x2="945.9" y2="388.0" stroke="#6D717E" stroke-width="0.90"/>
-<text x="926.0" y="172.0" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="700" fill="#A4312E">All RC-PLE</text>
-<rect x="945.9" y="158.0" width="117.8" height="10.0" rx="2.5" fill="#DE4C48" stroke="none" stroke-width="0.80"/>
-<rect x="945.9" y="170.0" width="148.3" height="8.5" rx="2.5" fill="#6D717E" stroke="none" stroke-width="0.80"/>
-<text x="1100.2" y="171.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="700" fill="#A4312E" paint-order="stroke" stroke="#FFFFFF" stroke-width="3.4" stroke-linejoin="round">+9.91</text>
-<text x="926.0" y="211.3" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="500" fill="#28292D">3-mer Only</text>
-<rect x="945.9" y="197.3" width="102.5" height="10.0" rx="2.5" fill="#DE4C48" stroke="none" stroke-width="0.80"/>
-<rect x="945.9" y="209.3" width="127.9" height="8.5" rx="2.5" fill="#6D717E" stroke="none" stroke-width="0.80"/>
-<text x="1079.7" y="210.3" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="700" fill="#A4312E" paint-order="stroke" stroke="#FFFFFF" stroke-width="3.4" stroke-linejoin="round">+8.63</text>
-<text x="926.0" y="250.7" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="500" fill="#28292D">6-mer Only</text>
-<rect x="945.9" y="236.7" width="19.0" height="10.0" rx="2.5" fill="#DE4C48" stroke="none" stroke-width="0.80"/>
-<rect x="945.9" y="248.7" width="22.7" height="8.5" rx="2.5" fill="#6D717E" stroke="none" stroke-width="0.80"/>
-<text x="974.6" y="249.7" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="700" fill="#A4312E" paint-order="stroke" stroke="#FFFFFF" stroke-width="3.4" stroke-linejoin="round">+1.60</text>
-<text x="926.0" y="290.0" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="500" fill="#28292D">Early (L0–4)</text>
-<rect x="945.9" y="276.0" width="48.7" height="10.0" rx="2.5" fill="#DE4C48" stroke="none" stroke-width="0.80"/>
-<rect x="945.9" y="288.0" width="125.2" height="8.5" rx="2.5" fill="#6D717E" stroke="none" stroke-width="0.80"/>
-<text x="1077.1" y="289.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="700" fill="#A4312E" paint-order="stroke" stroke="#FFFFFF" stroke-width="3.4" stroke-linejoin="round">+4.10</text>
-<text x="926.0" y="329.3" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="500" fill="#28292D">Mid (L5–9)</text>
-<rect x="945.9" y="315.3" width="10.5" height="10.0" rx="2.5" fill="#DE4C48" stroke="none" stroke-width="0.80"/>
-<rect x="945.9" y="327.3" width="23.2" height="8.5" rx="2.5" fill="#6D717E" stroke="none" stroke-width="0.80"/>
-<text x="975.1" y="328.3" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="700" fill="#A4312E" paint-order="stroke" stroke="#FFFFFF" stroke-width="3.4" stroke-linejoin="round">+0.88</text>
-<text x="926.0" y="368.7" text-anchor="end" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.8" font-weight="500" fill="#28292D">Late (L10–15)</text>
-<rect x="945.9" y="354.7" width="66.5" height="10.0" rx="2.5" fill="#DE4C48" stroke="none" stroke-width="0.80"/>
-<rect x="945.9" y="366.7" width="14.0" height="8.5" rx="2.5" fill="#6D717E" stroke="none" stroke-width="0.80"/>
-<text x="1018.4" y="367.7" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="8.6" font-weight="700" fill="#A4312E" paint-order="stroke" stroke="#FFFFFF" stroke-width="3.4" stroke-linejoin="round">+5.60</text>
-<rect x="848.0" y="424.0" width="306.0" height="38.0" rx="7.0" fill="#FFFFFF" stroke="#E6E6EC" stroke-width="0.85"/>
-<rect x="864.0" y="439.0" width="13.0" height="9.0" rx="2.0" fill="#DE4C48" stroke="none" stroke-width="0.80"/>
-<text x="883.0" y="447.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="400" fill="#28292D">All masked tokens</text>
-<rect x="1018.0" y="439.0" width="13.0" height="9.0" rx="2.0" fill="#6D717E" stroke="none" stroke-width="0.80"/>
-<text x="1037.0" y="447.0" text-anchor="start" font-family="&#x27;Google Sans&#x27;, &#x27;Plus Jakarta Sans&#x27;, &#x27;Product Sans&#x27;, &#x27;Inter&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="9.0" font-weight="400" fill="#28292D">Motif sites</text>
+<rect x="0" y="0" width="900" height="574" fill="#FFFFFF"/>
+<text x="24.0" y="33.0" text-anchor="start" font-family="Lato, DejaVu Sans, sans-serif" font-size="24.0" font-weight="700" fill="#172D36">What the embedding pathway contributes</text>
+<text x="24.0" y="56.0" text-anchor="start" font-family="Lato, DejaVu Sans, sans-serif" font-size="14.0" font-weight="400" fill="#51646F">Chromis-60M-ext. Motif enrichment and interventions on chr22.</text>
+<line x1="24.0" y1="73.0" x2="876.0" y2="73.0" stroke="#DDE7E7" stroke-width="1.00"/>
+<text x="38.0" y="104.0" text-anchor="start" font-family="Lato, DejaVu Sans, sans-serif" font-size="17.0" font-weight="700" fill="#172D36">A  Mean absolute gate</text>
+<line x1="68.0" y1="258.0" x2="385.0" y2="258.0" stroke="#DDE7E7" stroke-width="1.00"/>
+<text x="59.0" y="262.0" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="13.0" font-weight="400" fill="#51646F">0.06</text>
+<line x1="68.0" y1="223.8" x2="385.0" y2="223.8" stroke="#DDE7E7" stroke-width="1.00"/>
+<text x="59.0" y="227.8" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="13.0" font-weight="400" fill="#51646F">0.10</text>
+<line x1="68.0" y1="189.5" x2="385.0" y2="189.5" stroke="#DDE7E7" stroke-width="1.00"/>
+<text x="59.0" y="193.5" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="13.0" font-weight="400" fill="#51646F">0.14</text>
+<line x1="68.0" y1="155.2" x2="385.0" y2="155.2" stroke="#DDE7E7" stroke-width="1.00"/>
+<text x="59.0" y="159.2" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="13.0" font-weight="400" fill="#51646F">0.18</text>
+<line x1="68.0" y1="121.0" x2="385.0" y2="121.0" stroke="#DDE7E7" stroke-width="1.00"/>
+<text x="59.0" y="125.0" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="13.0" font-weight="400" fill="#51646F">0.22</text>
+<text x="68.0" y="279.0" text-anchor="middle" font-family="Lato, DejaVu Sans, sans-serif" font-size="13.0" font-weight="400" fill="#51646F">0</text>
+<text x="131.4" y="279.0" text-anchor="middle" font-family="Lato, DejaVu Sans, sans-serif" font-size="13.0" font-weight="400" fill="#51646F">3</text>
+<text x="194.8" y="279.0" text-anchor="middle" font-family="Lato, DejaVu Sans, sans-serif" font-size="13.0" font-weight="400" fill="#51646F">6</text>
+<text x="258.2" y="279.0" text-anchor="middle" font-family="Lato, DejaVu Sans, sans-serif" font-size="13.0" font-weight="400" fill="#51646F">9</text>
+<text x="321.6" y="279.0" text-anchor="middle" font-family="Lato, DejaVu Sans, sans-serif" font-size="13.0" font-weight="400" fill="#51646F">12</text>
+<text x="385.0" y="279.0" text-anchor="middle" font-family="Lato, DejaVu Sans, sans-serif" font-size="13.0" font-weight="400" fill="#51646F">15</text>
+<text x="226.5" y="303.0" text-anchor="middle" font-family="Lato, DejaVu Sans, sans-serif" font-size="14.0" font-weight="400" fill="#51646F">Layer</text>
+<g clip-path="url(#panel-900-574-68-121)">
+<polyline points="68.0,222.8 89.1,220.9 110.3,229.0 131.4,232.2 152.5,230.6 173.7,228.9 194.8,228.1 215.9,226.9 237.1,230.9 258.2,227.0 279.3,225.5 300.5,221.5 321.6,221.7 342.7,210.8 363.9,195.2 385.0,144.4" fill="none" stroke="#087F75" stroke-width="3.20" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="68.0" cy="222.8" r="4.0" fill="#087F75" stroke="#FFFFFF" stroke-width="1.20"/>
+<circle cx="89.1" cy="220.9" r="4.0" fill="#087F75" stroke="#FFFFFF" stroke-width="1.20"/>
+<circle cx="110.3" cy="229.0" r="4.0" fill="#087F75" stroke="#FFFFFF" stroke-width="1.20"/>
+<circle cx="131.4" cy="232.2" r="4.0" fill="#087F75" stroke="#FFFFFF" stroke-width="1.20"/>
+<circle cx="152.5" cy="230.6" r="4.0" fill="#087F75" stroke="#FFFFFF" stroke-width="1.20"/>
+<circle cx="173.7" cy="228.9" r="4.0" fill="#087F75" stroke="#FFFFFF" stroke-width="1.20"/>
+<circle cx="194.8" cy="228.1" r="4.0" fill="#087F75" stroke="#FFFFFF" stroke-width="1.20"/>
+<circle cx="215.9" cy="226.9" r="4.0" fill="#087F75" stroke="#FFFFFF" stroke-width="1.20"/>
+<circle cx="237.1" cy="230.9" r="4.0" fill="#087F75" stroke="#FFFFFF" stroke-width="1.20"/>
+<circle cx="258.2" cy="227.0" r="4.0" fill="#087F75" stroke="#FFFFFF" stroke-width="1.20"/>
+<circle cx="279.3" cy="225.5" r="4.0" fill="#087F75" stroke="#FFFFFF" stroke-width="1.20"/>
+<circle cx="300.5" cy="221.5" r="4.0" fill="#087F75" stroke="#FFFFFF" stroke-width="1.20"/>
+<circle cx="321.6" cy="221.7" r="4.0" fill="#087F75" stroke="#FFFFFF" stroke-width="1.20"/>
+<circle cx="342.7" cy="210.8" r="4.0" fill="#087F75" stroke="#FFFFFF" stroke-width="1.20"/>
+<circle cx="363.9" cy="195.2" r="4.0" fill="#087F75" stroke="#FFFFFF" stroke-width="1.20"/>
+<circle cx="385.0" cy="144.4" r="4.0" fill="#087F75" stroke="#FFFFFF" stroke-width="1.20"/>
+</g>
+<text x="447.0" y="104.0" text-anchor="start" font-family="Lato, DejaVu Sans, sans-serif" font-size="17.0" font-weight="700" fill="#172D36">B  Motif enrichment</text>
+<text x="548.0" y="132.0" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="12.0" font-weight="400" fill="#172D36">CpG 3-mer</text>
+<rect x="555.0" y="120.0" width="17.0" height="16.0" rx="0.0" fill="#08665E" stroke="none" stroke-width="0.80"/>
+<rect x="573.0" y="120.0" width="17.0" height="16.0" rx="0.0" fill="#3C8680" stroke="none" stroke-width="0.80"/>
+<rect x="591.0" y="120.0" width="17.0" height="16.0" rx="0.0" fill="#1A716A" stroke="none" stroke-width="0.80"/>
+<rect x="609.0" y="120.0" width="17.0" height="16.0" rx="0.0" fill="#498E88" stroke="none" stroke-width="0.80"/>
+<rect x="627.0" y="120.0" width="17.0" height="16.0" rx="0.0" fill="#53958F" stroke="none" stroke-width="0.80"/>
+<rect x="645.0" y="120.0" width="17.0" height="16.0" rx="0.0" fill="#8CB8B4" stroke="none" stroke-width="0.80"/>
+<rect x="663.0" y="120.0" width="17.0" height="16.0" rx="0.0" fill="#77ABA7" stroke="none" stroke-width="0.80"/>
+<rect x="681.0" y="120.0" width="17.0" height="16.0" rx="0.0" fill="#F7FAFA" stroke="none" stroke-width="0.80"/>
+<rect x="699.0" y="120.0" width="17.0" height="16.0" rx="0.0" fill="#EDF4F3" stroke="none" stroke-width="0.80"/>
+<rect x="717.0" y="120.0" width="17.0" height="16.0" rx="0.0" fill="#D2DAE5" stroke="none" stroke-width="0.80"/>
+<rect x="735.0" y="120.0" width="17.0" height="16.0" rx="0.0" fill="#C9D2E0" stroke="none" stroke-width="0.80"/>
+<rect x="753.0" y="120.0" width="17.0" height="16.0" rx="0.0" fill="#B8C4D6" stroke="none" stroke-width="0.80"/>
+<rect x="771.0" y="120.0" width="17.0" height="16.0" rx="0.0" fill="#C7D1DF" stroke="none" stroke-width="0.80"/>
+<rect x="789.0" y="120.0" width="17.0" height="16.0" rx="0.0" fill="#AEBCD0" stroke="none" stroke-width="0.80"/>
+<rect x="807.0" y="120.0" width="17.0" height="16.0" rx="0.0" fill="#B0BDD2" stroke="none" stroke-width="0.80"/>
+<rect x="825.0" y="120.0" width="17.0" height="16.0" rx="0.0" fill="#95A7C2" stroke="none" stroke-width="0.80"/>
+<text x="548.0" y="149.0" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="12.0" font-weight="400" fill="#172D36">tata box</text>
+<rect x="555.0" y="137.0" width="17.0" height="16.0" rx="0.0" fill="#6DA5A0" stroke="none" stroke-width="0.80"/>
+<rect x="573.0" y="137.0" width="17.0" height="16.0" rx="0.0" fill="#7EAFAB" stroke="none" stroke-width="0.80"/>
+<rect x="591.0" y="137.0" width="17.0" height="16.0" rx="0.0" fill="#8AB7B3" stroke="none" stroke-width="0.80"/>
+<rect x="609.0" y="137.0" width="17.0" height="16.0" rx="0.0" fill="#80B0AC" stroke="none" stroke-width="0.80"/>
+<rect x="627.0" y="137.0" width="17.0" height="16.0" rx="0.0" fill="#69A29D" stroke="none" stroke-width="0.80"/>
+<rect x="645.0" y="137.0" width="17.0" height="16.0" rx="0.0" fill="#6DA4A0" stroke="none" stroke-width="0.80"/>
+<rect x="663.0" y="137.0" width="17.0" height="16.0" rx="0.0" fill="#96BEBA" stroke="none" stroke-width="0.80"/>
+<rect x="681.0" y="137.0" width="17.0" height="16.0" rx="0.0" fill="#5A9994" stroke="none" stroke-width="0.80"/>
+<rect x="699.0" y="137.0" width="17.0" height="16.0" rx="0.0" fill="#649F9A" stroke="none" stroke-width="0.80"/>
+<rect x="717.0" y="137.0" width="17.0" height="16.0" rx="0.0" fill="#72A8A3" stroke="none" stroke-width="0.80"/>
+<rect x="735.0" y="137.0" width="17.0" height="16.0" rx="0.0" fill="#549590" stroke="none" stroke-width="0.80"/>
+<rect x="753.0" y="137.0" width="17.0" height="16.0" rx="0.0" fill="#8EB9B5" stroke="none" stroke-width="0.80"/>
+<rect x="771.0" y="137.0" width="17.0" height="16.0" rx="0.0" fill="#B1CECC" stroke="none" stroke-width="0.80"/>
+<rect x="789.0" y="137.0" width="17.0" height="16.0" rx="0.0" fill="#328079" stroke="none" stroke-width="0.80"/>
+<rect x="807.0" y="137.0" width="17.0" height="16.0" rx="0.0" fill="#34817A" stroke="none" stroke-width="0.80"/>
+<rect x="825.0" y="137.0" width="17.0" height="16.0" rx="0.0" fill="#A5C7C5" stroke="none" stroke-width="0.80"/>
+<text x="548.0" y="166.0" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="12.0" font-weight="400" fill="#172D36">caat box</text>
+<rect x="555.0" y="154.0" width="17.0" height="16.0" rx="0.0" fill="#E7F0EF" stroke="none" stroke-width="0.80"/>
+<rect x="573.0" y="154.0" width="17.0" height="16.0" rx="0.0" fill="#A5C7C4" stroke="none" stroke-width="0.80"/>
+<rect x="591.0" y="154.0" width="17.0" height="16.0" rx="0.0" fill="#A3C6C3" stroke="none" stroke-width="0.80"/>
+<rect x="609.0" y="154.0" width="17.0" height="16.0" rx="0.0" fill="#E2EDEC" stroke="none" stroke-width="0.80"/>
+<rect x="627.0" y="154.0" width="17.0" height="16.0" rx="0.0" fill="#CCDFDE" stroke="none" stroke-width="0.80"/>
+<rect x="645.0" y="154.0" width="17.0" height="16.0" rx="0.0" fill="#E3EEED" stroke="none" stroke-width="0.80"/>
+<rect x="663.0" y="154.0" width="17.0" height="16.0" rx="0.0" fill="#B6D2CF" stroke="none" stroke-width="0.80"/>
+<rect x="681.0" y="154.0" width="17.0" height="16.0" rx="0.0" fill="#B4D1CE" stroke="none" stroke-width="0.80"/>
+<rect x="699.0" y="154.0" width="17.0" height="16.0" rx="0.0" fill="#CADEDC" stroke="none" stroke-width="0.80"/>
+<rect x="717.0" y="154.0" width="17.0" height="16.0" rx="0.0" fill="#FDFEFE" stroke="none" stroke-width="0.80"/>
+<rect x="735.0" y="154.0" width="17.0" height="16.0" rx="0.0" fill="#D3E4E2" stroke="none" stroke-width="0.80"/>
+<rect x="753.0" y="154.0" width="17.0" height="16.0" rx="0.0" fill="#CDE0DE" stroke="none" stroke-width="0.80"/>
+<rect x="771.0" y="154.0" width="17.0" height="16.0" rx="0.0" fill="#DEEBEA" stroke="none" stroke-width="0.80"/>
+<rect x="789.0" y="154.0" width="17.0" height="16.0" rx="0.0" fill="#EEF1F5" stroke="none" stroke-width="0.80"/>
+<rect x="807.0" y="154.0" width="17.0" height="16.0" rx="0.0" fill="#F5F9F8" stroke="none" stroke-width="0.80"/>
+<rect x="825.0" y="154.0" width="17.0" height="16.0" rx="0.0" fill="#ECF0F4" stroke="none" stroke-width="0.80"/>
+<text x="548.0" y="183.0" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="12.0" font-weight="400" fill="#172D36">gc box</text>
+<rect x="555.0" y="171.0" width="17.0" height="16.0" rx="0.0" fill="#A9CAC7" stroke="none" stroke-width="0.80"/>
+<rect x="573.0" y="171.0" width="17.0" height="16.0" rx="0.0" fill="#9BACC5" stroke="none" stroke-width="0.80"/>
+<rect x="591.0" y="171.0" width="17.0" height="16.0" rx="0.0" fill="#C8D2E0" stroke="none" stroke-width="0.80"/>
+<rect x="609.0" y="171.0" width="17.0" height="16.0" rx="0.0" fill="#BBC7D8" stroke="none" stroke-width="0.80"/>
+<rect x="627.0" y="171.0" width="17.0" height="16.0" rx="0.0" fill="#B4C1D4" stroke="none" stroke-width="0.80"/>
+<rect x="645.0" y="171.0" width="17.0" height="16.0" rx="0.0" fill="#AEBBD0" stroke="none" stroke-width="0.80"/>
+<rect x="663.0" y="171.0" width="17.0" height="16.0" rx="0.0" fill="#B9C5D7" stroke="none" stroke-width="0.80"/>
+<rect x="681.0" y="171.0" width="17.0" height="16.0" rx="0.0" fill="#A9B8CE" stroke="none" stroke-width="0.80"/>
+<rect x="699.0" y="171.0" width="17.0" height="16.0" rx="0.0" fill="#D2DAE5" stroke="none" stroke-width="0.80"/>
+<rect x="717.0" y="171.0" width="17.0" height="16.0" rx="0.0" fill="#D7DEE8" stroke="none" stroke-width="0.80"/>
+<rect x="735.0" y="171.0" width="17.0" height="16.0" rx="0.0" fill="#F9FAFC" stroke="none" stroke-width="0.80"/>
+<rect x="753.0" y="171.0" width="17.0" height="16.0" rx="0.0" fill="#F2F7F6" stroke="none" stroke-width="0.80"/>
+<rect x="771.0" y="171.0" width="17.0" height="16.0" rx="0.0" fill="#E4EEED" stroke="none" stroke-width="0.80"/>
+<rect x="789.0" y="171.0" width="17.0" height="16.0" rx="0.0" fill="#B8D3D1" stroke="none" stroke-width="0.80"/>
+<rect x="807.0" y="171.0" width="17.0" height="16.0" rx="0.0" fill="#C5DBD9" stroke="none" stroke-width="0.80"/>
+<rect x="825.0" y="171.0" width="17.0" height="16.0" rx="0.0" fill="#ABCBC8" stroke="none" stroke-width="0.80"/>
+<text x="548.0" y="200.0" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="12.0" font-weight="400" fill="#172D36">splice donor</text>
+<rect x="555.0" y="188.0" width="17.0" height="16.0" rx="0.0" fill="#D8DFE9" stroke="none" stroke-width="0.80"/>
+<rect x="573.0" y="188.0" width="17.0" height="16.0" rx="0.0" fill="#EFF2F6" stroke="none" stroke-width="0.80"/>
+<rect x="591.0" y="188.0" width="17.0" height="16.0" rx="0.0" fill="#DEE3EC" stroke="none" stroke-width="0.80"/>
+<rect x="609.0" y="188.0" width="17.0" height="16.0" rx="0.0" fill="#F6F7FA" stroke="none" stroke-width="0.80"/>
+<rect x="627.0" y="188.0" width="17.0" height="16.0" rx="0.0" fill="#F6F7FA" stroke="none" stroke-width="0.80"/>
+<rect x="645.0" y="188.0" width="17.0" height="16.0" rx="0.0" fill="#E3E8EF" stroke="none" stroke-width="0.80"/>
+<rect x="663.0" y="188.0" width="17.0" height="16.0" rx="0.0" fill="#FCFCFD" stroke="none" stroke-width="0.80"/>
+<rect x="681.0" y="188.0" width="17.0" height="16.0" rx="0.0" fill="#DCE9E8" stroke="none" stroke-width="0.80"/>
+<rect x="699.0" y="188.0" width="17.0" height="16.0" rx="0.0" fill="#FDFDFE" stroke="none" stroke-width="0.80"/>
+<rect x="717.0" y="188.0" width="17.0" height="16.0" rx="0.0" fill="#EFF5F5" stroke="none" stroke-width="0.80"/>
+<rect x="735.0" y="188.0" width="17.0" height="16.0" rx="0.0" fill="#F6F7FA" stroke="none" stroke-width="0.80"/>
+<rect x="753.0" y="188.0" width="17.0" height="16.0" rx="0.0" fill="#E8F1F0" stroke="none" stroke-width="0.80"/>
+<rect x="771.0" y="188.0" width="17.0" height="16.0" rx="0.0" fill="#E9EDF3" stroke="none" stroke-width="0.80"/>
+<rect x="789.0" y="188.0" width="17.0" height="16.0" rx="0.0" fill="#FDFEFE" stroke="none" stroke-width="0.80"/>
+<rect x="807.0" y="188.0" width="17.0" height="16.0" rx="0.0" fill="#F1F6F6" stroke="none" stroke-width="0.80"/>
+<rect x="825.0" y="188.0" width="17.0" height="16.0" rx="0.0" fill="#F5F7F9" stroke="none" stroke-width="0.80"/>
+<text x="548.0" y="217.0" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="12.0" font-weight="400" fill="#172D36">splice acceptor</text>
+<rect x="555.0" y="205.0" width="17.0" height="16.0" rx="0.0" fill="#D1E2E1" stroke="none" stroke-width="0.80"/>
+<rect x="573.0" y="205.0" width="17.0" height="16.0" rx="0.0" fill="#B4D1CE" stroke="none" stroke-width="0.80"/>
+<rect x="591.0" y="205.0" width="17.0" height="16.0" rx="0.0" fill="#B1CECC" stroke="none" stroke-width="0.80"/>
+<rect x="609.0" y="205.0" width="17.0" height="16.0" rx="0.0" fill="#8AB6B3" stroke="none" stroke-width="0.80"/>
+<rect x="627.0" y="205.0" width="17.0" height="16.0" rx="0.0" fill="#87B5B1" stroke="none" stroke-width="0.80"/>
+<rect x="645.0" y="205.0" width="17.0" height="16.0" rx="0.0" fill="#BBD5D3" stroke="none" stroke-width="0.80"/>
+<rect x="663.0" y="205.0" width="17.0" height="16.0" rx="0.0" fill="#C2D9D7" stroke="none" stroke-width="0.80"/>
+<rect x="681.0" y="205.0" width="17.0" height="16.0" rx="0.0" fill="#A1C5C2" stroke="none" stroke-width="0.80"/>
+<rect x="699.0" y="205.0" width="17.0" height="16.0" rx="0.0" fill="#90BAB7" stroke="none" stroke-width="0.80"/>
+<rect x="717.0" y="205.0" width="17.0" height="16.0" rx="0.0" fill="#C7DCDA" stroke="none" stroke-width="0.80"/>
+<rect x="735.0" y="205.0" width="17.0" height="16.0" rx="0.0" fill="#99C0BD" stroke="none" stroke-width="0.80"/>
+<rect x="753.0" y="205.0" width="17.0" height="16.0" rx="0.0" fill="#A3C6C3" stroke="none" stroke-width="0.80"/>
+<rect x="771.0" y="205.0" width="17.0" height="16.0" rx="0.0" fill="#C0D8D6" stroke="none" stroke-width="0.80"/>
+<rect x="789.0" y="205.0" width="17.0" height="16.0" rx="0.0" fill="#FAFBFC" stroke="none" stroke-width="0.80"/>
+<rect x="807.0" y="205.0" width="17.0" height="16.0" rx="0.0" fill="#F9FAFC" stroke="none" stroke-width="0.80"/>
+<rect x="825.0" y="205.0" width="17.0" height="16.0" rx="0.0" fill="#FAFBFC" stroke="none" stroke-width="0.80"/>
+<text x="548.0" y="234.0" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="12.0" font-weight="400" fill="#172D36">kozak</text>
+<rect x="555.0" y="222.0" width="17.0" height="16.0" rx="0.0" fill="#EDF4F3" stroke="none" stroke-width="0.80"/>
+<rect x="573.0" y="222.0" width="17.0" height="16.0" rx="0.0" fill="#CBDFDD" stroke="none" stroke-width="0.80"/>
+<rect x="591.0" y="222.0" width="17.0" height="16.0" rx="0.0" fill="#E1ECEB" stroke="none" stroke-width="0.80"/>
+<rect x="609.0" y="222.0" width="17.0" height="16.0" rx="0.0" fill="#BBD5D3" stroke="none" stroke-width="0.80"/>
+<rect x="627.0" y="222.0" width="17.0" height="16.0" rx="0.0" fill="#C4DAD8" stroke="none" stroke-width="0.80"/>
+<rect x="645.0" y="222.0" width="17.0" height="16.0" rx="0.0" fill="#F0F6F6" stroke="none" stroke-width="0.80"/>
+<rect x="663.0" y="222.0" width="17.0" height="16.0" rx="0.0" fill="#E2E7EE" stroke="none" stroke-width="0.80"/>
+<rect x="681.0" y="222.0" width="17.0" height="16.0" rx="0.0" fill="#DDEAE9" stroke="none" stroke-width="0.80"/>
+<rect x="699.0" y="222.0" width="17.0" height="16.0" rx="0.0" fill="#E8F1F0" stroke="none" stroke-width="0.80"/>
+<rect x="717.0" y="222.0" width="17.0" height="16.0" rx="0.0" fill="#E7F0EF" stroke="none" stroke-width="0.80"/>
+<rect x="735.0" y="222.0" width="17.0" height="16.0" rx="0.0" fill="#E8F1F0" stroke="none" stroke-width="0.80"/>
+<rect x="753.0" y="222.0" width="17.0" height="16.0" rx="0.0" fill="#EFF5F5" stroke="none" stroke-width="0.80"/>
+<rect x="771.0" y="222.0" width="17.0" height="16.0" rx="0.0" fill="#F5F7F9" stroke="none" stroke-width="0.80"/>
+<rect x="789.0" y="222.0" width="17.0" height="16.0" rx="0.0" fill="#D8DFE9" stroke="none" stroke-width="0.80"/>
+<rect x="807.0" y="222.0" width="17.0" height="16.0" rx="0.0" fill="#FCFDFD" stroke="none" stroke-width="0.80"/>
+<rect x="825.0" y="222.0" width="17.0" height="16.0" rx="0.0" fill="#FCFCFD" stroke="none" stroke-width="0.80"/>
+<text x="548.0" y="251.0" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="12.0" font-weight="400" fill="#172D36">polya signal</text>
+<rect x="555.0" y="239.0" width="17.0" height="16.0" rx="0.0" fill="#FFFFFF" stroke="none" stroke-width="0.80"/>
+<rect x="573.0" y="239.0" width="17.0" height="16.0" rx="0.0" fill="#9EC3C0" stroke="none" stroke-width="0.80"/>
+<rect x="591.0" y="239.0" width="17.0" height="16.0" rx="0.0" fill="#93BCB9" stroke="none" stroke-width="0.80"/>
+<rect x="609.0" y="239.0" width="17.0" height="16.0" rx="0.0" fill="#54958F" stroke="none" stroke-width="0.80"/>
+<rect x="627.0" y="239.0" width="17.0" height="16.0" rx="0.0" fill="#73A9A4" stroke="none" stroke-width="0.80"/>
+<rect x="645.0" y="239.0" width="17.0" height="16.0" rx="0.0" fill="#66A09B" stroke="none" stroke-width="0.80"/>
+<rect x="663.0" y="239.0" width="17.0" height="16.0" rx="0.0" fill="#6AA39E" stroke="none" stroke-width="0.80"/>
+<rect x="681.0" y="239.0" width="17.0" height="16.0" rx="0.0" fill="#418983" stroke="none" stroke-width="0.80"/>
+<rect x="699.0" y="239.0" width="17.0" height="16.0" rx="0.0" fill="#639F9A" stroke="none" stroke-width="0.80"/>
+<rect x="717.0" y="239.0" width="17.0" height="16.0" rx="0.0" fill="#86B4B0" stroke="none" stroke-width="0.80"/>
+<rect x="735.0" y="239.0" width="17.0" height="16.0" rx="0.0" fill="#6EA5A0" stroke="none" stroke-width="0.80"/>
+<rect x="753.0" y="239.0" width="17.0" height="16.0" rx="0.0" fill="#36837C" stroke="none" stroke-width="0.80"/>
+<rect x="771.0" y="239.0" width="17.0" height="16.0" rx="0.0" fill="#4C908A" stroke="none" stroke-width="0.80"/>
+<rect x="789.0" y="239.0" width="17.0" height="16.0" rx="0.0" fill="#53948F" stroke="none" stroke-width="0.80"/>
+<rect x="807.0" y="239.0" width="17.0" height="16.0" rx="0.0" fill="#99C0BC" stroke="none" stroke-width="0.80"/>
+<rect x="825.0" y="239.0" width="17.0" height="16.0" rx="0.0" fill="#B9D4D1" stroke="none" stroke-width="0.80"/>
+<text x="548.0" y="268.0" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="12.0" font-weight="400" fill="#172D36">ctcf core</text>
+<rect x="555.0" y="256.0" width="17.0" height="16.0" rx="0.0" fill="#D8E7E6" stroke="none" stroke-width="0.80"/>
+<rect x="573.0" y="256.0" width="17.0" height="16.0" rx="0.0" fill="#DCE2EB" stroke="none" stroke-width="0.80"/>
+<rect x="591.0" y="256.0" width="17.0" height="16.0" rx="0.0" fill="#CBD4E1" stroke="none" stroke-width="0.80"/>
+<rect x="609.0" y="256.0" width="17.0" height="16.0" rx="0.0" fill="#CCD5E2" stroke="none" stroke-width="0.80"/>
+<rect x="627.0" y="256.0" width="17.0" height="16.0" rx="0.0" fill="#D3DAE6" stroke="none" stroke-width="0.80"/>
+<rect x="645.0" y="256.0" width="17.0" height="16.0" rx="0.0" fill="#EEF1F5" stroke="none" stroke-width="0.80"/>
+<rect x="663.0" y="256.0" width="17.0" height="16.0" rx="0.0" fill="#CFD7E3" stroke="none" stroke-width="0.80"/>
+<rect x="681.0" y="256.0" width="17.0" height="16.0" rx="0.0" fill="#E2E7EE" stroke="none" stroke-width="0.80"/>
+<rect x="699.0" y="256.0" width="17.0" height="16.0" rx="0.0" fill="#DBE1EA" stroke="none" stroke-width="0.80"/>
+<rect x="717.0" y="256.0" width="17.0" height="16.0" rx="0.0" fill="#C6D0DF" stroke="none" stroke-width="0.80"/>
+<rect x="735.0" y="256.0" width="17.0" height="16.0" rx="0.0" fill="#D7DEE8" stroke="none" stroke-width="0.80"/>
+<rect x="753.0" y="256.0" width="17.0" height="16.0" rx="0.0" fill="#EDF0F5" stroke="none" stroke-width="0.80"/>
+<rect x="771.0" y="256.0" width="17.0" height="16.0" rx="0.0" fill="#DBE1EA" stroke="none" stroke-width="0.80"/>
+<rect x="789.0" y="256.0" width="17.0" height="16.0" rx="0.0" fill="#D2DAE5" stroke="none" stroke-width="0.80"/>
+<rect x="807.0" y="256.0" width="17.0" height="16.0" rx="0.0" fill="#E6EAF1" stroke="none" stroke-width="0.80"/>
+<rect x="825.0" y="256.0" width="17.0" height="16.0" rx="0.0" fill="#F2F4F7" stroke="none" stroke-width="0.80"/>
+<text x="548.0" y="285.0" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="12.0" font-weight="400" fill="#172D36">cpg island</text>
+<rect x="555.0" y="273.0" width="17.0" height="16.0" rx="0.0" fill="#FAFBFC" stroke="none" stroke-width="0.80"/>
+<rect x="573.0" y="273.0" width="17.0" height="16.0" rx="0.0" fill="#879CBA" stroke="none" stroke-width="0.80"/>
+<rect x="591.0" y="273.0" width="17.0" height="16.0" rx="0.0" fill="#8C9FBD" stroke="none" stroke-width="0.80"/>
+<rect x="609.0" y="273.0" width="17.0" height="16.0" rx="0.0" fill="#97A9C3" stroke="none" stroke-width="0.80"/>
+<rect x="627.0" y="273.0" width="17.0" height="16.0" rx="0.0" fill="#7A91B3" stroke="none" stroke-width="0.80"/>
+<rect x="645.0" y="273.0" width="17.0" height="16.0" rx="0.0" fill="#8C9FBD" stroke="none" stroke-width="0.80"/>
+<rect x="663.0" y="273.0" width="17.0" height="16.0" rx="0.0" fill="#A2B2CA" stroke="none" stroke-width="0.80"/>
+<rect x="681.0" y="273.0" width="17.0" height="16.0" rx="0.0" fill="#8FA2BF" stroke="none" stroke-width="0.80"/>
+<rect x="699.0" y="273.0" width="17.0" height="16.0" rx="0.0" fill="#A6B5CC" stroke="none" stroke-width="0.80"/>
+<rect x="717.0" y="273.0" width="17.0" height="16.0" rx="0.0" fill="#A8B6CD" stroke="none" stroke-width="0.80"/>
+<rect x="735.0" y="273.0" width="17.0" height="16.0" rx="0.0" fill="#ABB9CF" stroke="none" stroke-width="0.80"/>
+<rect x="753.0" y="273.0" width="17.0" height="16.0" rx="0.0" fill="#9CADC6" stroke="none" stroke-width="0.80"/>
+<rect x="771.0" y="273.0" width="17.0" height="16.0" rx="0.0" fill="#A7B6CD" stroke="none" stroke-width="0.80"/>
+<rect x="789.0" y="273.0" width="17.0" height="16.0" rx="0.0" fill="#B1BED2" stroke="none" stroke-width="0.80"/>
+<rect x="807.0" y="273.0" width="17.0" height="16.0" rx="0.0" fill="#B1BED2" stroke="none" stroke-width="0.80"/>
+<rect x="825.0" y="273.0" width="17.0" height="16.0" rx="0.0" fill="#C0CBDB" stroke="none" stroke-width="0.80"/>
+<text x="563.0" y="301.0" text-anchor="middle" font-family="Lato, DejaVu Sans, sans-serif" font-size="11.0" font-weight="400" fill="#51646F">0</text>
+<text x="617.0" y="301.0" text-anchor="middle" font-family="Lato, DejaVu Sans, sans-serif" font-size="11.0" font-weight="400" fill="#51646F">3</text>
+<text x="671.0" y="301.0" text-anchor="middle" font-family="Lato, DejaVu Sans, sans-serif" font-size="11.0" font-weight="400" fill="#51646F">6</text>
+<text x="725.0" y="301.0" text-anchor="middle" font-family="Lato, DejaVu Sans, sans-serif" font-size="11.0" font-weight="400" fill="#51646F">9</text>
+<text x="779.0" y="301.0" text-anchor="middle" font-family="Lato, DejaVu Sans, sans-serif" font-size="11.0" font-weight="400" fill="#51646F">12</text>
+<text x="833.0" y="301.0" text-anchor="middle" font-family="Lato, DejaVu Sans, sans-serif" font-size="11.0" font-weight="400" fill="#51646F">15</text>
+<rect x="594.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#4F6D9A" stroke="none" stroke-width="0.80"/>
+<rect x="599.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#5975A0" stroke="none" stroke-width="0.80"/>
+<rect x="604.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#637EA6" stroke="none" stroke-width="0.80"/>
+<rect x="609.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#6D86AB" stroke="none" stroke-width="0.80"/>
+<rect x="614.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#778EB1" stroke="none" stroke-width="0.80"/>
+<rect x="619.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#8197B7" stroke="none" stroke-width="0.80"/>
+<rect x="624.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#8B9FBD" stroke="none" stroke-width="0.80"/>
+<rect x="629.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#95A7C2" stroke="none" stroke-width="0.80"/>
+<rect x="634.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#9FB0C8" stroke="none" stroke-width="0.80"/>
+<rect x="639.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#AAB8CE" stroke="none" stroke-width="0.80"/>
+<rect x="644.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#B4C0D4" stroke="none" stroke-width="0.80"/>
+<rect x="649.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#BEC9D9" stroke="none" stroke-width="0.80"/>
+<rect x="654.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#C8D1DF" stroke="none" stroke-width="0.80"/>
+<rect x="659.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#D2D9E5" stroke="none" stroke-width="0.80"/>
+<rect x="664.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#DCE2EB" stroke="none" stroke-width="0.80"/>
+<rect x="669.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#E6EAF1" stroke="none" stroke-width="0.80"/>
+<rect x="674.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#F0F2F6" stroke="none" stroke-width="0.80"/>
+<rect x="679.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#FAFBFC" stroke="none" stroke-width="0.80"/>
+<rect x="684.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#F8FBFA" stroke="none" stroke-width="0.80"/>
+<rect x="689.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#EAF2F1" stroke="none" stroke-width="0.80"/>
+<rect x="694.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#DCE9E8" stroke="none" stroke-width="0.80"/>
+<rect x="699.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#CEE0DF" stroke="none" stroke-width="0.80"/>
+<rect x="704.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#BFD8D6" stroke="none" stroke-width="0.80"/>
+<rect x="709.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#B1CFCC" stroke="none" stroke-width="0.80"/>
+<rect x="714.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#A3C6C3" stroke="none" stroke-width="0.80"/>
+<rect x="719.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#95BDBA" stroke="none" stroke-width="0.80"/>
+<rect x="724.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#87B5B1" stroke="none" stroke-width="0.80"/>
+<rect x="729.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#79ACA8" stroke="none" stroke-width="0.80"/>
+<rect x="734.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#6BA39E" stroke="none" stroke-width="0.80"/>
+<rect x="739.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#5D9A95" stroke="none" stroke-width="0.80"/>
+<rect x="744.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#4F928C" stroke="none" stroke-width="0.80"/>
+<rect x="749.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#408983" stroke="none" stroke-width="0.80"/>
+<rect x="754.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#32807A" stroke="none" stroke-width="0.80"/>
+<rect x="759.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#247770" stroke="none" stroke-width="0.80"/>
+<rect x="764.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#166F67" stroke="none" stroke-width="0.80"/>
+<rect x="769.0" y="314.0" width="5.0" height="8.0" rx="0.0" fill="#08665E" stroke="none" stroke-width="0.80"/>
+<text x="586.0" y="322.0" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="11.0" font-weight="400" fill="#51646F">−2.2</text>
+<text x="782.0" y="322.0" text-anchor="start" font-family="Lato, DejaVu Sans, sans-serif" font-size="11.0" font-weight="400" fill="#51646F">+2.2</text>
+<text x="684.0" y="339.0" text-anchor="middle" font-family="Lato, DejaVu Sans, sans-serif" font-size="12.0" font-weight="400" fill="#51646F">Mean z-score</text>
+<text x="28.0" y="350.0" text-anchor="start" font-family="Lato, DejaVu Sans, sans-serif" font-size="17.0" font-weight="700" fill="#172D36">C  Loss change after knockout</text>
+<text x="28.0" y="372.0" text-anchor="start" font-family="Lato, DejaVu Sans, sans-serif" font-size="14.0" font-weight="400" fill="#51646F">Held-out masked-token loss, ×10⁻⁴</text>
+<line x1="155.0" y1="390.0" x2="155.0" y2="524.0" stroke="#DDE7E7" stroke-width="1.00"/>
+<text x="766.0" y="375.0" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="11.0" font-weight="700" fill="#087F75">All sites</text>
+<text x="860.0" y="375.0" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="11.0" font-weight="700" fill="#826536">Motif sites</text>
+<text x="28.0" y="404.0" text-anchor="start" font-family="Lato, DejaVu Sans, sans-serif" font-size="14.0" font-weight="400" fill="#172D36">All RC-PLE</text>
+<line x1="155.0" y1="399.0" x2="609.2" y2="399.0" stroke="#087F75" stroke-width="5.00"/>
+<text x="766.0" y="407.0" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="12.0" font-weight="400" fill="#087F75">+9.9</text>
+<line x1="155.0" y1="410.0" x2="727.0" y2="410.0" stroke="#826536" stroke-width="5.00"/>
+<text x="860.0" y="407.0" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="12.0" font-weight="400" fill="#826536">+12.5</text>
+<text x="28.0" y="427.0" text-anchor="start" font-family="Lato, DejaVu Sans, sans-serif" font-size="14.0" font-weight="400" fill="#172D36">3-mers</text>
+<line x1="155.0" y1="422.0" x2="550.5" y2="422.0" stroke="#087F75" stroke-width="5.00"/>
+<text x="766.0" y="430.0" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="12.0" font-weight="400" fill="#087F75">+8.6</text>
+<line x1="155.0" y1="433.0" x2="648.2" y2="433.0" stroke="#826536" stroke-width="5.00"/>
+<text x="860.0" y="430.0" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="12.0" font-weight="400" fill="#826536">+10.8</text>
+<text x="28.0" y="450.0" text-anchor="start" font-family="Lato, DejaVu Sans, sans-serif" font-size="14.0" font-weight="400" fill="#172D36">6-mers</text>
+<line x1="155.0" y1="445.0" x2="228.3" y2="445.0" stroke="#087F75" stroke-width="5.00"/>
+<text x="766.0" y="453.0" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="12.0" font-weight="400" fill="#087F75">+1.6</text>
+<line x1="155.0" y1="456.0" x2="242.5" y2="456.0" stroke="#826536" stroke-width="5.00"/>
+<text x="860.0" y="453.0" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="12.0" font-weight="400" fill="#826536">+1.9</text>
+<text x="28.0" y="473.0" text-anchor="start" font-family="Lato, DejaVu Sans, sans-serif" font-size="14.0" font-weight="400" fill="#172D36">Early</text>
+<line x1="155.0" y1="468.0" x2="342.9" y2="468.0" stroke="#087F75" stroke-width="5.00"/>
+<text x="766.0" y="476.0" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="12.0" font-weight="400" fill="#087F75">+4.1</text>
+<line x1="155.0" y1="479.0" x2="638.1" y2="479.0" stroke="#826536" stroke-width="5.00"/>
+<text x="860.0" y="476.0" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="12.0" font-weight="400" fill="#826536">+10.5</text>
+<text x="28.0" y="496.0" text-anchor="start" font-family="Lato, DejaVu Sans, sans-serif" font-size="14.0" font-weight="400" fill="#172D36">Middle</text>
+<line x1="155.0" y1="491.0" x2="195.3" y2="491.0" stroke="#087F75" stroke-width="5.00"/>
+<text x="766.0" y="499.0" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="12.0" font-weight="400" fill="#087F75">+0.9</text>
+<line x1="155.0" y1="502.0" x2="244.4" y2="502.0" stroke="#826536" stroke-width="5.00"/>
+<text x="860.0" y="499.0" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="12.0" font-weight="400" fill="#826536">+1.9</text>
+<text x="28.0" y="519.0" text-anchor="start" font-family="Lato, DejaVu Sans, sans-serif" font-size="14.0" font-weight="400" fill="#172D36">Late</text>
+<line x1="155.0" y1="514.0" x2="411.7" y2="514.0" stroke="#087F75" stroke-width="5.00"/>
+<text x="766.0" y="522.0" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="12.0" font-weight="400" fill="#087F75">+5.6</text>
+<line x1="155.0" y1="525.0" x2="209.1" y2="525.0" stroke="#826536" stroke-width="5.00"/>
+<text x="860.0" y="522.0" text-anchor="end" font-family="Lato, DejaVu Sans, sans-serif" font-size="12.0" font-weight="400" fill="#826536">+1.2</text>
+<line x1="28.0" y1="548.0" x2="52.0" y2="548.0" stroke="#087F75" stroke-width="3.00"/>
+<circle cx="40.0" cy="548.0" r="3.5" fill="#087F75" stroke="#FFFFFF" stroke-width="1.00"/>
+<text x="62.0" y="552.0" text-anchor="start" font-family="Lato, DejaVu Sans, sans-serif" font-size="14.0" font-weight="400" fill="#172D36">All sites</text>
+<line x1="322.0" y1="548.0" x2="346.0" y2="548.0" stroke="#826536" stroke-width="3.00"/>
+<circle cx="334.0" cy="548.0" r="3.5" fill="#826536" stroke="#FFFFFF" stroke-width="1.00"/>
+<text x="356.0" y="552.0" text-anchor="start" font-family="Lato, DejaVu Sans, sans-serif" font-size="14.0" font-weight="400" fill="#172D36">Motif sites</text>
 </svg>

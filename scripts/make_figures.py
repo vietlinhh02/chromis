@@ -1,27 +1,5 @@
 #!/usr/bin/env python3
-"""Publication figure, SVG summary card & LaTeX table macro generator for DeltaKmer.
-
-Editorial visual design system modeled on MiniMax-M4 (arXiv:2612.11484v1):
-  - Hero accent (DeltaKmer): Crimson/Coral #DE4C48 / #C63834, emphasis #A4312E,
-    soft hero wash #FFF2F2 with delicate rose border #E5B0AE / #F0C9C8.
-  - Baselines (SOTA & internal B1-B4+): Cool graphite/slate hierarchy
-    (#4C4E57, #6D717E, #787A86, #8E929E, #B2B5C0) so DeltaKmer pops immediately.
-  - Canvas & typography: Pure white #FFFFFF canvas, #202226 / #28292D crisp
-    sans-serif labels, #E6E6EC horizontal gridlines, #D7D9E2 panel hairlines,
-    thin 0.6-0.9pt strokes, top/right spines removed, direct inline value labels
-    and callout badges.
-  - Architecture schematic (M4_arch_v2.svg style): #F3F3F4 outer macro-containers,
-    #FFFFFF sub-pills, #8C8C8C thin connectors, Soft Lavender (#B199EB / #EDE6FC)
-    for Bi-GDN, Soft Coral (#FFBEBB / #FFE8E7) for Bi-BSA, and Warm Peach/Cream
-    (#FFD8C1 / #FFF1C7) for RC-PLE.
-
-Strictly enforces scientific integrity:
-  - Every experimental number written to `paper/generated_tables.tex` or rendered
-    into Figures 2-6 and SVG summary cards MUST originate from real JSON logs in
-    `experiments/logs/*.json`.
-  - Missing or intentionally unrun logs are never guessed or fabricated: unrun cells
-    emit `---` (LaTeX) or `—` (SVG/HTML), and figures gracefully skip missing panels.
-"""
+"""Generate Chromis figures and manuscript tables from experiment logs."""
 
 from __future__ import annotations
 
@@ -29,29 +7,12 @@ import argparse
 import html
 import json
 import math
-import re
+import shutil
+import subprocess
 import xml.etree.ElementTree as ET
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-
-try:
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.patches as mpatches
-    import matplotlib.pyplot as plt
-
-    HAS_MATPLOTLIB = True
-except Exception:
-    HAS_MATPLOTLIB = False
-
-try:
-    import numpy as np
-
-    HAS_NUMPY = True
-except Exception:
-    HAS_NUMPY = False
-
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_LOGS_DIR = REPO_ROOT / "experiments" / "logs"
@@ -60,7 +21,7 @@ DEFAULT_TABLES_OUT = REPO_ROOT / "paper" / "generated_tables.tex"
 DEFAULT_HTML_OUT = REPO_ROOT / "paper" / "preview.html"
 
 # =============================================================================
-# MiniMax-M4 Editorial Design Tokens
+# Figure palette
 # =============================================================================
 
 MM = {
@@ -73,12 +34,12 @@ MM = {
     "macro_bg": "#F3F3F4",
     "arrow": "#8C8C8C",
     # Hero Crimson / Coral
-    "hero": "#DE4C48",
-    "hero_dark": "#C63834",
-    "hero_emph": "#A4312E",
-    "hero_tint": "#FFF2F2",
-    "hero_border": "#E5B0AE",
-    "hero_border_soft": "#F0C9C8",
+    "hero": "#087F75",
+    "hero_dark": "#08665E",
+    "hero_emph": "#125F58",
+    "hero_tint": "#E5F3EF",
+    "hero_border": "#A8CECA",
+    "hero_border_soft": "#D2E8E4",
     # Cool Graphite / Slate Baseline Hierarchy
     "slate1": "#4C4E57",
     "slate2": "#6D717E",
@@ -92,7 +53,7 @@ MM = {
     "bsa_fill": "#FFE8E7",
     "bsa_pill": "#FFBEBB",
     "bsa_pill2": "#FFCCCA",
-    "bsa_stroke": "#DE4C48",
+    "bsa_stroke": "#087F75",
     "ple_fill": "#FFF1C7",
     "ple_pill": "#FFD8C1",
     "ple_stroke": "#C67B34",
@@ -101,7 +62,7 @@ MM = {
     "neg_blue": "#4F6D9A",
 }
 
-FONT_STACK = "'Google Sans', 'Plus Jakarta Sans', 'Product Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif"
+FONT_STACK = "Lato, DejaVu Sans, sans-serif"
 MONO_STACK = "'JetBrains Mono', 'DejaVu Sans Mono', Menlo, monospace"
 
 VARIANT_STYLES: dict[str, dict[str, Any]] = {
@@ -111,14 +72,6 @@ VARIANT_STYLES: dict[str, dict[str, Any]] = {
     "hybrid_no_ple": {"label": "B4: Hybrid-BiDeltaNet-SA", "color": MM["slate2"], "marker": "v", "ls": "-", "dash": ""},
     "deltakmer_input_only": {"label": "B4+: Input-Only PLE", "color": MM["slate1"], "marker": "P", "ls": "--", "dash": "4,2.5"},
     "deltakmer": {"label": "Chromis (Ours)", "color": MM["hero"], "marker": "o", "ls": "-", "dash": ""},
-}
-
-SOTA_COLORS: dict[str, str] = {
-    "ntv2_50m": MM["slate4"],
-    "dnabert2_117m": MM["slate3"],
-    "hyenadna_32k": MM["slate2"],
-    "caduceus_ps_131k": MM["slate1"],
-    "deltakmer_60m": MM["hero"],
 }
 
 VARIANT_ORDER = ["transformer", "bi_ssm", "pure_deltanet", "hybrid_no_ple", "deltakmer"]
@@ -141,47 +94,6 @@ NT18_CATEGORIES: dict[str, tuple[str, ...]] = {
         "splice_sites_donors",
     ),
 }
-
-
-def _configure_mpl_style() -> None:
-    if not HAS_MATPLOTLIB:
-        return
-    plt.rcParams.update(
-        {
-            "font.family": "sans-serif",
-            "font.sans-serif": ["Google Sans", "Plus Jakarta Sans", "Product Sans", "Inter", "Helvetica Neue", "Arial", "DejaVu Sans"],
-            "font.size": 8.5,
-            "axes.titlesize": 9.8,
-            "axes.titleweight": "bold",
-            "axes.titlecolor": MM["ink"],
-            "axes.labelsize": 8.5,
-            "axes.labelcolor": MM["ink_sub"],
-            "axes.edgecolor": MM["border"],
-            "axes.linewidth": 0.75,
-            "xtick.labelsize": 7.8,
-            "ytick.labelsize": 7.8,
-            "xtick.color": MM["muted"],
-            "ytick.color": MM["muted"],
-            "legend.fontsize": 7.6,
-            "axes.spines.top": False,
-            "axes.spines.right": False,
-            "axes.grid": True,
-            "axes.grid.axis": "y",
-            "grid.color": MM["grid"],
-            "grid.linewidth": 0.65,
-            "grid.alpha": 1.0,
-            "figure.facecolor": MM["bg"],
-            "axes.facecolor": MM["bg"],
-            "figure.dpi": 300,
-            "savefig.bbox": "tight",
-            "savefig.pad_inches": 0.08,
-        }
-    )
-
-
-# =============================================================================
-# Formatting & JSON Reading Utilities
-# =============================================================================
 
 
 def _read_json(path: Path) -> dict[str, Any] | None:
@@ -549,7 +461,7 @@ def _get_eff_kbp(rec: dict[str, Any]) -> float | None:
 
 
 # =============================================================================
-# Pure-Python Editorial SVG Primitives (MiniMax-M4 Aesthetic)
+# SVG drawing primitives
 # =============================================================================
 
 
@@ -558,7 +470,6 @@ class _SvgDoc:
         self.w = width
         self.h = height
         self.defs: list[str] = [
-            "<style>@import url('https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap');</style>",
             '<marker id="mmArrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">'
             f'<path d="M 0 1.4 L 9 5 L 0 8.6 z" fill="{MM["arrow"]}"/></marker>',
             '<marker id="mmArrowHero" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">'
@@ -838,24 +749,6 @@ def qa_svg_file(svg_path: Path) -> list[str]:
     return issues
 
 
-def _nice_ticks(vmin: float, vmax: float, count: int = 5) -> list[float]:
-    if vmax <= vmin:
-        return [vmin]
-    span = vmax - vmin
-    raw_step = span / max(1, count - 1)
-    mag = 10 ** math.floor(math.log10(raw_step))
-    norm = raw_step / mag
-    step = (1.0 if norm <= 1.2 else (2.0 if norm <= 2.4 else (2.5 if norm <= 3.2 else (5.0 if norm <= 6.5 else 10.0)))) * mag
-    start = math.floor(vmin / step) * step
-    ticks = []
-    val = start
-    while val <= vmax + step * 0.51:
-        if val >= vmin - 1e-9:
-            ticks.append(round(val, 10))
-        val += step
-    return ticks or [vmin, vmax]
-
-
 def _blend_hex(c1: str, c2: str, t: float) -> str:
     t = max(0.0, min(1.0, t))
     r1, g1, b1 = int(c1[1:3], 16), int(c1[3:5], 16), int(c1[5:7], 16)
@@ -873,232 +766,7 @@ def _diverging_color(z: float, vlim: float) -> str:
 
 
 # =============================================================================
-# Figure 1: Architecture Schematic (M4_arch_v2.svg Style)
-# =============================================================================
-
-
-def _generate_fig1_svg(out_path: Path) -> Path:
-    doc = _SvgDoc(1180, 560, "Chromis Architecture Schematic")
-
-    # Stacked header: title y=34 (18px bold), right badge cleanly clear (>450px gap), subtitle y=56 (11.5px)
-    doc.text(28, 34, "Chromis Architecture", size=18.0, weight="700", fill=MM["ink"])
-    doc.badge(1152, 16, "O(L) Memory · 1-bp Resolution · 0.00% RC-Flip", anchor="end", size=9.8, h=24.0)
-    doc.text(
-        28,
-        56,
-        "Exact RC-Equivariant 3:1 Bidirectional Hybrid Backbone + Leak-Free Zero-Collision RC-PLE",
-        size=11.5,
-        weight="500",
-        fill=MM["muted"],
-    )
-    doc.line(28, 68, 1152, 68, stroke=MM["grid"], sw=1.0)
-
-    def pill_box(
-        x: float,
-        y: float,
-        w: float,
-        h: float,
-        t1: str,
-        t2: str = "",
-        fill: str = "#FFFFFF",
-        stroke: str = MM["border"],
-        sw: float = 0.9,
-        title_fill: str = MM["ink"],
-    ) -> None:
-        doc.rect(x, y, w, h, rx=8, fill=fill, stroke=stroke, sw=sw)
-        if t2:
-            doc.text(x + w / 2, y + h * 0.42, t1, size=10.8, weight="700", fill=title_fill, anchor="middle")
-            doc.text(x + w / 2, y + h * 0.74, t2, size=9.2, fill=MM["muted"], anchor="middle")
-        else:
-            doc.text(x + w / 2, y + h * 0.60, t1, size=10.8, weight="700", fill=title_fill, anchor="middle")
-
-    # --- Panel (a): Dense Transformer ---
-    doc.rect(28, 80, 248, 456, rx=12, fill=MM["macro_bg"], stroke=MM["border"], sw=0.9)
-    doc.text(44, 105, "(a) Dense Transformer", size=12.2, weight="700", fill=MM["ink"])
-    doc.text(44, 122, "O(L²) attention · broken SNV/RC", size=9.6, fill=MM["muted"])
-
-    doc.rect(44, 134, 216, 26, rx=6, fill=MM["hero_tint"], stroke=MM["hero_border"], sw=0.85)
-    doc.text(152, 151, "MaxLen / OOM beyond 16k bp", size=9.2, weight="700", fill=MM["hero_emph"], anchor="middle")
-
-    pill_box(44, 174, 216, 56, "Post-hoc RC Averaging", "2× cost · 15.9–21.0% flip")
-    doc.line(152, 246, 152, 232, stroke=MM["arrow"], sw=1.2, marker_end="mmArrow")
-    pill_box(44, 246, 216, 58, "SwiGLU Feed-Forward", "× N dense Transformer layers")
-    doc.line(152, 320, 152, 306, stroke=MM["arrow"], sw=1.2, marker_end="mmArrow")
-    pill_box(44, 320, 216, 62, "Full Self-Attention", "Dense L × L score matrix", stroke=MM["slate3"])
-    doc.line(152, 464, 152, 384, stroke=MM["arrow"], sw=1.2, marker_end="mmArrow")
-    pill_box(44, 464, 216, 56, "k-mer / BPE Tokens", "Frame shifts break SNV & RC")
-
-    # --- Panel (b): Pure Bi-SSM ---
-    doc.rect(292, 80, 248, 456, rx=12, fill=MM["macro_bg"], stroke=MM["border"], sw=0.9)
-    doc.text(308, 105, "(b) Pure Bi-SSM", size=12.2, weight="700", fill=MM["ink"])
-    doc.text(308, 122, "O(L) state · no sparse recall", size=9.6, fill=MM["muted"])
-
-    doc.rect(308, 134, 216, 26, rx=6, fill="#FFFFFF", stroke=MM["border"], sw=0.85)
-    doc.text(416, 151, "State decay blurs distant motifs", size=9.0, weight="600", fill=MM["slate1"], anchor="middle")
-
-    pill_box(308, 174, 216, 56, "Paired RC Equivariance", "Symmetric streams · slow SSD")
-    doc.line(416, 246, 416, 232, stroke=MM["arrow"], sw=1.2, marker_end="mmArrow")
-    pill_box(308, 246, 216, 58, "All Layers Pure SSM", "No sparse global lookup")
-    doc.line(416, 320, 416, 306, stroke=MM["arrow"], sw=1.2, marker_end="mmArrow")
-    pill_box(308, 320, 216, 62, "Bi-Mamba2 / Bi-SSM", "Fixed h_t = A h_{t-1} + Bx", stroke=MM["slate3"])
-    doc.line(416, 464, 416, 384, stroke=MM["arrow"], sw=1.2, marker_end="mmArrow")
-    pill_box(308, 464, 216, 56, "1-bp Paired Strands", "H(+) = E(x), H(-) = E(comp(x))")
-
-    # --- Panel (c): Chromis (Ours) ---
-    doc.rect(556, 80, 596, 456, rx=12, fill=MM["hero_tint"], stroke=MM["hero_border"], sw=1.15)
-    doc.text(574, 105, "(c) Chromis (Ours): 3:1 Bi-GDN + Bi-BSA + Leak-Free RC-PLE", size=12.4, weight="700", fill=MM["hero_emph"])
-    doc.text(
-        574,
-        122,
-        "Paired-strand (+)/(-) RC equivariance · O(L·K·d) sparse attention · Exact 4³ & 4⁶ tables",
-        size=9.5,
-        fill=MM["slate1"],
-    )
-
-    # Top Output Heads
-    pill_box(574, 136, 272, 52, "RC-Equivariant MLM Head", "z = ½(W H(+) + Π_τ W H(-)) · 0.0 RC", stroke=MM["hero_border"], sw=1.0, title_fill=MM["hero_emph"])
-    pill_box(862, 136, 272, 52, "RC-Invariant Classifier Head", "Pool(½(H(+) + H(-))) → 0.00% Flip", stroke=MM["hero_border"], sw=1.0, title_fill=MM["hero_emph"])
-
-    # Central 3:1 Macro-Block container (#F3F3F4)
-    doc.rect(574, 206, 560, 240, rx=10, fill=MM["macro_bg"], stroke=MM["border"], sw=1.0)
-    doc.badge(588, 216, "3:1 Hybrid Macro-Block (× N/4 Layers)", fill="#FFFFFF", stroke=MM["border"], text_fill=MM["ink"], size=9.2, h=22.0)
-    doc.text(1120, 231, "Exact RC Equivariance (Prop. 1)", size=9.0, weight="600", fill=MM["muted"], anchor="end")
-
-    # 1x Bi-BSA (Soft Coral)
-    doc.rect(590, 248, 294, 84, rx=9, fill=MM["bsa_fill"], stroke=MM["bsa_stroke"], sw=1.15)
-    doc.rect(600, 256, 74, 20, rx=10, fill=MM["hero"], stroke="none")
-    doc.text(637, 269.5, "1× Bi-BSA", size=8.8, weight="700", fill="#FFFFFF", anchor="middle")
-    doc.text(684, 269.5, "Block-Sparse Global Attn", size=10.2, weight="700", fill=MM["ink"])
-    doc.rect(600, 282, 132, 24, rx=6, fill="#FFFFFF", stroke=MM["bsa_pill"], sw=0.8)
-    doc.text(666, 297.5, "Local ±1 + Top-K", size=8.8, weight="600", fill=MM["ink_sub"], anchor="middle")
-    doc.rect(742, 282, 132, 24, rx=6, fill="#FFFFFF", stroke=MM["bsa_pill"], sw=0.8)
-    doc.text(808, 297.5, "Sym. RoPE (B=64)", size=8.8, weight="600", fill=MM["ink_sub"], anchor="middle")
-    doc.text(737, 322, "O(L·K·d) gather mem · 1D index_select + SDPA", size=8.5, fill=MM["hero_emph"], anchor="middle")
-
-    # 3x Bi-GDN (Soft Lavender)
-    doc.rect(590, 348, 294, 86, rx=9, fill=MM["gdn_fill"], stroke=MM["gdn_stroke"], sw=1.15)
-    doc.rect(600, 356, 74, 20, rx=10, fill=MM["gdn_pill"], stroke="none")
-    doc.text(637, 369.5, "3× Bi-GDN", size=8.8, weight="700", fill="#FFFFFF", anchor="middle")
-    doc.text(684, 369.5, "Bi-Gated DeltaNet", size=10.2, weight="700", fill=MM["ink"])
-    doc.rect(600, 382, 132, 24, rx=6, fill="#FFFFFF", stroke=MM["gdn_pill"], sw=0.8)
-    doc.text(666, 397.5, "5'→3' Delta (+)", size=8.8, weight="600", fill=MM["ink_sub"], anchor="middle")
-    doc.rect(742, 382, 132, 24, rx=6, fill="#FFFFFF", stroke=MM["gdn_pill"], sw=0.8)
-    doc.text(808, 397.5, "3'→5' Delta (-)", size=8.8, weight="600", fill=MM["ink_sub"], anchor="middle")
-    doc.text(737, 424, "FLA Triton chunked O(L) · RCLinear + RCSwiGLU", size=8.5, fill=MM["slate1"], anchor="middle")
-
-    doc.line(737, 348, 737, 334, stroke=MM["gdn_stroke"], sw=1.35, marker_end="mmArrowGdn")
-
-    # Per-Layer RC-PLE (Warm Peach / Cream)
-    doc.rect(902, 248, 218, 186, rx=9, fill=MM["ple_fill"], stroke=MM["ple_stroke"], sw=1.15)
-    doc.rect(912, 256, 198, 22, rx=11, fill=MM["ple_pill"], stroke="none")
-    doc.text(1011, 270.5, "Per-Layer RC-PLE (Layer ℓ)", size=9.5, weight="700", fill=MM["ink"], anchor="middle")
-    doc.rect(912, 286, 198, 25, rx=6, fill="#FFFFFF", stroke=MM["ple_pill"], sw=0.85)
-    doc.text(1011, 302, "k=3 centered: [i−1, i+1]", size=8.6, weight="600", fill=MM["ink_sub"], anchor="middle", mono=True)
-    doc.rect(912, 318, 198, 25, rx=6, fill="#FFFFFF", stroke=MM["ple_pill"], sw=0.85)
-    doc.text(1011, 334, "k=6 sym: ½(L+R shift)", size=8.6, weight="600", fill=MM["ink_sub"], anchor="middle", mono=True)
-    doc.text(1011, 362, "ΔH(+) = γ_ℓ ⊙ W_ℓ Σ E(m)", size=8.8, weight="600", fill=MM["ink_sub"], anchor="middle")
-    doc.text(1011, 380, "ΔH(-) = γ_ℓ ⊙ W_ℓ Σ E(rc(m))", size=8.8, weight="600", fill=MM["ink_sub"], anchor="middle")
-    doc.rect(920, 396, 182, 26, rx=13, fill="#FFFFFF", stroke=MM["ple_stroke"], sw=0.9)
-    doc.text(1011, 412.5, "Zero MLM Leakage (Prop. 2)", size=8.4, weight="700", fill=MM["ple_stroke"], anchor="middle")
-
-    # Bottom inputs
-    pill_box(574, 464, 272, 56, "1-bp Paired-Strand Emb", "H(+) = E(x)  ∥  H(-) = E(comp(x))", stroke=MM["slate2"], sw=1.0)
-    pill_box(862, 464, 272, 56, "Leak-Free RC-PLE Cache", "4³=64, 4⁶=4,096 · <MASK>→0", fill=MM["ple_fill"], stroke=MM["ple_stroke"], sw=1.05)
-
-    # Arrows
-    doc.line(710, 464, 710, 436, stroke=MM["arrow"], sw=1.35, marker_end="mmArrow")
-    doc.line(1011, 464, 1011, 436, stroke=MM["ple_stroke"], sw=1.35, marker_end="mmArrowPle")
-    doc.line(902, 390, 886, 390, stroke=MM["ple_stroke"], sw=1.3, marker_end="mmArrowPle")
-    doc.line(902, 290, 886, 290, stroke=MM["ple_stroke"], sw=1.3, marker_end="mmArrowPle")
-    doc.line(737, 206, 737, 190, stroke=MM["hero"], sw=1.35, marker_end="mmArrowHero")
-    doc.polyline([(737, 198), (998, 198), (998, 190)], stroke=MM["hero"], sw=1.35)
-    doc.line(998, 198, 998, 190, stroke=MM["hero"], sw=1.35, marker_end="mmArrowHero")
-
-    return doc.save(out_path)
-
-
-def _generate_fig1_matplotlib(out_dir: Path, formats: list[str]) -> list[Path]:
-    saved: list[Path] = []
-    if "svg" in formats:
-        saved.append(_generate_fig1_svg(out_dir / "fig1_architecture.svg"))
-    non_svg = [f for f in formats if f != "svg"]
-    if not non_svg:
-        return saved
-    _configure_mpl_style()
-    fig, ax = plt.subplots(figsize=(11.6, 5.2))
-    ax.set_xlim(0, 116)
-    ax.set_ylim(0, 52)
-    ax.axis("off")
-
-    def add_panel(x: float, y: float, w: float, h: float, title: str, sub: str, ec: str, fc: str, tc: str = MM["ink"]) -> None:
-        ax.add_patch(mpatches.FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.3,rounding_size=1.1", lw=1.1, edgecolor=ec, facecolor=fc))
-        ax.text(x + 1.6, y + h - 2.2, title, fontsize=9.2, fontweight="bold", color=tc, va="top")
-        ax.text(x + 1.6, y + h - 4.0, sub, fontsize=7.5, color=MM["muted"], va="top")
-
-    def add_box(x: float, y: float, w: float, h: float, t1: str, t2: str, fc: str, ec: str, tc: str = MM["ink"]) -> None:
-        ax.add_patch(mpatches.FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.2,rounding_size=0.7", lw=1.0, edgecolor=ec, facecolor=fc))
-        ax.text(x + w / 2, y + h * (0.64 if t2 else 0.50), t1, fontsize=7.9, fontweight="bold", color=tc, ha="center", va="center")
-        if t2:
-            ax.text(x + w / 2, y + h * 0.28, t2, fontsize=6.8, color=MM["muted"], ha="center", va="center")
-
-    def add_arrow(x1: float, y1: float, x2: float, y2: float, c: str = MM["arrow"]) -> None:
-        ax.annotate("", xy=(x2, y2), xytext=(x1, y1), arrowprops=dict(arrowstyle="-|>", color=c, lw=1.2))
-
-    add_panel(2.5, 2.5, 24.0, 44.0, "(a) Dense Transformer", "O(L²) · broken SNV/RC", MM["border"], MM["macro_bg"])
-    add_box(4.5, 4.5, 20.0, 5.0, "k-mer / BPE Tokens", "Frame shifts break RC", "#FFFFFF", MM["border"])
-    add_arrow(14.5, 9.8, 14.5, 13.0)
-    add_box(4.5, 13.2, 20.0, 6.2, "Full Self-Attention", "Dense L×L matrix", "#FFFFFF", MM["slate3"])
-    add_arrow(14.5, 19.7, 14.5, 22.8)
-    add_box(4.5, 23.0, 20.0, 5.6, "SwiGLU FFN", "× N dense layers", "#FFFFFF", MM["border"])
-    add_arrow(14.5, 28.9, 14.5, 32.0)
-    add_box(4.5, 32.2, 20.0, 5.0, "Post-hoc RC Avg", "15.9–21.0% flip w/o TTA", "#FFFFFF", MM["border"])
-    add_box(4.5, 38.6, 20.0, 2.8, "MaxLen / OOM >16k bp", "", MM["hero_tint"], MM["hero_border"], MM["hero_emph"])
-
-    add_panel(28.2, 2.5, 24.0, 44.0, "(b) Pure Bi-SSM", "O(L) decaying state", MM["border"], MM["macro_bg"])
-    add_box(30.2, 4.5, 20.0, 5.0, "1-bp Paired Strands", "H(+) & H(-) streams", "#FFFFFF", MM["border"])
-    add_arrow(40.2, 9.8, 40.2, 13.0)
-    add_box(30.2, 13.2, 20.0, 6.2, "Bi-Mamba2 / Bi-SSM", "Fixed decaying state", "#FFFFFF", MM["slate3"])
-    add_arrow(40.2, 19.7, 40.2, 22.8)
-    add_box(30.2, 23.0, 20.0, 5.6, "All Layers Pure SSM", "No sparse global recall", "#FFFFFF", MM["border"])
-    add_arrow(40.2, 28.9, 40.2, 32.0)
-    add_box(30.2, 32.2, 20.0, 5.0, "Paired RC Equivariance", "Zero-cost symmetry", "#FFFFFF", MM["border"])
-    add_box(30.2, 38.6, 20.0, 2.8, "Decay blurs motifs", "", "#FFFFFF", MM["border"], MM["slate1"])
-
-    add_panel(54.0, 2.5, 59.5, 44.0, "(c) Chromis (Ours): 3:1 Bi-GDN + Bi-BSA + RC-PLE", "Exact RC · O(L·K·d) sparse · Zero-collision 4³ & 4⁶ tables", MM["hero_border"], MM["hero_tint"], MM["hero_emph"])
-    add_box(55.8, 4.3, 27.0, 5.2, "1-bp Paired-Strand Emb", "H(+)=E(x), H(-)=E(comp(x))", "#FFFFFF", MM["slate2"])
-    add_box(84.4, 4.3, 27.2, 5.2, "Leak-Free RC-PLE Cache", "4³=64, 4⁶=4096 · <MASK>→0", MM["ple_fill"], MM["ple_stroke"])
-    ax.add_patch(mpatches.FancyBboxPatch((55.8, 12.2), 55.8, 22.8, boxstyle="round,pad=0.2,rounding_size=0.9", lw=1.0, edgecolor=MM["border"], facecolor=MM["macro_bg"]))
-    add_box(57.4, 13.8, 29.4, 8.6, "3× Bi-Gated DeltaNet (Bi-GDN)", "5'→3' & 3'→5' delta rule + RCLinear/RCSwiGLU", MM["gdn_fill"], MM["gdn_stroke"])
-    add_arrow(72.1, 22.6, 72.1, 24.8, MM["gdn_stroke"])
-    add_box(57.4, 25.0, 29.4, 8.2, "1× Bi-Block-Sparse Attn (Bi-BSA)", "Local ±1 + Top-K blocks (B=64, RoPE)", MM["bsa_fill"], MM["bsa_stroke"])
-    add_box(88.8, 14.0, 21.2, 18.8, "Per-Layer RC-PLE (ℓ)", "k=3 centered; k=6 ½(L+R)\nΔH(±)=γ_ℓ⊙W_ℓ ΣE(m)\nZero MLM Leakage", MM["ple_fill"], MM["ple_stroke"])
-    add_arrow(69.3, 9.7, 69.3, 13.6, MM["arrow"])
-    add_arrow(99.4, 9.7, 99.4, 13.8, MM["ple_stroke"])
-    add_arrow(88.6, 18.0, 87.0, 18.0, MM["ple_stroke"])
-    add_arrow(88.6, 29.0, 87.0, 29.0, MM["ple_stroke"])
-    add_box(55.8, 36.8, 27.0, 4.6, "RC-Equivariant MLM Head", "z=½(WH(+)+Π_τWH(-)) · 0.0 RC-LLR", "#FFFFFF", MM["hero_border"], MM["hero_emph"])
-    add_box(84.4, 36.8, 27.2, 4.6, "RC-Invariant Classifier", "Pool(½(H(+)+H(-))) · 0.00% Flip", "#FFFFFF", MM["hero_border"], MM["hero_emph"])
-    add_arrow(72.1, 35.1, 72.1, 36.6, MM["hero"])
-    ax.plot([72.1, 98.0], [35.9, 35.9], color=MM["hero"], lw=1.2)
-    add_arrow(98.0, 35.9, 98.0, 36.6, MM["hero"])
-
-    out_dir.mkdir(parents=True, exist_ok=True)
-    for fmt in non_svg:
-        p = out_dir / f"fig1_architecture.{fmt}"
-        fig.savefig(p, format=fmt)
-        saved.append(p)
-    plt.close(fig)
-    return saved
-
-
-def make_fig1(figures_dir: Path, formats: list[str], svg_only: bool = False) -> list[Path]:
-    if HAS_MATPLOTLIB and not svg_only:
-        return _generate_fig1_matplotlib(figures_dir, formats)
-    return [_generate_fig1_svg(figures_dir / "fig1_architecture.svg")]
-
-
-# =============================================================================
-# Figure 2: Pretraining Curves (Phase 2 Iso-Active Ablation + Phase 3A 60M)
+# Publication figures
 # =============================================================================
 
 
@@ -1148,378 +816,6 @@ def _collect_fig2_data(logs_dir: Path) -> tuple[list[dict[str, Any]], list[dict[
     return abl_series, stages
 
 
-def _generate_fig2_svg(logs_dir: Path, out_path: Path) -> list[Path]:
-    abl_series, stages = _collect_fig2_data(logs_dir)
-    if not abl_series and not stages:
-        print("[make_figures] Fig 2 SVG skipped (no ablation or 60M training logs found).")
-        return []
-
-    doc = _SvgDoc(1140, 504, "Chromis Pretraining Convergence & Progressive Context Scaling")
-    doc.text(28, 34, "Pretraining Convergence & Progressive Long-Context Scaling (GRCh38)", size=17.0, weight="700", fill=MM["ink"])
-    doc.text(28, 54, "Iso-active 21.3M six-way ablation (4k bp) and 65.2M Chromis progressive 4k → 16k → 32k bp curriculum", size=11.0, fill=MM["muted"])
-    doc.line(28, 66, 1112, 66, stroke=MM["grid"], sw=0.9)
-
-    # Panel (a): Phase 2 6-way ablation
-    doc.rect(28, 78, 534, 408, rx=10, fill="#FFFFFF", stroke=MM["border"], sw=0.85)
-    doc.text(46, 102, "(a) Phase 2 Iso-Active Ablation (Val PPL, 4k bp)", size=12.0, weight="700", fill=MM["ink"])
-    dk_chr = next((s["chr22_ppl"] for s in abl_series if s["variant"] == "deltakmer"), None)
-    if dk_chr is not None:
-        doc.badge(46, 112, f"Held-out chr22 Test #1: {dk_chr:.4f} PPL", size=9.6, h=22.0)
-
-    px1, py1, pw1, ph1 = 86, 152, 456, 206
-    if abl_series:
-        all_x = [p[0] for s in abl_series for p in s["pts"]]
-        all_y = [p[1] for s in abl_series for p in s["pts"]]
-        xmin, xmax = 50.0, max(all_x) * 1.04
-        ymin, ymax = min(all_y) - 0.04, max(all_y) + 0.04
-        sx = lambda v: px1 + (v - xmin) / max(xmax - xmin, 1e-6) * pw1
-        sy = lambda v: py1 + ph1 - (v - ymin) / max(ymax - ymin, 1e-6) * ph1
-
-        for yt in _nice_ticks(ymin, ymax, 5):
-            yy = sy(yt)
-            doc.line(px1, yy, px1 + pw1, yy, stroke=MM["grid"], sw=0.7)
-            doc.text(px1 - 8, yy + 3.5, f"{yt:.2f}", size=9.2, fill=MM["muted"], anchor="end")
-        doc.line(px1, py1 + ph1, px1 + pw1, py1 + ph1, stroke=MM["border"], sw=0.9)
-        doc.line(px1, py1, px1, py1 + ph1, stroke=MM["border"], sw=0.9)
-        for xt in (65.5, 131.1, 196.6, 262.1):
-            xx = sx(xt)
-            doc.line(xx, py1 + ph1, xx, py1 + ph1 + 4, stroke=MM["border"], sw=0.8)
-            doc.text(xx, py1 + ph1 + 18, f"{xt:.0f}M", size=9.2, fill=MM["muted"], anchor="middle")
-        doc.text(px1 + pw1 / 2, py1 + ph1 + 38, "GRCh38 Training Tokens (bp)", size=9.8, weight="600", fill=MM["ink_sub"], anchor="middle")
-        doc.text(46, py1 + ph1 / 2, "Validation Perplexity ↓", size=9.8, weight="600", fill=MM["ink_sub"], anchor="middle", rotate=-90)
-
-        for s in abl_series:
-            st = VARIANT_STYLES[s["variant"]]
-            is_hero = s["variant"] == "deltakmer"
-            coords = [(sx(x), sy(y)) for x, y in s["pts"]]
-            doc.polyline(coords, stroke=st["color"], sw=2.6 if is_hero else 1.45, dash=st["dash"])
-            for cx, cy in coords:
-                doc.circle(cx, cy, 3.8 if is_hero else 2.6, fill=st["color"])
-
-        # Dedicated opaque legend card cleanly below x-axis title (zero gridline/curve overlap)
-        doc.rect(44, 412, 502, 62, rx=7, fill="#FFFFFF", stroke=MM["grid"], sw=0.85)
-        for i, s in enumerate(abl_series):
-            st = VARIANT_STYLES[s["variant"]]
-            is_hero = s["variant"] == "deltakmer"
-            col = i % 2
-            row = i // 2
-            lx = 56 + col * 248
-            ly = 430 + row * 18
-            doc.line(lx, ly - 3, lx + 16, ly - 3, stroke=st["color"], sw=2.4 if is_hero else 1.5, dash=st["dash"])
-            doc.circle(lx + 8, ly - 3, 2.8 if is_hero else 2.0, fill=st["color"])
-            c_txt = f" ({s['chr22_ppl']:.3f})" if s["chr22_ppl"] is not None else ""
-            doc.text(lx + 22, ly, st["label"] + c_txt, size=8.8, weight="700" if is_hero else "500", fill=MM["hero_emph"] if is_hero else MM["ink_sub"])
-
-    # Panel (b): Phase 3A + 3A-Extended Progressive 60M Context Curriculum (1.13B -> 2.70B bp)
-    doc.rect(578, 78, 534, 408, rx=10, fill="#FFFFFF", stroke=MM["border"], sw=0.85)
-    doc.text(596, 102, "(b) Chromis-60M Progressive Curriculum (1.13B → 2.70B bp)", size=11.6, weight="700", fill=MM["ink"])
-    px2, py2, pw2, ph2 = 636, 152, 456, 206
-    if stages:
-        all_pts = [p for st in stages for p in st["pts"]]
-        xmin2, xmax2 = 0.0, max(p[0] for p in all_pts) * 1.04
-        ymin2, ymax2 = min(p[1] for p in all_pts) - 0.06, max(p[1] for p in all_pts) + 0.12
-        sx2 = lambda v: px2 + (v - xmin2) / max(xmax2 - xmin2, 1e-6) * pw2
-        sy2 = lambda v: py2 + ph2 - (v - ymin2) / max(ymax2 - ymin2, 1e-6) * ph2
-
-        ext32_chr = _extract_suite_metrics(_read_json(logs_dir / "eval_60m_ext_chr22_mlm_32k.json"), "mlm_test").get("perplexity")
-        main32_chr = _extract_suite_metrics(_read_json(logs_dir / "eval_60m_chr22_mlm_32k.json"), "mlm_test").get("perplexity")
-        if ext32_chr and main32_chr:
-            doc.badge(596, 112, f"Locked chr22 32k PPL: {float(main32_chr):.4f} → {float(ext32_chr):.4f} (Zero NaNs)", size=9.2, h=22.0)
-        else:
-            doc.badge(596, 112, f"Final 32k Val PPL: {all_pts[-1][1]:.4f} (Zero NaNs)", size=9.4, h=22.0)
-
-        for idx, st in enumerate(stages):
-            bx1 = sx2(st["start_m"])
-            bx2 = sx2(st["end_m"])
-            band_fill = MM["hero_tint"] if idx == len(stages) - 1 else ("#F8F9FB" if idx % 2 == 1 else "#FFFFFF")
-            doc.rect(bx1, py2, max(1.0, bx2 - bx1), ph2, fill=band_fill, stroke="none")
-            if idx > 0:
-                is_ext_split = idx == 3
-                doc.line(bx1, py2, bx1, py2 + ph2, stroke=MM["hero_border"] if is_ext_split else MM["border"], sw=1.1 if is_ext_split else 0.85, dash="4,3")
-            # Stagger narrow stage headers vertically slightly to guarantee zero horizontal overlap
-            lbl_y = py2 + (16 if idx % 2 == 0 else 28)
-            doc.text((bx1 + bx2) / 2, lbl_y, st["label"], size=8.2, weight="700", fill=MM["hero_emph"] if idx >= 3 else MM["muted"], anchor="middle", halo=True)
-
-        for yt in _nice_ticks(ymin2, ymax2, 5):
-            yy = sy2(yt)
-            doc.line(px2, yy, px2 + pw2, yy, stroke=MM["grid"], sw=0.7)
-            doc.text(px2 - 8, yy + 3.5, f"{yt:.2f}", size=9.2, fill=MM["muted"], anchor="end")
-        doc.line(px2, py2 + ph2, px2 + pw2, py2 + ph2, stroke=MM["border"], sw=0.9)
-        doc.line(px2, py2, px2, py2 + ph2, stroke=MM["border"], sw=0.9)
-
-        for xt in _nice_ticks(0.0, xmax2, 6):
-            if xt > xmax2 + 1e-6:
-                continue
-            xx = sx2(xt)
-            doc.line(xx, py2 + ph2, xx, py2 + ph2 + 4, stroke=MM["border"], sw=0.8)
-            lbl = f"{xt / 1000:.1f}B" if xt >= 1000 else f"{xt:.0f}M"
-            doc.text(xx, py2 + ph2 + 18, lbl, size=9.2, fill=MM["muted"], anchor="middle")
-        doc.text(px2 + pw2 / 2, py2 + ph2 + 38, "Cumulative GRCh38 Tokens (bp)", size=9.8, weight="600", fill=MM["ink_sub"], anchor="middle")
-
-        # Draw each stage independently so different context/val-draw segments are never joined misleadingly
-        for idx, st in enumerate(stages):
-            scoords = [(sx2(x), sy2(y)) for x, y in st["pts"]]
-            if len(scoords) >= 2:
-                poly = [(scoords[0][0], py2 + ph2)] + scoords + [(scoords[-1][0], py2 + ph2)]
-                doc.polygon(poly, fill=MM["hero"], opacity=0.07)
-                doc.polyline(scoords, stroke=MM["hero"] if idx >= 3 else MM["hero_dark"], sw=2.5)
-            for cx, cy in scoords:
-                doc.circle(cx, cy, 2.3, fill=MM["hero"] if idx >= 3 else MM["hero_dark"])
-            ex, ey = st["pts"][-1]
-            cx, cy = sx2(ex), sy2(ey)
-            doc.circle(cx, cy, 3.8, fill=MM["hero"])
-            # Annotate key stage endpoints with zero collision
-            if idx in (0, 2, 4, 5):
-                dy_lbl = 14 if idx == 2 else -9
-                doc.text(cx - 4, cy + dy_lbl, f"{ey:.3f}", size=8.6, weight="700", fill=MM["hero_emph"], anchor="end", halo=True)
-
-        # Footer summary card inside Panel (b)
-        doc.rect(594, 412, 502, 62, rx=7, fill=MM["hero_tint"], stroke=MM["hero_border_soft"], sw=0.85)
-        doc.text(608, 434, "Phase 3A (1.13B: S1–S3) + Phase 3A-ext (+1.57B: S4A–S4C) = 2.70B bp", size=9.1, weight="700", fill=MM["hero_emph"])
-        doc.text(608, 456, "*S4C uses seed=342 chr20–21 draw; locked chr22 32k PPL drops 2.5632 → 2.4407 (−4.78%)", size=8.7, fill=MM["ink_sub"])
-
-    return [doc.save(out_path)]
-
-
-def make_fig2(logs_dir: Path, figures_dir: Path, formats: list[str], svg_only: bool = False) -> list[Path]:
-    saved: list[Path] = []
-    if "svg" in formats or not HAS_MATPLOTLIB or svg_only:
-        saved.extend(_generate_fig2_svg(logs_dir, figures_dir / "fig2_pretraining_curves.svg"))
-    non_svg = [f for f in formats if f != "svg"]
-    if not HAS_MATPLOTLIB or svg_only or not non_svg:
-        return saved
-
-    abl_series, stages = _collect_fig2_data(logs_dir)
-    if not abl_series and not stages:
-        return saved
-    _configure_mpl_style()
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.6, 3.8))
-    for s in abl_series:
-        st = VARIANT_STYLES[s["variant"]]
-        is_hero = s["variant"] == "deltakmer"
-        xs, ys = zip(*s["pts"])
-        ax1.plot(xs, ys, label=st["label"], color=st["color"], ls=st["ls"], marker=st["marker"], lw=2.3 if is_hero else 1.3, ms=4.5 if is_hero else 3.2)
-    ax1.set_title("(a) Phase 2 Iso-Active Ablation (Val PPL)")
-    ax1.set_xlabel("Training Tokens (M bp)")
-    ax1.set_ylabel("Validation Perplexity")
-    ax1.legend(frameon=False, fontsize=7.2)
-
-    all_pts = [p for st in stages for p in st["pts"]]
-    if all_pts:
-        xs2, ys2 = zip(*all_pts)
-        ax2.plot(xs2, ys2, color=MM["hero"], marker="o", lw=2.2, ms=3.8)
-        ax2.fill_between(xs2, ys2, min(ys2) - 0.05, color=MM["hero"], alpha=0.08)
-        for idx, st in enumerate(stages):
-            if idx > 0:
-                ax2.axvline(st["start_m"], color=MM["hero_border"], ls="--", lw=0.9)
-    ax2.set_title("(b) Chromis-60M Progressive Curriculum")
-    ax2.set_xlabel("Cumulative Tokens (M bp)")
-    ax2.set_ylabel("Validation Perplexity")
-    figures_dir.mkdir(parents=True, exist_ok=True)
-    for fmt in non_svg:
-        p = figures_dir / f"fig2_pretraining_curves.{fmt}"
-        fig.savefig(p, format=fmt)
-        saved.append(p)
-    plt.close(fig)
-    return saved
-
-
-# =============================================================================
-# Figure 3: Systems Efficiency Scaling (1k -> 131k bp)
-# =============================================================================
-
-
-def _generate_fig3_svg(logs_dir: Path, out_path: Path) -> list[Path]:
-    raw = _read_json(logs_dir / "bench_efficiency_gc.json") or _read_json(logs_dir / "bench_efficiency.json")
-    if not raw:
-        print("[make_figures] Fig 3 SVG skipped (bench_efficiency[_gc].json missing).")
-        return []
-    parsed = _parse_efficiency_log(raw)
-    if not parsed:
-        return []
-
-    doc = _SvgDoc(1140, 496, "Chromis Systems Efficiency Scaling 1k-131k bp")
-    doc.text(28, 34, "Systems Efficiency Scaling Across 1k–131k bp (NVIDIA L4 22 GB, BF16)", size=17.0, weight="700", fill=MM["ink"])
-    doc.text(28, 54, "Forward+backward throughput and peak CUDA memory with gradient checkpointing (batch_size=1, FLA Triton active)", size=11.0, fill=MM["muted"])
-    doc.line(28, 66, 1112, 66, stroke=MM["grid"], sw=0.9)
-
-    dk_131 = (parsed.get("deltakmer") or {}).get(131072) or {}
-    b1_131 = (parsed.get("transformer") or {}).get(131072) or {}
-    speedup = (_get_eff_kbp(dk_131) / _get_eff_kbp(b1_131)) if (_get_eff_kbp(dk_131) and _get_eff_kbp(b1_131)) else None
-
-    x_ticks = [(math.log2(L), lbl) for L, lbl in zip(EFFICIENCY_LENGTHS, ["1k", "4k", "16k", "32k", "64k", "131k"])]
-    lmin, lmax = math.log2(1024), math.log2(131072)
-
-    # Panel (a): Throughput
-    doc.rect(28, 78, 534, 346, rx=10, fill="#FFFFFF", stroke=MM["border"], sw=0.85)
-    doc.text(46, 102, "(a) Training Throughput (Fwd + Bwd)", size=12.0, weight="700", fill=MM["ink"])
-    if speedup is not None:
-        doc.badge(46, 112, f"{speedup:.2f}× Faster vs Dense Transformer @ 131k bp", size=9.6, h=22.0)
-
-    px1, py1, pw1, ph1 = 86, 152, 456, 214
-    max_thr = max((_get_eff_kbp(rec) or 0.0) for vmap in parsed.values() for rec in vmap.values() if not rec.get("oom"))
-    ymax1 = math.ceil((max_thr + 2.0) / 5.0) * 5.0
-    sx1 = lambda L: px1 + (math.log2(L) - lmin) / (lmax - lmin) * pw1
-    sy1 = lambda v: py1 + ph1 - (v / ymax1) * ph1
-
-    for yt in _nice_ticks(0.0, ymax1, 6):
-        yy = sy1(yt)
-        doc.line(px1, yy, px1 + pw1, yy, stroke=MM["grid"], sw=0.7)
-        doc.text(px1 - 8, yy + 3.5, f"{yt:.0f}", size=9.2, fill=MM["muted"], anchor="end")
-    doc.line(px1, py1 + ph1, px1 + pw1, py1 + ph1, stroke=MM["border"], sw=0.9)
-    doc.line(px1, py1, px1, py1 + ph1, stroke=MM["border"], sw=0.9)
-    for lv, lbl in x_ticks:
-        xx = px1 + (lv - lmin) / (lmax - lmin) * pw1
-        doc.line(xx, py1 + ph1, xx, py1 + ph1 + 4, stroke=MM["border"], sw=0.8)
-        doc.text(xx, py1 + ph1 + 18, lbl, size=9.2, fill=MM["muted"], anchor="middle")
-    doc.text(px1 + pw1 / 2, py1 + ph1 + 38, "Sequence Length (bp, log₂ scale)", size=9.8, weight="600", fill=MM["ink_sub"], anchor="middle")
-    doc.text(46, py1 + ph1 / 2, "Throughput (kbp / s) ↑", size=9.8, weight="600", fill=MM["ink_sub"], anchor="middle", rotate=-90)
-
-    for var in VARIANT_ORDER:
-        if var not in parsed:
-            continue
-        st = VARIANT_STYLES[var]
-        is_hero = var == "deltakmer"
-        pts = [(sx1(L), sy1(_get_eff_kbp(parsed[var][L]))) for L in EFFICIENCY_LENGTHS if L in parsed[var] and not parsed[var][L].get("oom") and _get_eff_kbp(parsed[var][L]) is not None]
-        doc.polyline(pts, stroke=st["color"], sw=2.6 if is_hero else 1.45, dash=st["dash"])
-        for cx, cy in pts:
-            doc.circle(cx, cy, 3.8 if is_hero else 2.6, fill=st["color"])
-        if pts and var in ("deltakmer", "transformer"):
-            ex, ey = pts[-1]
-            v = _get_eff_kbp(parsed[var][131072])
-            if v is not None:
-                doc.text(ex - 6, ey - 10, f"{v:.2f}", size=9.2, weight="700" if is_hero else "600", fill=MM["hero_emph"] if is_hero else MM["slate1"], anchor="end", halo=True)
-
-    # Panel (b): Peak CUDA VRAM
-    doc.rect(578, 78, 534, 346, rx=10, fill="#FFFFFF", stroke=MM["border"], sw=0.85)
-    doc.text(596, 102, "(b) Peak CUDA Memory Scaling", size=12.0, weight="700", fill=MM["ink"])
-    dk_vram = dk_131.get("peak_vram_gb") or dk_131.get("peak_memory_gb")
-    if dk_vram is not None:
-        doc.badge(596, 112, f"Linear O(L) Scaling: {float(dk_vram):.2f} GB @ 131k bp", size=9.6, h=22.0)
-
-    px2, py2, pw2, ph2 = 636, 152, 456, 214
-    max_vram = max(float(rec.get("peak_vram_gb") or rec.get("peak_memory_gb") or 0.0) for vmap in parsed.values() for rec in vmap.values() if not rec.get("oom"))
-    ymax2 = math.ceil((max_vram + 2.5) / 2.0) * 2.0
-    sx2 = lambda L: px2 + (math.log2(L) - lmin) / (lmax - lmin) * pw2
-    sy2 = lambda v: py2 + ph2 - (v / ymax2) * ph2
-
-    for yt in _nice_ticks(0.0, ymax2, 6):
-        yy = sy2(yt)
-        doc.line(px2, yy, px2 + pw2, yy, stroke=MM["grid"], sw=0.7)
-        doc.text(px2 - 8, yy + 3.5, f"{yt:.0f}", size=9.2, fill=MM["muted"], anchor="end")
-    doc.line(px2, py2 + ph2, px2 + pw2, py2 + ph2, stroke=MM["border"], sw=0.9)
-    doc.line(px2, py2, px2, py2 + ph2, stroke=MM["border"], sw=0.9)
-    for lv, lbl in x_ticks:
-        xx = px2 + (lv - lmin) / (lmax - lmin) * pw2
-        doc.line(xx, py2 + ph2, xx, py2 + ph2 + 4, stroke=MM["border"], sw=0.8)
-        doc.text(xx, py2 + ph2 + 18, lbl, size=9.2, fill=MM["muted"], anchor="middle")
-    doc.text(px2 + pw2 / 2, py2 + ph2 + 38, "Sequence Length (bp, log₂ scale)", size=9.8, weight="600", fill=MM["ink_sub"], anchor="middle")
-    doc.text(596, py2 + ph2 / 2, "Peak VRAM (GB) ↓", size=9.8, weight="600", fill=MM["ink_sub"], anchor="middle", rotate=-90)
-
-    for var in VARIANT_ORDER:
-        if var not in parsed:
-            continue
-        st = VARIANT_STYLES[var]
-        is_hero = var == "deltakmer"
-        pts, ooms = [], []
-        for L in EFFICIENCY_LENGTHS:
-            rec = parsed[var].get(L)
-            if not rec:
-                continue
-            if rec.get("oom"):
-                ooms.append(L)
-            else:
-                v = rec.get("peak_vram_gb") or rec.get("peak_memory_gb")
-                if v is not None:
-                    pts.append((sx2(L), sy2(float(v))))
-        doc.polyline(pts, stroke=st["color"], sw=2.6 if is_hero else 1.45, dash=st["dash"])
-        for cx, cy in pts:
-            doc.circle(cx, cy, 3.8 if is_hero else 2.6, fill=st["color"])
-        for ol in ooms:
-            ox, oy = sx2(ol), py2 + 18
-            doc.line(ox - 5, oy - 5, ox + 5, oy + 5, stroke=MM["hero_dark"], sw=2.0)
-            doc.line(ox - 5, oy + 5, ox + 5, oy - 5, stroke=MM["hero_dark"], sw=2.0)
-            doc.text(ox - 10, oy + 4, "B2 OOM", size=8.8, weight="700", fill=MM["hero_emph"], anchor="end", halo=True)
-
-    # Dedicated clean horizontal legend bar spanning bottom (zero plot/gridline overlap)
-    doc.rect(28, 438, 1084, 42, rx=8, fill="#FFFFFF", stroke=MM["border"], sw=0.85)
-    col_w = 1052.0 / len(VARIANT_ORDER)
-    for i, var in enumerate(VARIANT_ORDER):
-        st = VARIANT_STYLES[var]
-        is_hero = var == "deltakmer"
-        lx = 46 + i * col_w
-        ly = 463
-        doc.line(lx, ly - 3.5, lx + 18, ly - 3.5, stroke=st["color"], sw=2.5 if is_hero else 1.5, dash=st["dash"])
-        doc.circle(lx + 9, ly - 3.5, 3.0 if is_hero else 2.2, fill=st["color"])
-        doc.text(lx + 24, ly, st["label"], size=9.4, weight="700" if is_hero else "500", fill=MM["hero_emph"] if is_hero else MM["ink_sub"])
-
-    return [doc.save(out_path)]
-
-
-def make_fig3(logs_dir: Path, figures_dir: Path, formats: list[str], svg_only: bool = False) -> list[Path]:
-    saved: list[Path] = []
-    if "svg" in formats or not HAS_MATPLOTLIB or svg_only:
-        saved.extend(_generate_fig3_svg(logs_dir, figures_dir / "fig3_efficiency_scaling.svg"))
-    non_svg = [f for f in formats if f != "svg"]
-    if not HAS_MATPLOTLIB or svg_only or not non_svg:
-        return saved
-
-    raw = _read_json(logs_dir / "bench_efficiency_gc.json") or _read_json(logs_dir / "bench_efficiency.json")
-    if not raw:
-        return saved
-    parsed = _parse_efficiency_log(raw)
-    if not parsed:
-        return saved
-
-    _configure_mpl_style()
-    fig, (ax_thr, ax_mem) = plt.subplots(1, 2, figsize=(10.2, 3.8))
-    for var in VARIANT_ORDER:
-        if var not in parsed:
-            continue
-        st = VARIANT_STYLES[var]
-        is_hero = var == "deltakmer"
-        xs_ok, thr_ok, mem_ok, xs_oom = [], [], [], []
-        for slen in sorted(parsed[var]):
-            rec = parsed[var][slen]
-            if rec.get("oom"):
-                xs_oom.append(slen)
-            else:
-                kbp_s = _get_eff_kbp(rec)
-                vram = rec.get("peak_vram_gb") or rec.get("peak_memory_gb")
-                if kbp_s is not None and vram is not None:
-                    xs_ok.append(slen)
-                    thr_ok.append(float(kbp_s))
-                    mem_ok.append(float(vram))
-        if xs_ok:
-            ax_thr.plot(xs_ok, thr_ok, label=st["label"], color=st["color"], marker=st["marker"], ls=st["ls"], lw=2.3 if is_hero else 1.4, ms=4.8 if is_hero else 3.8)
-            ax_mem.plot(xs_ok, mem_ok, label=st["label"], color=st["color"], marker=st["marker"], ls=st["ls"], lw=2.3 if is_hero else 1.4, ms=4.8 if is_hero else 3.8)
-        if xs_oom:
-            oom_y = max(mem_ok) * 1.12 if mem_ok else 14.0
-            ax_mem.scatter(xs_oom, [oom_y] * len(xs_oom), marker="x", s=55, color=MM["hero_dark"], zorder=6)
-
-    for ax in (ax_thr, ax_mem):
-        ax.set_xscale("log", base=2)
-        ax.set_xticks(EFFICIENCY_LENGTHS)
-        ax.set_xticklabels(["1k", "4k", "16k", "32k", "64k", "131k"])
-        ax.set_xlabel("Sequence Length (bp)")
-    ax_thr.set_title("(a) Training Throughput (Fwd+Bwd)")
-    ax_thr.set_ylabel("Throughput (kbp / sec)")
-    ax_mem.set_title("(b) Peak CUDA Memory Scaling")
-    ax_mem.set_ylabel("Peak VRAM (GB)")
-    ax_mem.legend(frameon=False, loc="upper left")
-    figures_dir.mkdir(parents=True, exist_ok=True)
-    for fmt in non_svg:
-        p = figures_dir / f"fig3_efficiency_scaling.{fmt}"
-        fig.savefig(p, format=fmt)
-        saved.append(p)
-    plt.close(fig)
-    return saved
-
-
-# =============================================================================
-# Figure 4: Downstream Benchmarks, RC-Flip Consistency & Zero-Shot VEP
-# =============================================================================
-
 
 def _collect_fig4_data(logs_dir: Path) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     nt_specs = [
@@ -1565,366 +861,6 @@ def _collect_fig4_data(logs_dir: Path) -> tuple[list[dict[str, Any]], list[dict[
     return nt_rows, vep_rows
 
 
-def _generate_fig4_svg(logs_dir: Path, out_path: Path) -> list[Path]:
-    nt_rows, vep_rows = _collect_fig4_data(logs_dir)
-    if not nt_rows and not vep_rows:
-        print("[make_figures] Fig 4 SVG skipped (no NT-18 or VEP logs found).")
-        return []
-
-    doc = _SvgDoc(1180, 504, "Downstream Regulatory Genomics, RC Consistency & Zero-Shot VEP")
-    doc.text(28, 34, "Downstream Regulatory Genomics, RC Consistency & Zero-Shot VEP", size=17.0, weight="700", fill=MM["ink"])
-    doc.text(28, 54, "3-seed linear-probe NT-18 MCC, empirical reverse-complement prediction flip rate, and zero-shot LRB VEP (1k–32k bp)", size=11.0, fill=MM["muted"])
-    doc.line(28, 66, 1152, 66, stroke=MM["grid"], sw=0.9)
-
-    # Panel (a): NT-18 LP MCC horizontal bar chart
-    doc.rect(28, 78, 366, 408, rx=10, fill="#FFFFFF", stroke=MM["border"], sw=0.85)
-    doc.text(46, 102, "(a) NT-18 Mean MCC (3-Seed LP)", size=11.8, weight="700", fill=MM["ink"])
-    dk_nt = next((r for r in nt_rows if r["label"] == "Chromis-60M-ext"), None) or next((r for r in nt_rows if r["label"] == "Chromis-60M"), None)
-    if dk_nt:
-        doc.badge(46, 112, f"{dk_nt['label']}: {dk_nt['mcc']:.3f} MCC (>HyenaDNA)", size=9.1, h=22.0)
-    if nt_rows:
-        bx, by, bw, bh = 152, 150, 178, 286
-        xmin, xmax = 0.42, 0.55
-        for xt in (0.44, 0.48, 0.52):
-            xx = bx + (xt - xmin) / (xmax - xmin) * bw
-            doc.line(xx, by, xx, by + bh, stroke=MM["grid"], sw=0.7)
-            doc.text(xx, by + bh + 16, f"{xt:.2f}", size=9.0, fill=MM["muted"], anchor="middle")
-        doc.text(bx + bw / 2, by + bh + 36, "Macro-Avg MCC ↑", size=9.4, weight="600", fill=MM["ink_sub"], anchor="middle")
-        row_h = bh / max(1, len(nt_rows))
-        for i, r in enumerate(nt_rows):
-            ry = by + i * row_h + 3
-            bar_h = max(13.0, row_h - 8)
-            bar_w = max(2.0, min(bw, (r["mcc"] - xmin) / (xmax - xmin) * bw))
-            if r["label"] == "Chromis-60M-ext":
-                doc.rect(36, ry - 2.5, 350, bar_h + 5, rx=5, fill=MM["hero_tint"], stroke="none")
-            doc.rect(bx, ry, bar_w, bar_h, rx=4, fill=r["color"], stroke="none")
-            doc.text(bx - 8, ry + bar_h * 0.74, r["label"], size=8.6, weight="700" if r["hero"] else "500", fill=MM["hero_emph"] if r["hero"] else MM["ink_sub"], anchor="end")
-            doc.text(bx + bar_w + 6, ry + bar_h * 0.74, f"{r['mcc']:.3f}", size=8.6, weight="700" if r["hero"] else "500", fill=MM["hero_emph"] if r["hero"] else MM["ink_sub"], halo=True)
-
-    # Panel (b): Empirical RC-Flip Rate (%)
-    doc.rect(408, 78, 364, 408, rx=10, fill="#FFFFFF", stroke=MM["border"], sw=0.85)
-    doc.text(426, 102, "(b) Empirical NT-18 RC-Flip Rate ↓", size=11.8, weight="700", fill=MM["ink"])
-    doc.badge(426, 112, "Chromis: Exact 0.00% Prediction Flip", size=9.4, h=22.0)
-    rc_rows = [r for r in nt_rows if r["rc_flip"] is not None and r["label"] in ("NTv2-50M", "HyenaDNA-32k", "DNABERT-2", "Caduceus-PS", "Chromis-25M", "Chromis-60M", "Chromis-60M-ext")]
-    if rc_rows:
-        bx2, by2, bw2, bh2 = 532, 152, 168, 282
-        rmax = max(24.0, max(r["rc_flip"] for r in rc_rows) * 1.15)
-        for xt in (0, 10, 20):
-            xx = bx2 + (xt / rmax) * bw2
-            doc.line(xx, by2, xx, by2 + bh2, stroke=MM["grid"], sw=0.7)
-            doc.text(xx, by2 + bh2 + 16, f"{xt}%", size=9.0, fill=MM["muted"], anchor="middle")
-        doc.text(bx2 + bw2 / 2, by2 + bh2 + 36, "Prediction Flip Rate (%) ↓", size=9.4, weight="600", fill=MM["ink_sub"], anchor="middle")
-        row_h = bh2 / max(1, len(rc_rows))
-        for i, r in enumerate(rc_rows):
-            ry = by2 + i * row_h + 7
-            bar_h = max(15.0, row_h - 15)
-            bar_w = max(2.5, (r["rc_flip"] / rmax) * bw2)
-            if r["hero"]:
-                doc.rect(416, ry - 3, 348, bar_h + 6, rx=5, fill=MM["hero_tint"], stroke="none")
-            doc.rect(bx2, ry, bar_w, bar_h, rx=4, fill=MM["hero"] if r["hero"] else MM["slate3"], stroke="none")
-            doc.text(bx2 - 8, ry + bar_h * 0.72, r["label"], size=8.6, weight="700" if r["hero"] else "500", fill=MM["hero_emph"] if r["hero"] else MM["ink_sub"], anchor="end")
-            lbl = f"{r['rc_flip']:.2f}%" + (" (exact)" if r["rc_flip"] == 0.0 and r["hero"] else "")
-            doc.text(bx2 + bar_w + 6, ry + bar_h * 0.72, lbl, size=8.6, weight="700" if r["hero"] else "500", fill=MM["hero_emph"] if r["hero"] else MM["ink_sub"], halo=True)
-
-    # Panel (c): Zero-Shot Long-Range VEP (1k -> 32k)
-    doc.rect(786, 78, 366, 408, rx=10, fill="#FFFFFF", stroke=MM["border"], sw=0.85)
-    doc.text(804, 102, "(c) Zero-Shot LRB VEP (1k–32k bp)", size=11.8, weight="700", fill=MM["ink"])
-    dk_vep = next((r for r in vep_rows if r["hero"]), None)
-    if dk_vep:
-        doc.badge(804, 112, f"#1 @ 32k: {dk_vep['pts'][-1][1]:.3f} AUROC · 0.0 RC-LLR", size=9.4, h=22.0)
-    if vep_rows:
-        px3, py3, pw3, ph3 = 844, 152, 286, 206
-        lmin, lmax = math.log2(1024), math.log2(32768)
-        ymin, ymax = 0.46, 0.54
-        sx3 = lambda L: px3 + (math.log2(L) - lmin) / (lmax - lmin) * pw3
-        sy3 = lambda v: py3 + ph3 - (v - ymin) / (ymax - ymin) * ph3
-        for yt in (0.46, 0.48, 0.50, 0.52, 0.54):
-            yy = sy3(yt)
-            doc.line(px3, yy, px3 + pw3, yy, stroke=MM["grid"], sw=0.7)
-            doc.text(px3 - 8, yy + 3.5, f"{yt:.2f}", size=9.0, fill=MM["muted"], anchor="end")
-        doc.line(px3, py3 + ph3, px3 + pw3, py3 + ph3, stroke=MM["border"], sw=0.9)
-        doc.line(px3, py3, px3, py3 + ph3, stroke=MM["border"], sw=0.9)
-        for L, lbl in zip(VEP_LENGTHS, ["1k", "4k", "16k", "32k"]):
-            doc.text(sx3(L), py3 + ph3 + 17, lbl, size=9.0, fill=MM["muted"], anchor="middle")
-        doc.text(px3 + pw3 / 2, py3 + ph3 + 36, "Context Length (bp)", size=9.4, weight="600", fill=MM["ink_sub"], anchor="middle")
-        for r in vep_rows:
-            coords = [(sx3(L), sy3(v)) for L, v in r["pts"]]
-            doc.polyline(coords, stroke=r["color"], sw=2.6 if r["hero"] else 1.45, dash="" if r["hero"] else "4,2.5")
-            for cx, cy in coords:
-                doc.circle(cx, cy, 3.8 if r["hero"] else 2.6, fill=r["color"])
-        # Dedicated opaque legend card cleanly below x-axis title
-        doc.rect(802, 412, 334, 62, rx=7, fill="#FFFFFF", stroke=MM["grid"], sw=0.85)
-        for idx, r in enumerate(vep_rows):
-            col = idx % 2
-            row = idx // 2
-            lx = 814 + col * 164
-            ly = 430 + row * 18
-            doc.line(lx, ly - 3, lx + 14, ly - 3, stroke=r["color"], sw=2.4 if r["hero"] else 1.5, dash="" if r["hero"] else "4,2.5")
-            doc.text(lx + 20, ly, r["label"], size=8.8, weight="700" if r["hero"] else "500", fill=MM["hero_emph"] if r["hero"] else MM["ink_sub"])
-
-    return [doc.save(out_path)]
-
-
-def make_fig4(logs_dir: Path, figures_dir: Path, formats: list[str], svg_only: bool = False) -> list[Path]:
-    saved: list[Path] = []
-    if "svg" in formats or not HAS_MATPLOTLIB or svg_only:
-        saved.extend(_generate_fig4_svg(logs_dir, figures_dir / "fig4_downstream_benchmarks.svg"))
-    non_svg = [f for f in formats if f != "svg"]
-    if not HAS_MATPLOTLIB or svg_only or not non_svg:
-        return saved
-
-    nt_rows, vep_rows = _collect_fig4_data(logs_dir)
-    if not nt_rows and not vep_rows:
-        return saved
-    _configure_mpl_style()
-    fig, axes = plt.subplots(1, 3, figsize=(11.8, 3.8))
-    if nt_rows:
-        axes[0].barh([r["label"] for r in nt_rows], [r["mcc"] for r in nt_rows], color=[r["color"] for r in nt_rows])
-        axes[0].set_xlim(0.42, 0.56)
-        axes[0].set_title("(a) NT-18 Mean MCC (3-Seed LP)")
-        axes[0].set_xlabel("Mean MCC")
-    rc_rows = [r for r in nt_rows if r["rc_flip"] is not None]
-    if rc_rows:
-        axes[1].barh([r["label"] for r in rc_rows], [r["rc_flip"] for r in rc_rows], color=[MM["hero"] if r["hero"] else MM["slate3"] for r in rc_rows])
-        axes[1].set_title("(b) Empirical RC-Flip Rate (%)")
-        axes[1].set_xlabel("Prediction Flip Rate (%)")
-    if vep_rows:
-        for r in vep_rows:
-            xs, ys = zip(*r["pts"])
-            axes[2].plot(xs, ys, label=r["label"], color=r["color"], marker="o", lw=2.3 if r["hero"] else 1.4)
-        axes[2].set_xscale("log", base=2)
-        axes[2].set_xticks(VEP_LENGTHS)
-        axes[2].set_xticklabels(["1k", "4k", "16k", "32k"])
-        axes[2].set_title("(c) Zero-Shot LRB VEP AUROC")
-        axes[2].set_ylabel("Mean AUROC")
-        axes[2].legend(frameon=False, fontsize=7.0)
-    figures_dir.mkdir(parents=True, exist_ok=True)
-    for fmt in non_svg:
-        p = figures_dir / f"fig4_downstream_benchmarks.{fmt}"
-        fig.savefig(p, format=fmt)
-        saved.append(p)
-    plt.close(fig)
-    return saved
-
-
-# =============================================================================
-# Figure 5: RC-PLE Gate Depth, Motif Heatmap & Causal Knockout
-# =============================================================================
-
-
-def _generate_fig5_svg(logs_dir: Path, out_path: Path) -> list[Path]:
-    data = _find_first_json(logs_dir, ["motif_60m_ext_chr22.json", "motif_60m_chr22.json", "motif_ple.json", "motif_deltakmer_60m.json"])
-    if not data or not isinstance(data.get("layers"), list) or not data["layers"]:
-        print("[make_figures] Fig 5 SVG skipped (motif_60m*_chr22.json missing).")
-        return []
-    is_ext = (logs_dir / "motif_60m_ext_chr22.json").is_file()
-    model_lbl = "Chromis-60M-ext, 2.70B bp" if is_ext else "Chromis-60M"
-
-    layers = data["layers"]
-    layer_ids = [int(x.get("layer", i)) for i, x in enumerate(layers)]
-    gate_abs = [float((x.get("gate") or {}).get("mean_abs", x.get("gate_mean_abs", 0.0))) for x in layers]
-
-    row_specs: list[tuple[str, str, str]] = []
-    for entry in layers:
-        enr3 = ((entry.get("kmers") or {}).get("3mer") or {}).get("motif_enrichment") or {}
-        if "cpg_3mer" in enr3 and not any(r[1] == "cpg_3mer" for r in row_specs):
-            row_specs.append(("3mer", "cpg_3mer", "CpG (3-mer)"))
-        enr6 = ((entry.get("kmers") or {}).get("6mer") or {}).get("motif_enrichment") or {}
-        for fam in enr6:
-            if fam != "all_biological_motifs" and not any(r[1] == fam for r in row_specs):
-                row_specs.append(("6mer", fam, fam.replace("_", " ")))
-
-    ko = data.get("causal_knockout") or {}
-    ko_stages = ko.get("knockout_stages") or {}
-    ko_bars = [
-        ("All RC-PLE", ko.get("knockout_all_ple")),
-        ("3-mer Only", ko.get("knockout_3mer_only")),
-        ("6-mer Only", ko.get("knockout_6mer_only")),
-        ("Early (L0–4)", ko_stages.get("early")),
-        ("Mid (L5–9)", ko_stages.get("middle")),
-        ("Late (L10–15)", ko_stages.get("late")),
-    ]
-
-    doc = _SvgDoc(1200, 496, f"{model_lbl} RC-PLE Biological Interpretability & Causal Knockout")
-    doc.text(28, 34, f"Depth-Resolved RC-PLE Motif Specialization & Causal Knockout ({model_lbl})", size=16.5, weight="700", fill=MM["ink"])
-    doc.text(28, 54, "Learned gate magnitudes, signed enrichment z-scores across 16 layers, and 78,648-token held-out chr22 causal interventions", size=11.0, fill=MM["muted"])
-    doc.line(28, 66, 1172, 66, stroke=MM["grid"], sw=0.9)
-
-    # Panel (a): Gate Magnitude vs Depth
-    doc.rect(28, 78, 336, 400, rx=10, fill="#FFFFFF", stroke=MM["border"], sw=0.85)
-    doc.text(46, 102, "(a) RC-PLE Gate Magnitude |γ_ℓ|", size=11.6, weight="700", fill=MM["ink"])
-    doc.badge(46, 112, f"Peak L15: {max(gate_abs):.4f} (Min L3: {min(gate_abs):.4f})", size=9.2, h=22.0)
-    px1, py1, pw1, ph1 = 84, 152, 258, 252
-    ymin1, ymax1 = 0.06, 0.21
-    sx1 = lambda idx: px1 + (idx / max(1, len(layer_ids) - 1)) * pw1
-    sy1 = lambda v: py1 + ph1 - (v - ymin1) / (ymax1 - ymin1) * ph1
-    for yt in (0.06, 0.11, 0.16, 0.21):
-        yy = sy1(yt)
-        doc.line(px1, yy, px1 + pw1, yy, stroke=MM["grid"], sw=0.7)
-        doc.text(px1 - 8, yy + 3.5, f"{yt:.2f}", size=9.0, fill=MM["muted"], anchor="end")
-    doc.line(px1, py1 + ph1, px1 + pw1, py1 + ph1, stroke=MM["border"], sw=0.9)
-    doc.line(px1, py1, px1, py1 + ph1, stroke=MM["border"], sw=0.9)
-    for lid in (0, 3, 6, 9, 12, 15):
-        if lid < len(layer_ids):
-            doc.text(sx1(lid), py1 + ph1 + 17, f"L{lid}", size=8.8, fill=MM["muted"], anchor="middle")
-    doc.text(px1 + pw1 / 2, py1 + ph1 + 38, "Layer Index ℓ", size=9.6, weight="600", fill=MM["ink_sub"], anchor="middle")
-    pts1 = [(sx1(i), sy1(v)) for i, v in enumerate(gate_abs)]
-    doc.polygon([(pts1[0][0], py1 + ph1)] + pts1 + [(pts1[-1][0], py1 + ph1)], fill=MM["hero"], opacity=0.10)
-    doc.polyline(pts1, stroke=MM["hero"], sw=2.5)
-    for cx, cy in pts1:
-        doc.circle(cx, cy, 3.2, fill=MM["hero"])
-
-    # Panel (b): Signed Z-score Heatmap
-    doc.rect(378, 78, 438, 400, rx=10, fill="#FFFFFF", stroke=MM["border"], sw=0.85)
-    doc.text(396, 102, "(b) Motif Family Enrichment (Mean z-score)", size=11.6, weight="700", fill=MM["ink"])
-    cpg_rho = (((data.get("depth_trends") or {}).get("3mer") or {}).get("cpg_3mer") or {}).get("spearman_rho_vs_depth")
-    polya_fe = (((((data.get("stage_summary") or {}).get("late") or {}).get("kmers") or {}).get("6mer") or {}).get("motif_enrichment") or {}).get("polya_signal") or {}
-    badge5_parts = []
-    if cpg_rho is not None:
-        badge5_parts.append(f"CpG ρ={float(cpg_rho):+.3f}".replace("-", "−"))
-    if polya_fe.get("fold_enrichment") is not None:
-        badge5_parts.append(f"PolyA {float(polya_fe['fold_enrichment']):.2f}×")
-    if badge5_parts:
-        doc.badge(396, 112, " · ".join(badge5_parts), size=9.2, h=22.0)
-
-    hx, hy, hw, hh = 500, 152, 294, 240
-    mat: list[list[float]] = []
-    max_abs = 1.0
-    for kscale, fam, _ in row_specs:
-        row_v = []
-        for entry in layers:
-            enr = ((entry.get("kmers") or {}).get(kscale) or {}).get("motif_enrichment") or {}
-            z = float((enr.get(fam) or {}).get("mean_zscore", 0.0))
-            max_abs = max(max_abs, abs(z))
-            row_v.append(z)
-        mat.append(row_v)
-    cw = hw / max(1, len(layer_ids))
-    ch = hh / max(1, len(row_specs))
-    for i, (_, _, lbl) in enumerate(row_specs):
-        doc.text(hx - 8, hy + i * ch + ch * 0.68, lbl, size=9.0, weight="700" if i == 0 else "500", fill=MM["hero_emph"] if i == 0 else MM["ink_sub"], anchor="end")
-        for j, z in enumerate(mat[i]):
-            doc.rect(hx + j * cw + 0.6, hy + i * ch + 0.6, cw - 1.2, ch - 1.2, rx=2.0, fill=_diverging_color(z, max_abs), stroke="none")
-    for j in (0, 3, 6, 9, 12, 15):
-        if j < len(layer_ids):
-            doc.text(hx + j * cw + cw / 2, hy + hh + 16, f"L{j}", size=8.8, fill=MM["muted"], anchor="middle")
-    # Clean horizontal colorbar well inside bottom margin
-    cbx, cby, cbw, cbh = hx + 44, hy + hh + 34, 206, 10
-    for step in range(42):
-        z_s = -max_abs + (2 * max_abs) * (step / 41.0)
-        doc.rect(cbx + step * (cbw / 42.0), cby, cbw / 42.0 + 0.5, cbh, fill=_diverging_color(z_s, max_abs), stroke="none")
-    doc.rect(cbx, cby, cbw, cbh, fill="none", stroke=MM["border"], sw=0.6)
-    doc.text(cbx - 8, cby + 8.5, f"−{max_abs:.1f}", size=8.6, fill=MM["muted"], anchor="end")
-    doc.text(cbx + cbw / 2, cby + 26, "Mean z-score", size=8.8, fill=MM["muted"], anchor="middle")
-    doc.text(cbx + cbw + 8, cby + 8.5, f"+{max_abs:.1f}", size=8.6, fill=MM["muted"])
-
-    # Panel (c): Causal chr22 Knockout
-    doc.rect(830, 78, 342, 400, rx=10, fill="#FFFFFF", stroke=MM["border"], sw=0.85)
-    doc.text(848, 102, "(c) Causal chr22 Knockout (×10⁻⁴)", size=11.6, weight="700", fill=MM["ink"])
-    all_ko = ko.get("knockout_all_ple") or {}
-    if all_ko.get("rel_ppl_increase_pct") is not None:
-        doc.badge(848, 112, f"All-PLE: +{float(all_ko['rel_ppl_increase_pct']):.4f}% PPL", size=9.2, h=22.0)
-
-    bx3, by3, bw3, bh3 = 934, 152, 178, 236
-    vals_all = [float((r or {}).get("delta_loss", 0.0)) * 1e4 for _, r in ko_bars]
-    vals_mot = [float((r or {}).get("motif_site_delta_loss", 0.0)) * 1e4 for _, r in ko_bars]
-    vmin3 = min(-1.0, min(vals_all + vals_mot) - 0.5)
-    vmax3 = max(13.5, max(vals_all + vals_mot) + 1.5)
-    sx3 = lambda v: bx3 + (v - vmin3) / (vmax3 - vmin3) * bw3
-    z0 = sx3(0.0)
-    for xt in (0, 4, 8, 12):
-        if vmin3 <= xt <= vmax3:
-            xx = sx3(xt)
-            doc.line(xx, by3, xx, by3 + bh3, stroke=MM["grid"], sw=0.7)
-            doc.text(xx, by3 + bh3 + 16, f"{xt:+d}" if xt else "0", size=8.8, fill=MM["muted"], anchor="middle")
-    doc.line(z0, by3, z0, by3 + bh3, stroke=MM["slate2"], sw=0.9)
-    rh3 = bh3 / max(1, len(ko_bars))
-    for i, (lbl, rec) in enumerate(ko_bars):
-        if not isinstance(rec, dict):
-            continue
-        ry = by3 + i * rh3 + 6
-        va = float(rec.get("delta_loss", 0.0)) * 1e4
-        vm = float(rec.get("motif_site_delta_loss", 0.0)) * 1e4
-        doc.text(bx3 - 8, ry + 14, lbl, size=8.8, weight="700" if i == 0 else "500", fill=MM["hero_emph"] if i == 0 else MM["ink_sub"], anchor="end")
-        x_a = min(z0, sx3(va))
-        doc.rect(x_a, ry, max(2.0, abs(sx3(va) - z0)), 10, rx=2.5, fill=MM["hero"], stroke="none")
-        x_m = min(z0, sx3(vm))
-        doc.rect(x_m, ry + 12, max(2.0, abs(sx3(vm) - z0)), 8.5, rx=2.5, fill=MM["slate2"], stroke="none")
-        doc.text(max(sx3(va), sx3(vm), z0) + 6, ry + 13, f"{va:+.2f}", size=8.6, weight="700", fill=MM["hero_emph"], halo=True)
-    # Dedicated opaque legend box cleanly at bottom
-    doc.rect(848, 424, 306, 38, rx=7, fill="#FFFFFF", stroke=MM["grid"], sw=0.85)
-    doc.rect(864, 439, 13, 9, rx=2, fill=MM["hero"])
-    doc.text(883, 447, "All masked tokens", size=9.0, fill=MM["ink_sub"])
-    doc.rect(1018, 439, 13, 9, rx=2, fill=MM["slate2"])
-    doc.text(1037, 447, "Motif sites", size=9.0, fill=MM["ink_sub"])
-
-    return [doc.save(out_path)]
-
-
-def make_fig5(logs_dir: Path, figures_dir: Path, formats: list[str], svg_only: bool = False) -> list[Path]:
-    saved: list[Path] = []
-    if "svg" in formats or not HAS_MATPLOTLIB or svg_only:
-        saved.extend(_generate_fig5_svg(logs_dir, figures_dir / "fig5_rc_ple_motifs.svg"))
-    non_svg = [f for f in formats if f != "svg"]
-    if not HAS_MATPLOTLIB or svg_only or not non_svg:
-        return saved
-
-    data = _find_first_json(logs_dir, ["motif_60m_ext_chr22.json", "motif_60m_chr22.json", "motif_ple.json", "motif_deltakmer_60m.json"])
-    if not data or not isinstance(data.get("layers"), list):
-        return saved
-    _configure_mpl_style()
-    layers = data["layers"]
-    layer_ids = [int(x.get("layer", i)) for i, x in enumerate(layers)]
-    gate_abs = [float((x.get("gate") or {}).get("mean_abs", 0.0)) for x in layers]
-    fig, (ax_g, ax_h, ax_k) = plt.subplots(1, 3, figsize=(12.2, 3.8), gridspec_kw={"width_ratios": [0.95, 1.35, 1.1]})
-    ax_g.plot(layer_ids, gate_abs, marker="o", color=MM["hero"], lw=2.1)
-    ax_g.fill_between(layer_ids, gate_abs, min(gate_abs) * 0.9, color=MM["hero"], alpha=0.1)
-    ax_g.set_title("(a) RC-PLE Gate Magnitude |γ_ℓ|")
-    ax_g.set_xlabel("Layer Index ℓ")
-    ax_g.set_ylabel("Mean |γ_ℓ|")
-
-    row_specs = [("3mer", "cpg_3mer", "CpG (3-mer)")]
-    for fam in (((layers[0].get("kmers") or {}).get("6mer") or {}).get("motif_enrichment") or {}):
-        if fam != "all_biological_motifs":
-            row_specs.append(("6mer", fam, fam))
-    if HAS_NUMPY:
-        mat = np.zeros((len(row_specs), len(layer_ids)), dtype=float)
-        for j, entry in enumerate(layers):
-            km = entry.get("kmers") or {}
-            for i, (ks, fam, _) in enumerate(row_specs):
-                mat[i, j] = float((((km.get(ks) or {}).get("motif_enrichment") or {}).get(fam) or {}).get("mean_zscore", 0.0))
-        vlim = max(1.0, float(np.max(np.abs(mat))))
-        im = ax_h.imshow(mat, aspect="auto", cmap="RdBu_r", vmin=-vlim, vmax=vlim)
-        ax_h.set_yticks(range(len(row_specs)))
-        ax_h.set_yticklabels([r[2] for r in row_specs], fontsize=7.2)
-        ax_h.set_xticks(range(0, len(layer_ids), 3))
-        ax_h.set_xticklabels([f"L{i}" for i in range(0, len(layer_ids), 3)])
-        ax_h.set_title("(b) Motif Family Enrichment")
-        fig.colorbar(im, ax=ax_h, fraction=0.046, pad=0.04, label="Mean z-score")
-
-    ko = data.get("causal_knockout") or {}
-    ko_layers = ko.get("knockout_layers") or []
-    if ko_layers:
-        kids = [int(r["layer"]) for r in ko_layers]
-        ax_k.plot(kids, [float(r.get("delta_loss", 0.0)) * 1e4 for r in ko_layers], color=MM["hero"], marker="o", lw=1.9, label="All tokens")
-        ax_k.plot(kids, [float(r.get("motif_site_delta_loss", 0.0)) * 1e4 for r in ko_layers], color=MM["slate2"], marker="s", ls="--", lw=1.5, label="Motif sites")
-        ax_k.axhline(0.0, color=MM["border"], ls=":", lw=0.9)
-        ax_k.set_title("(c) Causal Layer Knockout (×10⁻⁴)")
-        ax_k.set_xlabel("Knocked-Out Layer ℓ")
-        ax_k.legend(frameon=False, fontsize=7.2)
-
-    figures_dir.mkdir(parents=True, exist_ok=True)
-    for fmt in non_svg:
-        p = figures_dir / f"fig5_rc_ple_motifs.{fmt}"
-        fig.savefig(p, format=fmt)
-        saved.append(p)
-    plt.close(fig)
-    return saved
-
-
-# =============================================================================
-# Figure 6: Supervised Long-Context VEP Linear Probe Scaling (1k -> 32k + TSS)
-# =============================================================================
-
 
 def _collect_fig6_data(logs_dir: Path) -> list[dict[str, Any]]:
     specs = [
@@ -1953,243 +889,323 @@ def _collect_fig6_data(logs_dir: Path) -> list[dict[str, Any]]:
     return rows
 
 
-def _generate_fig6_svg(logs_dir: Path, out_path: Path) -> list[Path]:
-    rows = _collect_fig6_data(logs_dir)
-    if not rows:
-        print("[make_figures] Fig 6 SVG skipped (no eval_*_vep_probe.json logs found).")
+
+@dataclass(frozen=True)
+class _Series:
+    name: str
+    points: list[tuple[float, float]]
+    color: str
+    dash: str = ""
+
+
+@dataclass(frozen=True)
+class _Panel:
+    title: str
+    box: tuple[int, int, int, int]
+    x_ticks: list[tuple[float, str]]
+    y_ticks: list[float]
+    x_label: str
+    y_format: str = ".2f"
+
+
+TEAL = "#087F75"
+INK = "#172D36"
+MUTED = "#51646F"
+GRID = "#DDE7E7"
+PALETTE = ["#536472", "#807249", "#6578A6", "#935C78", "#648C9C", TEAL]
+VEP_TICKS = [(math.log2(n), f"{n // 1024}k") for n in VEP_LENGTHS]
+
+
+def _heading(doc: _SvgDoc, title: str, detail: str) -> None:
+    doc.text(24, 33, title, size=24, weight="700", fill=INK)
+    doc.text(24, 56, detail, size=14, fill=MUTED)
+    doc.line(24, 73, doc.w - 24, 73, stroke=GRID, sw=1)
+
+
+def _plot(doc: _SvgDoc, panel: _Panel, series: list[_Series], *, markers: bool = True) -> None:
+    left, top, width, height = panel.box
+    xmin, xmax = panel.x_ticks[0][0], panel.x_ticks[-1][0]
+    ymin, ymax = panel.y_ticks[0], panel.y_ticks[-1]
+
+    def x_pos(value: float) -> float:
+        return left + (value - xmin) / (xmax - xmin) * width
+
+    def y_pos(value: float) -> float:
+        return top + (ymax - value) / (ymax - ymin) * height
+
+    doc.text(left - 30, top - 17, panel.title, size=17, weight="700", fill=INK)
+    for tick in panel.y_ticks:
+        y = y_pos(tick)
+        doc.line(left, y, left + width, y, stroke=GRID, sw=1)
+        doc.text(left - 9, y + 4, format(tick, panel.y_format), 13, fill=MUTED, anchor="end")
+    for tick, label in panel.x_ticks:
+        doc.text(x_pos(tick), top + height + 21, label, 13, fill=MUTED, anchor="middle")
+    doc.text(left + width / 2, top + height + 45, panel.x_label, 14, fill=MUTED, anchor="middle")
+    clip = f"panel-{doc.w}-{doc.h}-{left}-{top}"
+    doc.defs.append(
+        f'<clipPath id="{clip}"><rect x="{left - 5}" y="{top - 5}" '
+        f'width="{width + 10}" height="{height + 10}"/></clipPath>'
+    )
+    doc.add(f'<g clip-path="url(#{clip})">')
+    for item in series:
+        points = [(x_pos(x), y_pos(y)) for x, y in item.points]
+        doc.polyline(points, stroke=item.color, sw=3.2 if item.color == TEAL else 2.3, dash=item.dash)
+        if markers:
+            for x, y in points:
+                doc.circle(x, y, 4, fill=item.color, sw=1.2)
+    doc.add("</g>")
+
+
+def _legend(doc: _SvgDoc, series: list[_Series], y: int) -> None:
+    for i, item in enumerate(series):
+        left = 28 + i % 3 * 294
+        top = y + i // 3 * 24
+        doc.line(left, top - 4, left + 24, top - 4, item.color, 3, item.dash)
+        doc.circle(left + 12, top - 4, 3.5, item.color)
+        doc.text(left + 34, top, item.name, 14, fill=INK)
+
+
+def _context_ticks(lengths: list[int]) -> list[tuple[float, str]]:
+    return [(math.log2(n), "131k" if n == 131072 else f"{n // 1024}k") for n in lengths]
+
+
+def _generate_fig1_svg(out_path: Path) -> Path:
+    doc = _SvgDoc(900, 338, "Chromis architecture")
+    _heading(doc, "One model, two DNA orientations", "Paired representations retain one position per base.")
+    doc.text(28, 106, "Input", 17, "700", INK)
+    doc.text(238, 106, "Repeating four-layer block", 17, "700", INK)
+    doc.text(702, 106, "Task heads", 17, "700", INK)
+    for y, label in [(154, "Forward strand"), (211, "Reverse complement")]:
+        doc.rect(25, y - 24, 160, 40, rx=8, fill="#EDF2F6")
+        doc.text(105, y + 1, label, 15, "600", INK, "middle")
+        doc.line(201, y - 4, 230, y - 4, MUTED, 1.6, marker_end="mmArrow")
+    doc.rect(237, 123, 405, 110, rx=10, fill="#E5F3EF")
+    for i, label in enumerate(["DeltaNet", "DeltaNet", "DeltaNet", "Sparse attn."]):
+        x = 250 + 96 * i
+        doc.rect(x, 142, 90, 71, rx=6, fill=TEAL if i == 3 else "#FFFFFF")
+        color = "#FFFFFF" if i == 3 else INK
+        doc.text(x + 45, 172, label, 13, "700", color, "middle")
+        doc.text(x + 45, 194, "bidirectional", 11, fill=color, anchor="middle")
+    for y, first, second in [(152, "Masked bases", "RC-equivariant"), (209, "Classification", "RC-invariant")]:
+        doc.line(646, y - 3, 694, y - 3, MUTED, 1.6, marker_end="mmArrow")
+        doc.rect(701, y - 26, 174, 46, rx=8, fill="#EDF2F6")
+        doc.text(788, y - 5, first, 15, "700", INK, "middle")
+        doc.text(788, y + 12, second, 12, fill=MUTED, anchor="middle")
+    doc.rect(237, 258, 405, 42, rx=8, fill="#F4EDDA")
+    doc.text(440, 284, "3-mer and 6-mer embeddings at each layer", 15, "600", INK, "middle")
+    doc.line(440, 255, 440, 237, "#806B33", 1.6, marker_end="mmArrow")
+    return doc.save(out_path)
+
+
+def _generate_fig2_svg(logs_dir: Path, out_path: Path) -> list[Path]:
+    ablations, stages = _collect_fig2_data(logs_dir)
+    if not ablations or not stages:
         return []
-
-    doc = _SvgDoc(1200, 522, "Supervised Long-Context VEP Probe Scaling (1k-32k bp & TSS Distance)")
-    doc.text(28, 34, "Long-Context Biological Utility: Supervised VEP Linear Probe (1k–32k bp)", size=17.0, weight="700", fill=MM["ink"])
-    doc.text(28, 54, "Official chromosome-disjoint LRB splits (4,000 train / 1,000 val / 1,000 test, 0 ref mismatches, 3 seeds, all 4/4 SOTA + Chromis-60M/ext)", size=10.8, fill=MM["muted"])
-    doc.line(28, 66, 1172, 66, stroke=MM["grid"], sw=0.9)
-
-    lmin, lmax = math.log2(1024), math.log2(32768)
-    dk_ext = next((r for r in rows if r["primary"]), None) or next((r for r in rows if r["hero"]), None)
-    dk_base = next((r for r in rows if r["label"] == "Chromis-60M"), None)
-
-    # Panel (a): ClinVar AUROC across 6 models (1k -> 32k)
-    doc.rect(28, 78, 372, 426, rx=10, fill="#FFFFFF", stroke=MM["border"], sw=0.85)
-    doc.text(46, 102, "(a) ClinVar Pathogenic Coding (1k–32k)", size=11.6, weight="700", fill=MM["ink"])
-    if dk_ext and 32768 in dk_ext["clinvar"] and 1024 in dk_ext["clinvar"]:
-        d_pp = (dk_ext["clinvar"][32768]["auroc"] - dk_ext["clinvar"][1024]["auroc"]) * 100
-        d_ap = (dk_ext["clinvar"][32768]["auprc"] - dk_ext["clinvar"][1024]["auprc"]) * 100
-        doc.badge(46, 112, f"60M-ext: {d_pp:+.2f} pp AUROC · {d_ap:+.2f} pp AUPRC", size=8.8, h=22.0)
-
-    px1, py1, pw1, ph1 = 84, 152, 294, 198
-    ymin1, ymax1 = 0.54, 0.82
-    sx1 = lambda L: px1 + (math.log2(L) - lmin) / (lmax - lmin) * pw1
-    sy1 = lambda v: py1 + ph1 - (v - ymin1) / (ymax1 - ymin1) * ph1
-    for yt in (0.54, 0.61, 0.68, 0.75, 0.82):
-        yy = sy1(yt)
-        doc.line(px1, yy, px1 + pw1, yy, stroke=MM["grid"], sw=0.7)
-        doc.text(px1 - 8, yy + 3.5, f"{yt:.2f}", size=9.0, fill=MM["muted"], anchor="end")
-    doc.line(px1, py1 + ph1, px1 + pw1, py1 + ph1, stroke=MM["border"], sw=0.9)
-    doc.line(px1, py1, px1, py1 + ph1, stroke=MM["border"], sw=0.9)
-    for L, lbl in zip(VEP_LENGTHS, ["1k", "4k", "16k", "32k"]):
-        doc.text(sx1(L), py1 + ph1 + 17, lbl, size=9.0, fill=MM["muted"], anchor="middle")
-    doc.text(px1 + pw1 / 2, py1 + ph1 + 36, "Context Length (bp)", size=9.4, weight="600", fill=MM["ink_sub"], anchor="middle")
-
-    for r in rows:
-        cmap = r["clinvar"]
-        pts = [(sx1(L), sy1(cmap[L]["auroc"])) for L in VEP_LENGTHS if L in cmap and not cmap[L].get("oom") and cmap[L].get("auroc") is not None]
-        if pts:
-            dash = "" if r["primary"] else ("5,2.5" if r["hero"] else "3.5,2.5")
-            sw = 2.7 if r["primary"] else (2.0 if r["hero"] else 1.45)
-            doc.polyline(pts, stroke=r["color"], sw=sw, dash=dash)
-            for cx, cy in pts:
-                doc.circle(cx, cy, 3.8 if r["primary"] else (3.1 if r["hero"] else 2.5), fill=r["color"])
-            if r["primary"]:
-                doc.text(pts[-1][0] - 5, pts[-1][1] - 9, f"{cmap[32768]['auroc']:.3f}", size=8.6, weight="700", fill=MM["hero_emph"], anchor="end", halo=True)
-            elif r["label"] == "Caduceus-PS":
-                doc.text(pts[-1][0] - 5, pts[-1][1] + 13, f"{cmap[32768]['auroc']:.3f} (3.8% flip)", size=8.0, weight="600", fill=MM["slate1"], anchor="end", halo=True)
-        if (cmap.get(16384) or {}).get("exceeds_max_len") and pts:
-            ox, oy = sx1(16384), pts[-1][1]
-            doc.line(ox - 4.2, oy - 4.2, ox + 4.2, oy + 4.2, stroke=MM["slate2"], sw=1.6)
-            doc.line(ox - 4.2, oy + 4.2, ox + 4.2, oy - 4.2, stroke=MM["slate2"], sw=1.6)
-            doc.text(ox + 14, oy - 9, "NTv2 MaxLen", size=8.0, weight="600", fill=MM["muted"], anchor="end", halo=True)
-
-    # Dedicated 2-col 3-row opaque legend card inside Panel (a)
-    doc.rect(42, 404, 344, 86, rx=7, fill="#FFFFFF", stroke=MM["grid"], sw=0.85)
-    for idx, r in enumerate(rows):
-        col = idx % 2
-        row = idx // 2
-        lx = 52 + col * 170
-        ly = 425 + row * 24
-        dash = "" if r["primary"] else ("5,2.5" if r["hero"] else "3.5,2.5")
-        doc.line(lx, ly - 3.5, lx + 14, ly - 3.5, stroke=r["color"], sw=2.5 if r["primary"] else (1.9 if r["hero"] else 1.5), dash=dash)
-        doc.text(lx + 20, ly, r["label"], size=8.7, weight="700" if r["hero"] else "500", fill=MM["hero_emph"] if r["hero"] else MM["ink_sub"])
-
-    # Panel (b): Causal eQTL AUROC (1k-32k) + RC Flip
-    doc.rect(414, 78, 372, 426, rx=10, fill="#FFFFFF", stroke=MM["border"], sw=0.85)
-    doc.text(432, 102, "(b) Causal eQTL Probe (1k–32k)", size=11.6, weight="700", fill=MM["ink"])
-    doc.badge(432, 112, "60M-ext: 0.00% Flip vs 3.7% Caduceus / 24.9% NTv2", size=8.4, h=22.0)
-
-    px2, py2, pw2, ph2 = 470, 152, 294, 198
-    ymin2, ymax2 = 0.64, 0.72
-    sx2 = lambda L: px2 + (math.log2(L) - lmin) / (lmax - lmin) * pw2
-    sy2 = lambda v: py2 + ph2 - (v - ymin2) / (ymax2 - ymin2) * ph2
-    for yt in (0.64, 0.66, 0.68, 0.70, 0.72):
-        yy = sy2(yt)
-        doc.line(px2, yy, px2 + pw2, yy, stroke=MM["grid"], sw=0.7)
-        doc.text(px2 - 8, yy + 3.5, f"{yt:.2f}", size=9.0, fill=MM["muted"], anchor="end")
-    doc.line(px2, py2 + ph2, px2 + pw2, py2 + ph2, stroke=MM["border"], sw=0.9)
-    doc.line(px2, py2, px2, py2 + ph2, stroke=MM["border"], sw=0.9)
-    for L, lbl in zip(VEP_LENGTHS, ["1k", "4k", "16k", "32k"]):
-        doc.text(sx2(L), py2 + ph2 + 17, lbl, size=9.0, fill=MM["muted"], anchor="middle")
-    doc.text(px2 + pw2 / 2, py2 + ph2 + 36, "Context Length (bp)", size=9.4, weight="600", fill=MM["ink_sub"], anchor="middle")
-
-    for r in rows:
-        emap = r["eqtl"]
-        pts = [(sx2(L), sy2(emap[L]["auroc"])) for L in VEP_LENGTHS if L in emap and not emap[L].get("oom") and emap[L].get("auroc") is not None]
-        if pts:
-            dash = "" if r["primary"] else ("5,2.5" if r["hero"] else "3.5,2.5")
-            sw = 2.7 if r["primary"] else (2.0 if r["hero"] else 1.45)
-            doc.polyline(pts, stroke=r["color"], sw=sw, dash=dash)
-            for cx, cy in pts:
-                doc.circle(cx, cy, 3.8 if r["primary"] else (3.1 if r["hero"] else 2.5), fill=r["color"])
-            if r["primary"]:
-                doc.text(pts[-1][0] - 5, pts[-1][1] + 13, f"{emap[32768]['auroc']:.3f} (0% flip)", size=8.2, weight="700", fill=MM["hero_emph"], anchor="end", halo=True)
-        if (emap.get(16384) or {}).get("exceeds_max_len") and pts:
-            ox, oy = sx2(16384), pts[-1][1]
-            doc.line(ox - 4.2, oy - 4.2, ox + 4.2, oy + 4.2, stroke=MM["slate2"], sw=1.6)
-            doc.line(ox - 4.2, oy + 4.2, ox + 4.2, oy - 4.2, stroke=MM["slate2"], sw=1.6)
-            doc.text(ox + 14, oy - 9, "NTv2 MaxLen", size=8.0, weight="600", fill=MM["muted"], anchor="end", halo=True)
-        if (emap.get(32768) or {}).get("oom") and not (emap.get(32768) or {}).get("exceeds_max_len") and pts:
-            ox, oy = sx2(32768), pts[-1][1]
-            doc.line(ox - 4.2, oy - 4.2, ox + 4.2, oy + 4.2, stroke=MM["hero_dark"], sw=1.6)
-            doc.line(ox - 4.2, oy + 4.2, ox + 4.2, oy - 4.2, stroke=MM["hero_dark"], sw=1.6)
-            doc.text(ox - 8, oy + 14, "DNABERT-2 OOM", size=7.9, weight="600", fill=MM["hero_dark"], anchor="end", halo=True)
-
-    # Dedicated opaque RC-flip summary card inside Panel (b)
-    doc.rect(428, 404, 344, 86, rx=7, fill="#FFFFFF", stroke=MM["grid"], sw=0.85)
-    doc.text(440, 424, "Max Empirical RC Prediction Flip (eQTL / ClinVar):", size=8.6, weight="700", fill=MM["ink_sub"])
-    doc.text(440, 446, "Chromis-60M-ext: 0.00% / 0.03% · 60M: 0.03% / 0.03%", size=8.5, weight="700", fill=MM["hero_emph"])
-    doc.text(440, 466, "Caduceus-PS: 3.77% / 3.83% · HyenaDNA: 23.3% / 45.7%", size=8.3, fill=MM["muted"])
-    doc.text(440, 483, "DNABERT-2: 24.4% / 41.8% · NTv2-50M: 24.9% / 42.2%", size=8.3, fill=MM["muted"])
-
-    # Panel (c): Chromis-60M-ext TSS-Stratified eQTL Scaling
-    doc.rect(800, 78, 372, 426, rx=10, fill="#FFFFFF", stroke=MM["border"], sw=0.85)
-    tss_src = dk_ext or dk_base
-    tss_lbl = tss_src["label"] if tss_src else "Chromis-60M-ext"
-    doc.text(818, 102, f"(c) {tss_lbl} eQTL by TSS Distance", size=11.4, weight="700", fill=MM["ink"])
-    if tss_src:
-        m1 = (((tss_src["eqtl"].get(1024) or {}).get("tss_bin_summary") or {}).get("medium_4k_to_16k") or {}).get("auroc_mean")
-        m32 = (((tss_src["eqtl"].get(32768) or {}).get("tss_bin_summary") or {}).get("medium_4k_to_16k") or {}).get("auroc_mean")
-        d4 = (((tss_src["eqtl"].get(4096) or {}).get("tss_bin_summary") or {}).get("distal_gt_16k") or {}).get("auroc_mean")
-        d32 = (((tss_src["eqtl"].get(32768) or {}).get("tss_bin_summary") or {}).get("distal_gt_16k") or {}).get("auroc_mean")
-        if m1 is not None and m32 is not None and d4 is not None and d32 is not None:
-            doc.badge(818, 112, f"Med 4–16k: {(float(m32)-float(m1))*100:+.2f} pp · Distal: {(float(d32)-float(d4))*100:+.2f} pp", size=8.5, h=22.0)
-
-    px3, py3, pw3, ph3 = 856, 152, 294, 198
-    ymin3, ymax3 = 0.46, 0.78
-    sx3 = lambda L: px3 + (math.log2(L) - lmin) / (lmax - lmin) * pw3
-    sy3 = lambda v: py3 + ph3 - (v - ymin3) / (ymax3 - ymin3) * ph3
-    for yt in (0.46, 0.54, 0.62, 0.70, 0.78):
-        yy = sy3(yt)
-        doc.line(px3, yy, px3 + pw3, yy, stroke=MM["grid"], sw=0.7)
-        doc.text(px3 - 8, yy + 3.5, f"{yt:.2f}", size=9.0, fill=MM["muted"], anchor="end")
-    doc.line(px3, py3 + ph3, px3 + pw3, py3 + ph3, stroke=MM["border"], sw=0.9)
-    doc.line(px3, py3, px3, py3 + ph3, stroke=MM["border"], sw=0.9)
-    for L, lbl in zip(VEP_LENGTHS, ["1k", "4k", "16k", "32k"]):
-        doc.text(sx3(L), py3 + ph3 + 17, lbl, size=9.0, fill=MM["muted"], anchor="middle")
-    doc.text(px3 + pw3 / 2, py3 + ph3 + 36, "Context Length (bp)", size=9.4, weight="600", fill=MM["ink_sub"], anchor="middle")
-
-    if tss_src:
-        m1 = (((tss_src["eqtl"].get(1024) or {}).get("tss_bin_summary") or {}).get("medium_4k_to_16k") or {}).get("auroc_mean") or 0.0
-        m32 = (((tss_src["eqtl"].get(32768) or {}).get("tss_bin_summary") or {}).get("medium_4k_to_16k") or {}).get("auroc_mean") or 0.0
-        d4 = (((tss_src["eqtl"].get(4096) or {}).get("tss_bin_summary") or {}).get("distal_gt_16k") or {}).get("auroc_mean") or 0.0
-        d32 = (((tss_src["eqtl"].get(32768) or {}).get("tss_bin_summary") or {}).get("distal_gt_16k") or {}).get("auroc_mean") or 0.0
-        tss_styles = [
-            ("distal_gt_16k", f"Distal >16k (n=460, {(d32-d4)*100:+.2f}pp vs 4k)", MM["hero"], "", 2.5),
-            ("medium_4k_to_16k", f"Medium 4–16k (n=231, {(m32-m1)*100:+.2f}pp)", MM["hero_emph"], "4,2", 2.1),
-            ("proximal_le_4k", "Proximal ≤4k (n=309, pool dilution)", MM["slate3"], "2.5,2.5", 1.6),
-        ]
-        for bkey, _, bcol, bdash, bsw in tss_styles:
-            pts = []
-            for L in VEP_LENGTHS:
-                tb = (tss_src["eqtl"].get(L) or {}).get("tss_bin_summary") or {}
-                if bkey in tb and tb[bkey].get("auroc_mean") is not None:
-                    pts.append((sx3(L), sy3(float(tb[bkey]["auroc_mean"])), float(tb[bkey]["auroc_mean"])))
-            if pts:
-                doc.polyline([(x, y) for x, y, _ in pts], stroke=bcol, sw=bsw, dash=bdash)
-                for x, y, _ in pts:
-                    doc.circle(x, y, 3.6 if bsw > 2.0 else 2.6, fill=bcol)
-                dy_end = -9 if bkey != "medium_4k_to_16k" else 13
-                doc.text(pts[-1][0] - 6, pts[-1][1] + dy_end, f"{pts[-1][2]:.3f}", size=8.6, weight="700" if bsw > 2.0 else "500", fill=bcol, anchor="end", halo=True)
-        # Dedicated opaque legend card inside Panel (c)
-        doc.rect(814, 404, 344, 86, rx=7, fill="#FFFFFF", stroke=MM["grid"], sw=0.85)
-        for idx, (_, blbl, bcol, bdash, bsw) in enumerate(tss_styles):
-            ly = 427 + idx * 24
-            doc.line(828, ly - 3.5, 844, ly - 3.5, stroke=bcol, sw=bsw, dash=bdash)
-            doc.text(850, ly, blbl, size=8.6, weight="700" if idx < 2 else "500", fill=bcol if idx < 2 else MM["muted"])
-
+    doc = _SvgDoc(900, 459, "Pretraining convergence")
+    _heading(doc, "Pretraining convergence", "Validation perplexity on GRCh38. Each stage is drawn separately.")
+    variants = [
+        _Series(VARIANT_STYLES[row["variant"]]["label"].replace(" (Ours)", ""),
+                row["pts"], PALETTE[i], VARIANT_STYLES[row["variant"]]["dash"])
+        for i, row in enumerate(ablations)
+    ]
+    curriculum = [
+        _Series(row["label"], [(x / 1000, y) for x, y in row["pts"]],
+                TEAL if i >= 3 else "#6578A6")
+        for i, row in enumerate(stages)
+    ]
+    limits = [y for row in variants for _, y in row.points]
+    y_max = max(3.5, math.ceil(max(limits) * 5) / 5)
+    _plot(doc, _Panel("A  Architecture ablation", (73, 124, 337, 199),
+                      [(i, str(i)) for i in (0, 60, 120, 180, 240, 270)],
+                      [2.5 + (y_max - 2.5) * i / 4 for i in range(5)],
+                      "Processed bases (millions)", ".1f"), variants, markers=False)
+    stage_values = [y for row in curriculum for _, y in row.points]
+    stage_top = max(3.2, math.ceil(max(stage_values) * 5) / 5)
+    stage_bottom = min(2.5, math.floor(min(stage_values) * 5) / 5)
+    _plot(doc, _Panel("B  60M pretraining stages", (510, 124, 350, 199),
+                      [(i, f"{i:g}") for i in (0, .5, 1, 1.5, 2, 2.5, 2.75)],
+                      [stage_bottom + (stage_top - stage_bottom) * i / 4 for i in range(5)],
+                      "Processed bases (billions)"), curriculum, markers=False)
+    _legend(doc, variants, 397)
+    doc.text(28, 440, "Panel B: blue = initial training; teal = continued training. Validation draws can differ by stage.", 13, fill=MUTED)
     return [doc.save(out_path)]
 
 
-def make_fig6(logs_dir: Path, figures_dir: Path, formats: list[str], svg_only: bool = False) -> list[Path]:
-    saved: list[Path] = []
-    if "svg" in formats or not HAS_MATPLOTLIB or svg_only:
-        saved.extend(_generate_fig6_svg(logs_dir, figures_dir / "fig6_vep_probe.svg"))
-    non_svg = [f for f in formats if f != "svg"]
-    if not HAS_MATPLOTLIB or svg_only or not non_svg:
-        return saved
+def _generate_fig3_svg(logs_dir: Path, out_path: Path) -> list[Path]:
+    raw = _read_json(logs_dir / "bench_efficiency_gc.json")
+    if not raw:
+        return []
+    data = _parse_efficiency_log(raw)
+    doc = _SvgDoc(900, 455, "Systems efficiency")
+    _heading(doc, "Systems efficiency by context length", "NVIDIA L4, BF16, batch size 1, gradient checkpointing.")
+    series_by_metric = [[], []]
+    for i, variant in enumerate(VARIANT_ORDER):
+        style = VARIANT_STYLES[variant]
+        color = TEAL if variant == "deltakmer" else PALETTE[i]
+        records = [(math.log2(n), data[variant][n]) for n in EFFICIENCY_LENGTHS
+                   if n in data.get(variant, {}) and not data[variant][n].get("oom")]
+        for target, get_value in zip(series_by_metric, [_get_eff_kbp, lambda row: row.get("peak_vram_gb")]):
+            points = [(length, value) for length, row in records if (value := get_value(row)) is not None]
+            target.append(_Series(style["label"].replace(" (Ours)", ""), points, color, style["dash"]))
+    for title, left, ticks, series in [
+        ("A  Throughput (kbp/s)", 73, [0, 5, 10, 15, 20, 25], series_by_metric[0]),
+        ("B  Peak GPU memory (GB)", 510, [0, 3, 6, 9, 12], series_by_metric[1]),
+    ]:
+        maximum = max(value for row in series for _, value in row.points)
+        while ticks[-1] < maximum:
+            ticks.append(ticks[-1] + ticks[1])
+        _plot(doc, _Panel(title, (left, 124, 350, 195), _context_ticks(EFFICIENCY_LENGTHS),
+                          ticks, "Context length (bp)", ".0f"), series)
+    _legend(doc, series_by_metric[0], 390)
+    doc.text(28, 434, "Out-of-memory runs are omitted. The lines stop at the last measured context.", 13, fill=MUTED)
+    return [doc.save(out_path)]
 
+
+def _generate_fig4_svg(logs_dir: Path, out_path: Path) -> list[Path]:
+    nt_rows, vep_rows = _collect_fig4_data(logs_dir)
+    if not nt_rows or not vep_rows:
+        return []
+    doc = _SvgDoc(900, 520, "Downstream benchmark comparisons")
+    _heading(doc, "Downstream benchmark comparisons", "NT-18 frozen linear probes and zero-shot variant scores.")
+    doc.text(27, 105, "A  NT-18 across models", 17, "700", INK)
+    doc.text(216, 134, "Mean MCC", 14, "700", INK)
+    doc.text(385, 134, "RC flips", 14, "700", INK)
+    for i, row in enumerate(sorted(nt_rows, key=lambda item: -item["mcc"])):
+        y = 157 + i * 25
+        color = TEAL if row["hero"] else INK
+        if i % 2 == 0:
+            doc.rect(24, y - 15, 429, 23, rx=3, fill="#F1F5F5")
+        doc.text(32, y, row["label"], 14, "700" if row["hero"] else "400", color)
+        value = row["mcc"]
+        doc.line(214, y - 5, 214 + value * 145, y - 5, color, 3)
+        doc.text(307, y, f"{value:.3f}", 13, fill=color)
+        flip = row["rc_flip"]
+        doc.text(438, y, "—" if flip is None else f"{flip:.2f}%", 13, fill=color, anchor="end")
+    vep_series = [
+        _Series(row["label"], [(math.log2(n), value) for n, value in row["pts"]],
+                TEAL if row["hero"] else PALETTE[i], "" if row["hero"] else "5,3")
+        for i, row in enumerate(vep_rows)
+    ]
+    _plot(doc, _Panel("B  Zero-shot VEP AUROC", (524, 124, 335, 225), VEP_TICKS,
+                      [.42, .46, .50, .54, .58], "Context length (bp)"), vep_series)
+    for i, row in enumerate(vep_series):
+        x, y = 493 + i % 2 * 194, 421 + i // 2 * 23
+        doc.line(x, y - 4, x + 20, y - 4, row.color, 3, row.dash)
+        doc.text(x + 26, y, row.name, 13, fill=INK)
+    doc.text(28, 498, "RC flips are observed label changes after reverse complementation.", 13, fill=MUTED)
+    return [doc.save(out_path)]
+
+
+def _generate_fig5_svg(logs_dir: Path, out_path: Path) -> list[Path]:
+    data = _read_json(logs_dir / "motif_60m_ext_chr22.json")
+    if not data:
+        return []
+    layers = data["layers"]
+    doc = _SvgDoc(900, 574, "Embedding gates, motif enrichment, and interventions")
+    _heading(doc, "What the embedding pathway contributes", "Chromis-60M-ext. Motif enrichment and interventions on chr22.")
+    gates = [(row["layer"], row["gate"]["mean_abs"]) for row in layers]
+    _plot(doc, _Panel("A  Mean absolute gate", (68, 121, 317, 137),
+                      [(i, str(i)) for i in (0, 3, 6, 9, 12, 15)],
+                      [.06, .10, .14, .18, .22], "Layer"),
+          [_Series("RC-PLE", gates, TEAL)])
+    _motif_heatmap(doc, layers)
+    knockout = data["causal_knockout"]
+    rows = [("All RC-PLE", knockout["knockout_all_ple"]),
+            ("3-mers", knockout["knockout_3mer_only"]),
+            ("6-mers", knockout["knockout_6mer_only"])]
+    rows.extend((key.title(), val) for key, val in knockout["knockout_stages"].items())
+    doc.text(28, 350, "C  Loss change after knockout", 17, "700", INK)
+    doc.text(28, 372, "Held-out masked-token loss, ×10⁻⁴", 14, fill=MUTED)
+    metrics = [("delta_loss", "All sites", TEAL), ("motif_site_delta_loss", "Motif sites", "#826536")]
+    values = [row[key] * 1e4 for _, row in rows for key, _, _ in metrics]
+    lo, hi = min(0, min(values)), max(values)
+    scale = 572 / (hi - lo or 1)
+    origin = 155 - lo * scale
+    doc.line(origin, 390, origin, 524, GRID, 1)
+    doc.text(766, 375, "All sites", 11, "700", TEAL, "end")
+    doc.text(860, 375, "Motif sites", 11, "700", "#826536", "end")
+    for i, (label, row) in enumerate(rows):
+        y = 399 + i * 23
+        doc.text(28, y + 5, label, 14, fill=INK)
+        for j, (key, _, color) in enumerate(metrics):
+            value = row[key] * 1e4
+            end = origin + value * scale
+            doc.line(origin, y + j * 11, end, y + j * 11, color, 5)
+            doc.text(766 + j * 94, y + 8, f"{value:+.1f}", 12, fill=color, anchor="end")
+    _legend(doc, [_Series(label, [], color) for _, label, color in metrics], 552)
+    return [doc.save(out_path)]
+
+
+def _motif_heatmap(doc: _SvgDoc, layers: list[dict[str, Any]]) -> None:
+    doc.text(447, 104, "B  Motif enrichment", 17, "700", INK)
+    families = [("3mer", "cpg_3mer"), *[
+        ("6mer", name) for name in layers[0]["kmers"]["6mer"]["motif_enrichment"]
+        if name != "all_biological_motifs"
+    ]]
+    matrix = [[row["kmers"][scale]["motif_enrichment"][name]["mean_zscore"] for row in layers]
+              for scale, name in families]
+    limit = max(1, max(abs(value) for row in matrix for value in row))
+    for i, ((_, family), values) in enumerate(zip(families, matrix)):
+        y = 120 + i * 17
+        label = "CpG 3-mer" if family == "cpg_3mer" else family.replace("_", " ")
+        doc.text(548, y + 12, label, 12, fill=INK, anchor="end")
+        for j, value in enumerate(values):
+            doc.rect(555 + j * 18, y, 17, 16, fill=_diverging_color(value, limit))
+    for j in (0, 3, 6, 9, 12, 15):
+        doc.text(563 + j * 18, 301, str(j), 11, fill=MUTED, anchor="middle")
+    for j in range(36):
+        doc.rect(594 + 5 * j, 314, 5, 8, fill=_diverging_color((2 * j / 35 - 1) * limit, limit))
+    doc.text(586, 322, f"−{limit:.1f}", 11, fill=MUTED, anchor="end")
+    doc.text(782, 322, f"+{limit:.1f}", 11, fill=MUTED)
+    doc.text(684, 339, "Mean z-score", 12, fill=MUTED, anchor="middle")
+
+
+def _generate_fig6_svg(logs_dir: Path, out_path: Path) -> list[Path]:
     rows = _collect_fig6_data(logs_dir)
     if not rows:
-        return saved
-    _configure_mpl_style()
-    fig, axes = plt.subplots(1, 3, figsize=(12.0, 3.8))
-    for r in rows:
-        for ax, tkey in ((axes[0], "clinvar"), (axes[1], "eqtl")):
-            tmap = r[tkey]
-            xs = [L for L in VEP_LENGTHS if L in tmap and not tmap[L].get("oom") and tmap[L].get("auroc") is not None]
-            if xs:
-                ax.plot(xs, [float(tmap[L]["auroc"]) for L in xs], marker="o", lw=2.3 if r["hero"] else 1.4, color=r["color"], label=r["label"])
-    for ax, ttl in ((axes[0], "(a) ClinVar Pathogenic Coding"), (axes[1], "(b) Causal eQTL Probe")):
-        ax.set_xscale("log", base=2)
-        ax.set_xticks(VEP_LENGTHS)
-        ax.set_xticklabels(["1k", "4k", "16k", "32k"])
-        ax.set_title(ttl)
-        ax.set_ylabel("Test AUROC")
-        ax.legend(frameon=False, fontsize=7.2)
-    dk = next((r for r in rows if r["hero"]), None)
-    if dk:
-        for bkey, blbl, bcol in (("distal_gt_16k", "Distal >16k", MM["hero"]), ("medium_4k_to_16k", "Medium 4–16k", MM["hero_emph"]), ("proximal_le_4k", "Proximal ≤4k", MM["slate3"])):
-            xs = [L for L in VEP_LENGTHS if bkey in ((dk["eqtl"].get(L) or {}).get("tss_bin_summary") or {})]
-            if xs:
-                ys = [float(dk["eqtl"][L]["tss_bin_summary"][bkey]["auroc_mean"]) for L in xs]
-                axes[2].plot(xs, ys, marker="o", lw=2.0, color=bcol, label=blbl)
-        axes[2].set_xscale("log", base=2)
-        axes[2].set_xticks(VEP_LENGTHS)
-        axes[2].set_xticklabels(["1k", "4k", "16k", "32k"])
-        axes[2].set_title("(c) eQTL AUROC by TSS Distance")
-        axes[2].legend(frameon=False, fontsize=7.2)
-    figures_dir.mkdir(parents=True, exist_ok=True)
-    for fmt in non_svg:
-        p = figures_dir / f"fig6_vep_probe.{fmt}"
-        fig.savefig(p, format=fmt)
-        saved.append(p)
-    plt.close(fig)
-    return saved
-
-
-# =============================================================================
-# Standalone MiniMax-M4 Editorial SVG Table Cards (table_overview & table_ablation)
-# =============================================================================
+        return []
+    doc = _SvgDoc(900, 649, "Supervised variant-effect probes")
+    _heading(doc, "Supervised variant-effect probes", "Chromosome-disjoint linear probing across context lengths.")
+    for task, title, left, ticks in [
+        ("clinvar", "A  ClinVar coding AUROC", 78, [.54, .61, .68, .75, .82]),
+        ("eqtl", "B  Causal eQTL AUROC", 517, [.62, .65, .68, .71, .74]),
+    ]:
+        series = []
+        for i, row in enumerate(rows):
+            points = [(math.log2(n), rec["auroc"]) for n, rec in sorted(row[task].items())
+                      if not rec.get("oom") and rec.get("auroc") is not None]
+            series.append(_Series(row["label"], points, PALETTE[i], "" if row["primary"] else "5,3"))
+        _plot(doc, _Panel(title, (left, 120, 328, 149), VEP_TICKS, ticks, "Context length (bp)"), series)
+    _legend(doc, series, 344)
+    primary = next((row for row in rows if row["primary"]), None)
+    if primary is not None:
+        distance = []
+        for key, label, color in [
+            ("proximal_le_4k", "Proximal (≤4 kb)", "#536472"),
+            ("medium_4k_to_16k", "Medium (4–16 kb)", TEAL),
+            ("distal_gt_16k", "Distal (>16 kb)", "#807249"),
+        ]:
+            points = [(math.log2(n), value) for n, rec in sorted(primary["eqtl"].items())
+                      if (value := rec.get("tss_bin_summary", {}).get(key, {}).get("auroc_mean")) is not None]
+            distance.append(_Series(label, points, color))
+        _plot(doc, _Panel("C  Chromis-60M-ext eQTL AUROC by distance to TSS",
+                          (78, 430, 753, 130), VEP_TICKS, [.46, .54, .62, .70, .78],
+                          "Context length (bp)"), distance)
+        _legend(doc, [row for row in distance if row.points], 628)
+    return [doc.save(out_path)]
 
 
 def make_svg_tables(logs_dir: Path, figures_dir: Path) -> list[Path]:
     saved: list[Path] = []
 
-    # --- 1. table_overview.svg (Crisp 1040px MiniMax-M4 Editorial Benchmark Card) ---
+    # --- 1. table_overview.svg (Crisp 1040px benchmark overview) ---
     model_specs = [
         ("NTv2-50M", "Multi-sp. · 300B tok", "eval_sota_ntv2_50m_nt18.json", None, "eval_sota_ntv2_50m_vep.json", "eval_sota_ntv2_50m_vep_probe.json", False, False),
         ("DNABERT-2-117M", "Multi-sp. · 32.5B tok", "eval_sota_dnabert2_117m_nt18.json", None, "eval_sota_dnabert2_117m_vep.json", "eval_sota_dnabert2_117m_vep_probe.json", False, False),
         ("HyenaDNA-32k", "Human · 1-bp conv", "eval_sota_hyenadna_32k_nt18.json", None, "eval_sota_hyenadna_32k_vep.json", "eval_sota_hyenadna_32k_vep_probe.json", False, False),
         ("Caduceus-PS-131k", "Human · 35B · Bi-Mamba", "eval_sota_caduceus_ps_131k_nt18.json", None, "eval_sota_caduceus_ps_131k_vep.json", "eval_sota_caduceus_ps_131k_vep_probe.json", False, False),
         ("Chromis-60M (1.13B)", "GRCh38 · 3:1+PLE", "eval_60m_nt18_lp.json", "eval_60m_gb8_lp.json", "eval_60m_vep.json", "eval_60m_vep_probe.json", True, False),
-        ("Chromis-60M-ext (2.70B)", "GRCh38 · ~95% epoch", "eval_60m_ext_nt18_lp.json", "eval_60m_ext_gb8_lp.json", None, "eval_60m_ext_vep_probe.json", True, True),
+        ("Chromis-60M-ext (2.70B)", "GRCh38 · 2.70B processed bp", "eval_60m_ext_nt18_lp.json", "eval_60m_ext_gb8_lp.json", None, "eval_60m_ext_vep_probe.json", True, True),
     ]
 
     doc = _SvgDoc(1040, 526, "Chromis vs SOTA Benchmark Overview Table")
@@ -2863,762 +1879,75 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
 
 
 # =============================================================================
-# Self-Contained MiniMax-M4 Editorial HTML Showcase (paper/preview.html)
+# Self-Contained Chromis Editorial HTML Showcase (paper/preview.html)
 # =============================================================================
 
 
-def _inline_svg(svg_path: Path) -> str:
-    if not svg_path.is_file():
-        return f'<div class="svg-missing">Pending figure: {_esc(svg_path.name)}</div>'
-    raw = svg_path.read_text(encoding="utf-8")
-    # Remove duplicate inner @import <style> so inline SVG cleanly inherits page Google Sans font
-    raw = re.sub(r"<style>@import[^<]*</style>\s*", "", raw)
-    # Ensure responsive scaling inside figure card
-    raw = re.sub(r'<svg([^>]*)width="([^"]+)"([^>]*)height="([^"]+)"', r'<svg\1style="width:100%;height:auto;display:block;"\3', raw, count=1)
-    return raw
-
-
-def _html_val(val: str, bold: bool = False, underline: bool = False, cls: str = "") -> str:
-    if val == "—":
-        return '<td class="tbd">—</td>'
-    inner = _esc(val)
-    if underline:
-        inner = f"<u>{inner}</u>"
-    if bold:
-        inner = f"<strong>{inner}</strong>"
-    c_attr = f' class="{cls}"' if cls else ""
-    return f"<td{c_attr}>{inner}</td>"
-
-
-def generate_html_preview(logs_dir: Path, figures_dir: Path, out_path: Path) -> Path:
-    """Build a self-contained arXiv-HTML / MiniMax-M4 editorial preview page strictly from verified JSON logs."""
-    # Ensure all 6 SVGs exist first
-    for fn, fn_gen in (
-        ("fig1_architecture.svg", lambda: _generate_fig1_svg(figures_dir / "fig1_architecture.svg")),
-        ("fig2_pretraining_curves.svg", lambda: _generate_fig2_svg(logs_dir, figures_dir / "fig2_pretraining_curves.svg")),
-        ("fig3_efficiency_scaling.svg", lambda: _generate_fig3_svg(logs_dir, figures_dir / "fig3_efficiency_scaling.svg")),
-        ("fig4_downstream_benchmarks.svg", lambda: _generate_fig4_svg(logs_dir, figures_dir / "fig4_downstream_benchmarks.svg")),
-        ("fig5_rc_ple_motifs.svg", lambda: _generate_fig5_svg(logs_dir, figures_dir / "fig5_rc_ple_motifs.svg")),
-        ("fig6_vep_probe.svg", lambda: _generate_fig6_svg(logs_dir, figures_dir / "fig6_vep_probe.svg")),
-    ):
-        if not (figures_dir / fn).is_file():
-            fn_gen()
-
-    # Load verified data for all 5 native HTML tables
-    cal = (_read_json(logs_dir / "train_phase2_calibration.json") or {}).get("probes") or {}
-    eff = _parse_efficiency_log(_read_json(logs_dir / "bench_efficiency_gc.json") or {})
-    ext_chr32 = _extract_suite_metrics(_read_json(logs_dir / "eval_60m_ext_chr22_mlm_32k.json"), "mlm_test").get("perplexity")
-    dk_131 = (eff.get("deltakmer") or {}).get(131072) or {}
-    b1_131 = (eff.get("transformer") or {}).get(131072) or {}
-    speedup = (_get_eff_kbp(dk_131) / _get_eff_kbp(b1_131)) if (_get_eff_kbp(dk_131) and _get_eff_kbp(b1_131)) else None
-
-    # --- Table 1 HTML: Phase 2 Iso-Active Ablation ---
-    abl_specs = [
-        ("B1", "Dense-BiTransformer", "transformer", "train_ablation_b1_transformer.json", "eval_ablation_b1_transformer_chr22.json", "eval_ablation_b1_transformer_nt18.json", "ablation_b1_transformer"),
-        ("B2", "Bi-SSM (Caduceus-like)", "bi_ssm", "train_ablation_b2_bi_ssm.json", "eval_ablation_b2_bi_ssm_chr22.json", "eval_ablation_b2_bi_ssm_nt18.json", "ablation_b2_bi_ssm"),
-        ("B3", "Pure-BiDeltaNet", "pure_deltanet", "train_ablation_b3_pure_deltanet.json", "eval_ablation_b3_pure_deltanet_chr22.json", "eval_ablation_b3_pure_deltanet_nt18.json", "ablation_b3_pure_deltanet"),
-        ("B4", "Hybrid-BiDeltaNet-SA (3:1)", "hybrid_no_ple", "train_ablation_b4_hybrid_no_ple.json", "eval_ablation_b4_hybrid_no_ple_chr22.json", "eval_ablation_b4_hybrid_no_ple_nt18.json", "ablation_b4_hybrid_no_ple"),
-        ("B4+", "Chromis (Input-Only PLE)", "deltakmer_input_only", "train_ablation_b4plus_input_ple.json", "eval_ablation_b4plus_input_ple_chr22.json", "eval_ablation_b4plus_input_ple_nt18.json", "ablation_b4plus_input_ple"),
-        ("Ours", "Chromis (3:1 + Per-Layer RC-PLE)", "deltakmer", "train_ablation_deltakmer.json", "eval_ablation_deltakmer_chr22.json", "eval_ablation_deltakmer_nt18.json", "ablation_deltakmer"),
-    ]
-    t1_rows_html: list[str] = []
-    dk_chr22_ppl = None
-    for rid, rname, var, tfn, cfn, nfn, ckey in abl_specs:
-        is_hero = var == "deltakmer"
-        tlog = _read_json(logs_dir / tfn) or {}
-        clog = _extract_suite_metrics(_read_json(logs_dir / cfn), "mlm_test")
-        nlog = _read_json(logs_dir / nfn)
-        pc = tlog.get("param_counts") or {}
-        ap = _fmt_params_m(pc.get("active_backbone"), "—")
-        pp = "0" if var not in ("deltakmer", "deltakmer_input_only") else _fmt_params_m(pc.get("rc_ple"), "—")
-        vppl = _extract_last_val_ppl(tlog)
-        cppl = clog.get("perplexity")
-        cacc = clog.get("masked_accuracy")
-        nmcc = _extract_classification_avg(nlog, "nt18", "mcc")
-        t4k = (cal.get(ckey) or {}).get("steady_kbp_per_sec")
-        if is_hero and cppl is not None:
-            dk_chr22_ppl = float(cppl)
-        tr_cls = ' class="hero-row"' if is_hero else ""
-        t1_rows_html.append(
-            f"<tr{tr_cls}>"
-            f'<td class="col-id">{"<strong>" + rid + "</strong>" if is_hero else rid}</td>'
-            f'<td class="col-name">{"<strong>" + _esc(rname) + "</strong>" if is_hero else _esc(rname)}</td>'
-            f"{_html_val(f'{ap} / {pp}', bold=is_hero)}"
-            f"{_html_val(f'{vppl:.4f}' if vppl is not None else '—', bold=is_hero, underline=(var == 'hybrid_no_ple'))}"
-            f"{_html_val(f'{cppl:.4f}' if cppl is not None else '—', bold=is_hero, underline=(var == 'bi_ssm'))}"
-            f"{_html_val(f'{cacc * 100:.2f}%' if cacc is not None else '—', bold=is_hero, underline=(var == 'bi_ssm'))}"
-            f"{_html_val(f'{nmcc:.4f}' if nmcc is not None else '—', bold=(var == 'bi_ssm'), underline=(var == 'deltakmer_input_only'))}"
-            f"{_html_val(f'{float(t4k):.2f}' if t4k is not None else '—', bold=(var == 'transformer'), underline=(var == 'pure_deltanet'))}"
-            "</tr>"
-        )
-
-    # --- Table 2 HTML: SOTA Overview (NT-18, GB-8, Zero-Shot VEP 32k, RC-Flip) ---
-    sota_overview = [
-        ("NTv2-50M", "Multi-species · 300B tok", "eval_sota_ntv2_50m_nt18.json", None, "eval_sota_ntv2_50m_vep.json", False, False),
-        ("DNABERT-2-117M", "Multi-species · 32.5B tok", "eval_sota_dnabert2_117m_nt18.json", None, "eval_sota_dnabert2_117m_vep.json", False, False),
-        ("HyenaDNA-32k", "Human · 1-bp implicit conv", "eval_sota_hyenadna_32k_nt18.json", None, "eval_sota_hyenadna_32k_vep.json", False, False),
-        ("Caduceus-PS-131k", "Human · 35B · RC Bi-Mamba", "eval_sota_caduceus_ps_131k_nt18.json", None, "eval_sota_caduceus_ps_131k_vep.json", False, False),
-        ("Chromis-60M (1.13B)", "GRCh38-only · 1.13B bp · 3:1+PLE", "eval_60m_nt18_lp.json", "eval_60m_gb8_lp.json", "eval_60m_vep.json", True, False),
-        ("Chromis-60M-ext (2.70B)", "GRCh38-only · 2.70B bp (~95% epoch)", "eval_60m_ext_nt18_lp.json", "eval_60m_ext_gb8_lp.json", None, True, True),
-    ]
-    t2_rows_html: list[str] = []
-    for name, sub, nt_fn, gb_fn, vep_fn, is_hero, is_primary in sota_overview:
-        nt_log = _read_json(logs_dir / nt_fn) if nt_fn else None
-        gb_log = _read_json(logs_dir / gb_fn) if gb_fn else None
-        vep_log = _read_json(logs_dir / vep_fn) if vep_fn else None
-        cats = _extract_nt18_category_means(nt_log)
-        nt_avg = _extract_classification_avg(nt_log, "nt18", "mcc")
-        nt_flip = _extract_classification_avg(nt_log, "nt18", "rc_flip_rate")
-        gb_acc = _extract_classification_avg(gb_log, "gb8", "accuracy") if gb_log else None
-        gb_f1 = _extract_classification_avg(gb_log, "gb8", "macro_f1") if gb_log else None
-        vmap = _extract_vep_by_length(vep_log)
-        v32 = vmap.get(32768)
-        v32_s = "—" if v32 is None else ("MaxLen" if v32.get("exceeds_max_len") else ("OOM" if v32.get("oom") else f"{v32['auroc']:.3f}" + ("†" if v32.get("partial_oom") else "")))
-        rc_d = _extract_vep_max_rc_diff(vep_log)
-        rc_s = "—" if rc_d is None else ("0.0" if rc_d == 0.0 else f"{rc_d:.3f}")
-        tr_cls = ' class="hero-row"' if is_primary else ""
-        h_s = f"{cats['histone']:.3f}" if "histone" in cats else "—"
-        p_s = f"{cats['promoter']:.3f}" if "promoter" in cats else "—"
-        e_s = f"{cats['enhancer']:.3f}" if "enhancer" in cats else "—"
-        s_s = f"{cats['splice']:.3f}" if "splice" in cats else "—"
-        t2_rows_html.append(
-            f"<tr{tr_cls}>"
-            f'<td class="col-name">{"<strong>" + _esc(name) + "</strong>" if is_hero else _esc(name)}<div class="sub">{_esc(sub)}</div></td>'
-            f"{_html_val(h_s, bold=(name == 'DNABERT-2-117M'), underline=(name == 'NTv2-50M'))}"
-            f"{_html_val(p_s, bold=(name == 'Caduceus-PS-131k'), underline=(name == 'HyenaDNA-32k'))}"
-            f"{_html_val(e_s, bold=is_primary, underline=(name == 'NTv2-50M'))}"
-            f"{_html_val(s_s, bold=(name == 'Caduceus-PS-131k'), underline=(name == 'DNABERT-2-117M'))}"
-            f"{_html_val(f'{nt_avg:.3f}' if nt_avg is not None else '—', bold=(name == 'Caduceus-PS-131k'), underline=(name == 'DNABERT-2-117M'))}"
-            f"{_html_val(f'{nt_flip * 100:.2f}%' if nt_flip is not None else '—', bold=is_hero, underline=(name == 'Caduceus-PS-131k'))}"
-            f"{_html_val(f'{gb_acc * 100:.2f}% / {gb_f1:.3f}' if (gb_acc is not None and gb_f1 is not None) else '—', bold=is_primary)}"
-            f"{_html_val(v32_s, bold=(name == 'Chromis-60M (1.13B)'), underline=(name == 'Caduceus-PS-131k'), cls=('fail' if v32_s in ('MaxLen', 'OOM') else ''))}"
-            f"{_html_val(rc_s, bold=(name == 'Chromis-60M (1.13B)'), underline=(name == 'Caduceus-PS-131k'))}"
-            "</tr>"
-        )
-
-    # --- Table 3 HTML: Supervised Long-Range VEP Linear Probe (1k -> 32k) ---
-    probe_models = [
-        ("NTv2-50M", ["eval_sota_ntv2_50m_vep_probe.json"], False, False),
-        ("DNABERT-2-117M", ["eval_sota_dnabert2_117m_vep_probe.json"], False, False),
-        ("HyenaDNA-32k", ["eval_sota_hyenadna_32k_vep_probe.json"], False, False),
-        ("Caduceus-PS-131k", ["eval_sota_caduceus_ps_131k_vep_probe.json"], False, False),
-        ("Chromis-60M (1.13B)", ["eval_60m_vep_probe.json"], True, False),
-        ("Chromis-60M-ext (2.70B)", ["eval_60m_ext_vep_probe.json"], True, True),
-    ]
-    t3_rows_html: list[str] = []
-    for pname, fns, is_hero, is_primary in probe_models:
-        plog = _find_first_json(logs_dir, fns)
-        eq = _extract_vep_probe_task(plog, "variant_effect_causal_eqtl")
-        cv = _extract_vep_probe_task(plog, "variant_effect_pathogenic_clinvar")
-        flips = [float(rec["rc_flip_rate"]) for mp in (eq, cv) for rec in mp.values() if not rec.get("oom") and rec.get("rc_flip_rate") is not None]
-        pflip = f"{max(flips) * 100:.2f}%" if flips else "—"
-        cells = []
-        for t_idx, mp in enumerate((eq, cv)):
-            for L in VEP_LENGTHS:
-                rec = mp.get(L)
-                if rec is None:
-                    cells.append(_html_val("—"))
-                elif rec.get("exceeds_max_len"):
-                    cells.append(_html_val("MaxLen", cls="fail"))
-                elif rec.get("oom"):
-                    cells.append(_html_val("OOM", cls="fail"))
-                else:
-                    is_bold = (pname == "Caduceus-PS-131k" and (t_idx == 1 or L in (1024, 16384, 32768))) or (pname == "NTv2-50M" and t_idx == 0 and L == 4096)
-                    is_ul = (is_primary and t_idx == 1) or (pname == "Chromis-60M (1.13B)" and t_idx == 0 and L == 32768)
-                    cells.append(_html_val(f"{rec['auroc']:.3f}", bold=is_bold, underline=is_ul))
-        tr_cls = ' class="hero-row"' if is_primary else ""
-        t3_rows_html.append(
-            f"<tr{tr_cls}>"
-            f'<td class="col-name">{"<strong>" + _esc(pname) + "</strong>" if is_hero else _esc(pname)}</td>'
-            + "".join(cells)
-            + _html_val(pflip, bold=is_hero)
-            + "</tr>"
-        )
-
-    # --- Table 4 HTML: 1k -> 131k Systems Efficiency Scaling ---
-    t4_rows_html: list[str] = []
-    for var in VARIANT_ORDER:
-        is_hero = var == "deltakmer"
-        vmap = eff.get(var) or {}
-        cells = []
-        for L in EFFICIENCY_LENGTHS:
-            rec = vmap.get(L)
-            if rec is None:
-                cells.append(_html_val("—"))
-            elif rec.get("oom"):
-                cells.append(_html_val("OOM", cls="fail"))
-            else:
-                kbp = _get_eff_kbp(rec)
-                vr = rec.get("peak_vram_gb") or rec.get("peak_memory_gb")
-                cells.append(_html_val(f"{kbp:.2f} / {float(vr):.2f}" if (kbp is not None and vr is not None) else "—", bold=is_hero and L == 131072))
-        tr_cls = ' class="hero-row"' if is_hero else ""
-        t4_rows_html.append(
-            f"<tr{tr_cls}>"
-            f'<td class="col-name">{"<strong>" + _esc(VARIANT_STYLES[var]["label"]) + "</strong>" if is_hero else _esc(VARIANT_STYLES[var]["label"])}</td>'
-            + "".join(cells)
-            + "</tr>"
-        )
-
-    # --- Table 5 HTML: RC-PLE Motif Enrichment & Causal Knockout (Chromis-60M-ext 2.70B primary) ---
-    motif_log = _find_first_json(logs_dir, ["motif_60m_ext_chr22.json", "motif_60m_chr22.json", "motif_ple.json"]) or {}
-    ko = motif_log.get("causal_knockout") or {}
-    ko_stages = ko.get("knockout_stages") or {}
-    ko_intact = ko.get("intact") or {}
-    t5_rows_html: list[str] = []
-    for lbl, rec, is_hero in (
-        ("All RC-PLE Gates", ko.get("knockout_all_ple"), True),
-        ("3-mer Tables Only", ko.get("knockout_3mer_only"), False),
-        ("6-mer Tables Only", ko.get("knockout_6mer_only"), False),
-        ("Early Band (L0–L4)", ko_stages.get("early"), False),
-        ("Middle Band (L5–L9)", ko_stages.get("middle"), False),
-        ("Late Band (L10–L15)", ko_stages.get("late"), False),
-    ):
-        r = rec if isinstance(rec, dict) else {}
-        tr_cls = ' class="hero-row"' if is_hero else ""
-        dl_s = f"{float(r['delta_loss']):+.6f}" if r.get("delta_loss") is not None else "—"
-        rp_s = f"{float(r['rel_ppl_increase_pct']):+.4f}%" if r.get("rel_ppl_increase_pct") is not None else "—"
-        ms_s = f"{float(r['motif_site_delta_loss']):+.6f}" if r.get("motif_site_delta_loss") is not None else "—"
-        bg_s = f"{float(r['bg_site_delta_loss']):+.6f}" if r.get("bg_site_delta_loss") is not None else "—"
-        ex_s = f"{float(r['motif_vs_bg_excess_delta']):+.6f}" if r.get("motif_vs_bg_excess_delta") is not None else "—"
-        t5_rows_html.append(
-            f"<tr{tr_cls}>"
-            f'<td class="col-name">{"<strong>" + _esc(lbl) + "</strong>" if is_hero else _esc(lbl)}</td>'
-            f"{_html_val(dl_s, bold=is_hero)}"
-            f"{_html_val(rp_s, bold=is_hero)}"
-            f"{_html_val(ms_s)}"
-            f"{_html_val(bg_s)}"
-            f"{_html_val(ex_s, bold=(lbl.startswith('Early') or is_hero))}"
-            "</tr>"
-        )
-
-    kpi_chr22 = f"{dk_chr22_ppl:.4f}" if dk_chr22_ppl is not None else "—"
-    kpi_60m = f"{float(ext_chr32):.4f}" if ext_chr32 is not None else "—"
-    kpi_spd = f"{speedup:.2f}×" if speedup is not None else "—"
-    intact_str = f"Chromis-60M-ext (2.70B bp) intact loss {float(ko_intact['loss']):.6f} (PPL {float(ko_intact['ppl']):.5f})" if ko_intact.get("loss") else "—"
-
-    html_doc = f"""<!DOCTYPE html>
+def generate_html_preview(figures_dir: Path, out_path: Path) -> Path:
+    """Build a self-contained visual index for the current manuscript."""
+    figures = []
+    for svg in sorted(figures_dir.glob("fig[1-6]_*.svg")):
+        markup = svg.read_text(encoding="utf-8")
+        markup = markup.replace('id="mmArrow', f'id="{svg.stem}-mmArrow')
+        markup = markup.replace("url(#mmArrow", f"url(#{svg.stem}-mmArrow")
+        figures.append(f"<figure>{markup}</figure>")
+    body = "\n".join(figures)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(
+        f"""<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Chromis: Bidirectional Hybrid Gated DeltaNet + Block-Sparse Attention + RC-PLE for Long-Range DNA</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <style>
-    :root {{
-      --bg: #FFFFFF;
-      --surface: #F8F9FB;
-      --macro: #F3F3F4;
-      --ink: #202226;
-      --ink-sub: #28292D;
-      --muted: #6D717E;
-      --border: #D7D9E2;
-      --grid: #E6E6EC;
-      --hero: #DE4C48;
-      --hero-dark: #C63834;
-      --hero-emph: #A4312E;
-      --hero-tint: #FFF2F2;
-      --hero-border: #E5B0AE;
-      --font-sans: 'Google Sans', 'Plus Jakarta Sans', 'Product Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
-      --font-mono: 'JetBrains Mono', 'DejaVu Sans Mono', Menlo, monospace;
-    }}
-    * {{ box-sizing: border-box; }}
-    html {{ scroll-behavior: smooth; }}
-    body {{
-      margin: 0;
-      background: var(--bg);
-      color: var(--ink);
-      font-family: var(--font-sans);
-      font-size: 15px;
-      line-height: 1.62;
-      -webkit-font-smoothing: antialiased;
-    }}
-    .topbar {{
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: rgba(255, 255, 255, 0.94);
-      backdrop-filter: blur(8px);
-      border-bottom: 1px solid var(--grid);
-    }}
-    .topbar-inner {{
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 11px 24px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap;
-    }}
-    .brand {{
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 700;
-      font-size: 16px;
-      color: var(--ink);
-      text-decoration: none;
-    }}
-    .brand-dot {{
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: var(--hero);
-      display: inline-block;
-    }}
-    nav {{
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      flex-wrap: wrap;
-    }}
-    nav a {{
-      color: var(--muted);
-      text-decoration: none;
-      font-size: 13.5px;
-      font-weight: 500;
-    }}
-    nav a:hover {{ color: var(--hero-dark); }}
-    .print-btn {{
-      background: var(--hero-tint);
-      color: var(--hero-emph);
-      border: 1px solid var(--hero-border);
-      border-radius: 999px;
-      padding: 5px 13px;
-      font-family: var(--font-sans);
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-    }}
-    .print-btn:hover {{ background: #FFE6E5; }}
-    main {{
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 36px 24px 68px;
-    }}
-    .hero-header {{
-      border-bottom: 1px solid var(--grid);
-      padding-bottom: 26px;
-      margin-bottom: 34px;
-    }}
-    .eyebrow {{
-      display: inline-block;
-      background: var(--hero-tint);
-      color: var(--hero-emph);
-      border: 1px solid var(--hero-border);
-      border-radius: 999px;
-      padding: 3px 12px;
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.02em;
-      margin-bottom: 12px;
-    }}
-    h1 {{
-      font-size: 32px;
-      line-height: 1.22;
-      font-weight: 700;
-      margin: 0 0 12px;
-      color: var(--ink);
-      letter-spacing: -0.02em;
-    }}
-    .lead {{
-      color: var(--muted);
-      font-size: 15.5px;
-      max-width: 920px;
-      margin: 0 0 20px;
-    }}
-    .kpi-grid {{
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-      gap: 12px;
-    }}
-    .kpi-card {{
-      background: var(--surface);
-      border: 1px solid var(--grid);
-      border-radius: 10px;
-      padding: 13px 16px;
-    }}
-    .kpi-card.hero {{
-      background: var(--hero-tint);
-      border-color: var(--hero-border);
-    }}
-    .kpi-val {{
-      font-size: 22px;
-      font-weight: 700;
-      color: var(--ink);
-      line-height: 1.2;
-    }}
-    .kpi-card.hero .kpi-val {{ color: var(--hero-emph); }}
-    .kpi-lbl {{
-      font-size: 12.2px;
-      color: var(--muted);
-      margin-top: 4px;
-    }}
-    section {{
-      margin-bottom: 44px;
-    }}
-    h2 {{
-      font-size: 21px;
-      font-weight: 700;
-      color: var(--ink);
-      margin: 0 0 8px;
-      letter-spacing: -0.01em;
-    }}
-    .sec-desc {{
-      color: var(--muted);
-      font-size: 14px;
-      margin: 0 0 18px;
-    }}
-    figure {{
-      margin: 0 0 24px;
-      background: #FFFFFF;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px 18px 14px;
-    }}
-    figcaption {{
-      margin-top: 12px;
-      padding-top: 10px;
-      border-top: 1px solid var(--grid);
-      font-size: 13px;
-      color: var(--muted);
-      line-height: 1.5;
-    }}
-    figcaption strong {{ color: var(--ink); }}
-    .table-card {{
-      background: #FFFFFF;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 18px 20px 16px;
-      margin-bottom: 24px;
-      overflow-x: auto;
-    }}
-    .table-title {{
-      font-size: 14.5px;
-      font-weight: 700;
-      color: var(--ink);
-      margin: 0 0 4px;
-    }}
-    .table-sub {{
-      font-size: 12.5px;
-      color: var(--muted);
-      margin: 0 0 14px;
-    }}
-    table {{
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-      font-variant-numeric: tabular-nums;
-    }}
-    thead th {{
-      background: #F6F7FA;
-      color: var(--ink-sub);
-      font-weight: 700;
-      padding: 9px 10px;
-      text-align: center;
-      border-top: 1.8px solid var(--ink);
-      border-bottom: 1px solid var(--border);
-      white-space: nowrap;
-    }}
-    thead tr.group-row th {{
-      border-bottom: 1px solid var(--grid);
-      font-size: 12.2px;
-      letter-spacing: 0.01em;
-    }}
-    thead th.col-name, tbody td.col-name {{ text-align: left; }}
-    tbody td {{
-      padding: 9px 10px;
-      text-align: center;
-      border-bottom: 1px solid var(--grid);
-      color: var(--ink-sub);
-    }}
-    tbody tr:last-child td {{ border-bottom: 1.8px solid var(--ink); }}
-    tbody tr.hero-row td {{
-      background: var(--hero-tint);
-      color: var(--hero-emph);
-      border-top: 1px solid var(--hero-border);
-      border-bottom: 1.8px solid var(--hero-dark);
-    }}
-    tbody td .sub {{
-      font-size: 11.2px;
-      color: var(--muted);
-      font-weight: 400;
-      margin-top: 2px;
-    }}
-    td.tbd {{
-      color: #8E929E;
-      font-style: italic;
-    }}
-    td.fail {{
-      color: #A4312E;
-      font-weight: 600;
-      font-family: var(--font-mono);
-      font-size: 12px;
-    }}
-    .table-note {{
-      margin-top: 12px;
-      font-size: 12.2px;
-      color: var(--muted);
-      line-height: 1.5;
-    }}
-    code {{
-      font-family: var(--font-mono);
-      font-size: 12px;
-      background: var(--surface);
-      padding: 1px 5px;
-      border-radius: 4px;
-      border: 1px solid var(--grid);
-    }}
-    @media print {{
-      .topbar {{ display: none; }}
-      main {{ padding: 0; max-width: 100%; }}
-      figure, .table-card {{ break-inside: avoid; border-color: #D7D9E2; }}
-    }}
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chromis | Manuscript figures</title>
+<style>
+body {{ margin: 0; background: #edf3f2; color: #172d36; font: 1rem system-ui, sans-serif; }}
+main {{ max-width: 980px; margin: auto; padding: 1.5rem; }}
+header {{ margin-bottom: 2rem; }}
+a {{ color: #08665e; }}
+figure {{ margin: 0 0 1.5rem; padding: 1rem; background: white; border-radius: .5rem; }}
+svg {{ width: 100%; height: auto; display: block; }}
+</style>
 </head>
-<body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="#top"><span class="brand-dot"></span>Chromis — DNA Foundation Model</a>
-      <nav>
-        <a href="#architecture">Architecture</a>
-        <a href="#ablation">Ablation</a>
-        <a href="#sota">SOTA &amp; VEP</a>
-        <a href="#probe">Long-Context Probe</a>
-        <a href="#efficiency">131k Scaling</a>
-        <a href="#interpretability">RC-PLE Motifs</a>
-        <button class="print-btn" onclick="window.print()">Print / Export PDF</button>
-      </nav>
-    </div>
-  </header>
-
-  <main id="top">
-    <div class="hero-header">
-      <div class="eyebrow">Chromis Preprint Preview · Verified JSON-Backed Results</div>
-      <h1>Chromis: Bidirectional Hybrid Gated DeltaNet with Block-Sparse Attention and Reverse-Complement Per-Layer <em>k</em>-mer Embeddings</h1>
-      <p class="lead">
-        A single-nucleotide, mathematically reverse-complement (RC) equivariant DNA foundation model combining a 3:1 hybrid backbone
-        (Bi-Gated DeltaNet + RoPE Bi-Block-Sparse Attention) with leak-free, zero-collision 3-mer (4<sup>3</sup>=64) and 6-mer (4<sup>6</sup>=4,096)
-        per-layer embeddings. Every metric below is auto-populated directly from verified run logs in <code>experiments/logs/*.json</code>.
-      </p>
-      <div class="kpi-grid">
-        <div class="kpi-card hero">
-          <div class="kpi-val">{kpi_chr22} PPL</div>
-          <div class="kpi-lbl">#1 Held-Out chr22 Test (6-Way Iso-Active)</div>
-        </div>
-        <div class="kpi-card hero">
-          <div class="kpi-val">0.00% / 0.0</div>
-          <div class="kpi-lbl">NT-18 &amp; GB-8 RC-Flip / Zero-Shot VEP |ΔLLR|</div>
-        </div>
-        <div class="kpi-card hero">
-          <div class="kpi-val">{kpi_spd} Faster</div>
-          <div class="kpi-lbl">vs. Dense Transformer @ 131k bp (Linear O(L) VRAM)</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-val">{kpi_60m} PPL</div>
-          <div class="kpi-lbl">Chromis-60M-ext chr22 @ 32k (2.70B bp)</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-val">0.721 (+3.48 pp)</div>
-          <div class="kpi-lbl">ClinVar Monotonic AUROC (1k→32k, 0.03% Flip)</div>
-        </div>
-      </div>
-    </div>
-
-    <section id="architecture">
-      <h2>1. Architecture Overview</h2>
-      <p class="sec-desc">Paired-strand (+)/(−) equivariant macro-blocks resolve the three-way trade-off between O(L²) attention, decaying recurrent states, and lossy tokenization.</p>
-      <figure>
-        {_inline_svg(figures_dir / "fig1_architecture.svg")}
-        <figcaption><strong>Figure 1. Chromis architectural comparison.</strong> (a) Dense Transformers scale quadratically and break SNV/RC symmetry under k-mer/BPE tokenization; (b) Pure Bi-SSMs scale linearly but lack sparse global lookup; (c) <strong>Chromis</strong> interleaves 3× Bi-Gated DeltaNet (lavender) with 1× Bi-Block-Sparse Global Attention (coral) and leak-free per-layer 3-mer/6-mer RC-PLE tables (peach/cream).</figcaption>
-      </figure>
-    </section>
-
-    <section id="ablation">
-      <h2>2. Controlled Iso-Active Six-Way Ablation &amp; Progressive 60M Pretraining</h2>
-      <p class="sec-desc">All six 21.3M-active variants share identical GRCh38 data order, 262.14M bp budget, and 0.82% active-parameter spread; Chromis ranks strictly #1 on identical held-out <code>chr22</code> batches.</p>
-      <div class="table-card">
-        <div class="table-title">Table 1. Controlled Iso-Active Architecture Ablation (Phase 2) &amp; Identical chr22 Generalization</div>
-        <div class="table-sub">Locked 4,096 bp GRCh38 pretraining (262.14M bp), identical chr22 test suite (314,749 masked tokens, <code>sha256=eaa712d1</code>), 3-seed NT-18 LP, and standardized L4 throughput. <strong>Bold</strong> = best, <u>underline</u> = second-best.</div>
-        <table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th class="col-name">Model Variant</th>
-              <th>Active / PLE</th>
-              <th>Val PPL (4k) ↓</th>
-              <th>chr22 PPL ↓</th>
-              <th>chr22 Acc ↑</th>
-              <th>NT-18 MCC ↑</th>
-              <th>L4 Thr. (kbp/s) ↑</th>
-            </tr>
-          </thead>
-          <tbody>
-            {"".join(t1_rows_html)}
-          </tbody>
-        </table>
-        <div class="table-note">All 6/6 variants achieve exact 0.00% empirical NT-18 RC-flip and ≤2.4×10<sup>−7</sup> chr22 RC probability discrepancy. Identical chr22 test evaluation resolves B2's training-log <code>val_batches=128</code> vs. <code>32</code> discrepancy cleanly.</div>
-      </div>
-      <figure>
-        {_inline_svg(figures_dir / "fig2_pretraining_curves.svg")}
-        <figcaption><strong>Figure 2. Pretraining convergence and progressive context curriculum.</strong> (a) Six-way iso-active ablation validation perplexity at 4k bp; (b) Chromis-60M progressive curriculum spanning Stages 1–3 (1.13B bp) and Phase 3A-Extended Stages 4A–4C (2.70B bp total, ~95% full GRCh38 epoch) with zero NaNs, flat A100 VRAM (11.2–11.8 GB), and −4.78% lower locked chr22 32k perplexity (2.5632 → 2.4407).</figcaption>
-      </figure>
-    </section>
-
-    <section id="sota">
-      <h2>3. Downstream Regulatory Genomics (NT-18, GB-8) &amp; Zero-Shot VEP</h2>
-      <p class="sec-desc">Head-to-head 3-seed linear-probe comparison on identical splits against four published DNA foundation models re-evaluated under the same harness.</p>
-      <div class="table-card">
-        <div class="table-title">Table 2. SOTA Regulatory Genomics, Empirical RC-Flip Consistency &amp; Zero-Shot Long-Range VEP</div>
-        <div class="table-sub">NT-18 reports category and macro-average MCC (3-seed LP); GB-8 reports Top-1 Accuracy / Macro-F1; Zero-Shot VEP reports mean ClinVar + eQTL AUROC at 32,768 bp and max empirical RC-LLR discrepancy.</div>
-        <table>
-          <thead>
-            <tr class="group-row">
-              <th rowspan="2" class="col-name">Model</th>
-              <th colspan="6">Nucleotide Transformer (18 Tasks, 3-Seed LP MCC ↑)</th>
-              <th rowspan="2">GB-8 Acc / F1</th>
-              <th colspan="2">Zero-Shot VEP (32k)</th>
-            </tr>
-            <tr>
-              <th>Histone</th>
-              <th>Promoter</th>
-              <th>Enhancer</th>
-              <th>Splice</th>
-              <th>Avg MCC</th>
-              <th>RC-Flip ↓</th>
-              <th>AUROC ↑</th>
-              <th>|ΔLLR<sub>RC</sub>| ↓</th>
-            </tr>
-          </thead>
-          <tbody>
-            {"".join(t2_rows_html)}
-          </tbody>
-        </table>
-        <div class="table-note">†DNABERT-2-117M hits CUDA OOM on 32k eQTL (ClinVar-only 0.476). Continuing GRCh38 pretraining from 1.13B to 2.70B bp (<code>Chromis-60M-ext</code>) significantly improves NT-18 LP AUROC (0.8240 vs. 0.8197, 15/18 wins, exact Wilcoxon p=0.0237), surpasses HyenaDNA-32k on NT-18 MCC (0.4956 vs. 0.4949), and lifts GB-8 LP to 77.64% Acc / 0.5784 MCC. End-to-end fine-tuning reaches <strong>0.5435 MCC / 0.8539 AUROC</strong> on NT-3 (<code>eval_60m_nt3_ft.json</code>) and <strong>87.84% Acc / 0.7606 MCC / 0.9265 AUROC</strong> across 6/8 evaluated GB-8 tasks (<code>eval_60m_ext_gb8_ft_partial.json</code>; 5 tasks × 3 seeds + <code>human_enhancers_ensembl</code> × 2 seeds; <code>human_ocr_ensembl</code> &amp; <code>human_ensembl_regulatory</code> omitted due to compute cap), all with strict <strong>0.00% RC-flip</strong>.</div>
-      </div>
-      <figure>
-        {_inline_svg(figures_dir / "fig4_downstream_benchmarks.svg")}
-        <figcaption><strong>Figure 3. Downstream classification, reverse-complement stability, and zero-shot VEP.</strong> Non-RC-equivariant SOTA models flip 15.9%–21.0% of NT-18 test predictions under reverse complementation, whereas Chromis achieves strict 0.00% flips and ranks #1 on 32k zero-shot VEP with 0.0 LLR discrepancy.</figcaption>
-      </figure>
-    </section>
-
-    <section id="probe">
-      <h2>4. Long-Context Biological Utility: Supervised LRB VEP Probe (1k–32k bp)</h2>
-      <p class="sec-desc">Official chromosome-disjoint LRB splits (4,000 train / 1,000 val / 1,000 test, 0 reference mismatches, 3 seeds) prove direct biological gains from 16k–32k bp genomic context.</p>
-      <div class="table-card">
-        <div class="table-title">Table 3. Supervised Long-Range VEP Linear Probe Across Expanding Contexts (1k → 32k bp)</div>
-        <div class="table-sub">3-seed test AUROC using exact RC-invariant variant-pair features <code>[h_ref, h_alt, h_alt−h_ref, h_alt⊙h_ref]</code> (<code>scripts/eval_vep_probe.py</code>).</div>
-        <table>
-          <thead>
-            <tr class="group-row">
-              <th rowspan="2" class="col-name">Model</th>
-              <th colspan="4">Causal eQTL (AUROC ↑)</th>
-              <th colspan="4">Pathogenic ClinVar Coding (AUROC ↑)</th>
-              <th rowspan="2">Max RC-Flip ↓</th>
-            </tr>
-            <tr>
-              <th>1k</th><th>4k</th><th>16k</th><th>32k</th>
-              <th>1k</th><th>4k</th><th>16k</th><th>32k</th>
-            </tr>
-          </thead>
-          <tbody>
-            {"".join(t3_rows_html)}
-          </tbody>
-        </table>
-        <div class="table-note">All 4/4 published SOTA baselines evaluated on identical splits. <strong>Chromis-60M-ext (2.70B bp)</strong> improves ClinVar strictly monotonically from 0.687 (1k) → 0.708 (4k) → 0.709 (16k) → <strong>0.721 (+3.48 pp, +5.81 pp over 1.13B)</strong> and AUPRC 0.610 → 0.645 (+3.53 pp) while scaling eQTL medium (4–16k) by <strong>+8.95 pp</strong> and distal (&gt;16k) by <strong>+3.92 pp</strong> at <strong>0.00%–0.03% RC-flip</strong> (vs. 3.83% for 35B-trained Caduceus-PS, 24.4%–41.8% DNABERT-2 with 32k eQTL OOM, 23.3%–45.7% HyenaDNA, and 24.9%–42.2% NTv2-50M hitting MaxLen &gt;4k).</div>
-      </div>
-      <figure>
-        {_inline_svg(figures_dir / "fig6_vep_probe.svg")}
-        <figcaption><strong>Figure 4. Long-context VEP linear-probe scaling and TSS distance stratification across all 4/4 SOTA models and Chromis-60M / 60M-ext.</strong> (a) ClinVar AUROC across 1k–32k bp; (b) Causal eQTL AUROC &amp; empirical RC prediction flip comparison; (c) Chromis-60M-ext eQTL AUROC stratified by distance to nearest TSS.</figcaption>
-      </figure>
-    </section>
-
-    <section id="efficiency">
-      <h2>5. Systems Efficiency Scaling (1k → 131k bp)</h2>
-      <p class="sec-desc">Single-GPU NVIDIA L4 (22 GB, BF16, gradient checkpointing, FLA Triton active) verification of Proposition 3 linear-dominant complexity.</p>
-      <div class="table-card">
-        <div class="table-title">Table 4. Forward + Backward Throughput (kbp/s) / Peak CUDA Memory (GB) Across 1k–131k bp</div>
-        <div class="table-sub">Measured on NVIDIA L4 22 GB (<code>bench_efficiency_gc.json</code>, batch_size=1, native BF16).</div>
-        <table>
-          <thead>
-            <tr>
-              <th class="col-name">Model Variant</th>
-              <th>1 kbp</th><th>4 kbp</th><th>16 kbp</th><th>32 kbp</th><th>64 kbp</th><th>131 kbp</th>
-            </tr>
-          </thead>
-          <tbody>
-            {"".join(t4_rows_html)}
-          </tbody>
-        </table>
-        <div class="table-note">At 131,072 bp, Chromis delivers <strong>16.25 kbp/s</strong> (8.06 s/step, 11.86 GB VRAM) versus 3.30 kbp/s (39.66 s/step) for Dense-BiTransformer—a <strong>4.92× speedup</strong> with exact linear O(L) VRAM scaling while B2 Bi-SSM hits OOM.</div>
-      </div>
-      <figure>
-        {_inline_svg(figures_dir / "fig3_efficiency_scaling.svg")}
-        <figcaption><strong>Figure 5. Systems efficiency scaling across 1k–131k bp.</strong> (a) Training throughput (kbp/s) and (b) peak CUDA VRAM (GB) demonstrating linear O(L) memory scaling and a 4.92× speedup over dense attention at 131k bp.</figcaption>
-      </figure>
-    </section>
-
-    <section id="interpretability">
-      <h2>6. Biological Interpretability &amp; Causal Attribution of RC-PLE</h2>
-      <p class="sec-desc">Depth-resolved inspection of collision-free 3-mer and 6-mer tables plus 78,648-token held-out <code>chr22</code> gate knockouts (<code>motif_60m_ext_chr22.json</code>, 2.70B bp).</p>
-      <figure>
-        {_inline_svg(figures_dir / "fig5_rc_ple_motifs.svg")}
-        <figcaption><strong>Figure 6. Depth-resolved RC-PLE interpretability and causal attribution (Chromis-60M-ext, 2.70B bp).</strong> (a) Per-layer gate magnitudes rising to 0.1927 at L15; (b) Signed enrichment z-scores revealing early CpG 3-mer specialization (ρ = −0.985, 4.00×, q = 0.0010) shifting to middle/late poly-A (10.40× / 6.93×) and TATA box (6.93×) hexamers; (c) Causal knockout ΔMLM loss across 78,648 masked bases.</figcaption>
-      </figure>
-      <div class="table-card">
-        <div class="table-title">Table 5. Causal RC-PLE Knockout &amp; Motif-Site Attribution on Held-Out chr22 (78,648 Masked Bases)</div>
-        <div class="table-sub">{_esc(intact_str)} · Stratifying loss deltas across 13,312 canonical regulatory motif tokens vs. background genomic sites.</div>
-        <table>
-          <thead>
-            <tr>
-              <th class="col-name">Knockout Intervention</th>
-              <th>ΔMLM Loss</th>
-              <th>Rel. PPL Δ (%)</th>
-              <th>Motif-Site ΔLoss</th>
-              <th>BG-Site ΔLoss</th>
-              <th>Motif-vs-BG Excess Δ</th>
-            </tr>
-          </thead>
-          <tbody>
-            {"".join(t5_rows_html)}
-          </tbody>
-        </table>
-        <div class="table-note">Continuing pretraining from 1.13B to 2.70B bp strengthens all-PLE causal knockout by <strong>+59%</strong> (+0.000622 → <strong>+0.000991</strong>, +0.0991% PPL), amplifies early motif-selective excess <strong>3.5×</strong> (+0.000218 → <strong>+0.000775</strong>), and turns aggregate motif-vs-background excess strictly positive (<strong>+0.000309</strong>).</div>
-      </div>
-    </section>
-
-    <footer style="margin-top: 44px; padding-top: 18px; border-top: 1px solid var(--border); font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;">
-      <div><strong>Chromis</strong> · Auto-generated strictly from verified logs in <code>experiments/logs/*.json</code> via <code>scripts/make_figures.py</code> · Audited ledger: 1,043.20 / 2,500.00 Colab units.</div>
-      <div>Code &amp; Reproducibility: <a href="https://github.com/vietlinhh02/deltakmer-dna" style="color: var(--hero-dark); text-decoration: none; font-weight: 600;">github.com/vietlinhh02/deltakmer-dna</a> (internal package: <code>deltakmer</code>)</div>
-    </footer>
-  </main>
-</body>
-</html>
-"""
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(html_doc, encoding="utf-8")
+<body><main><header>
+<h1>Chromis manuscript figures</h1>
+<p><a href="main.pdf">Read the manuscript</a> · <a href="poster.pdf">Research poster</a></p>
+</header>{body}</main></body></html>
+""",
+        encoding="utf-8",
+    )
     return out_path
 
 
-# =============================================================================
-# CLI Entry Point
-# =============================================================================
+def _export_figures(paths: list[Path], formats: list[str]) -> list[Path]:
+    """Render each vector original to PDF or PNG with librsvg."""
+    outputs = []
+    converter = shutil.which("rsvg-convert")
+    if not converter and formats:
+        raise SystemExit("Install librsvg's rsvg-convert, or run with --svg-only.")
+    for path in paths:
+        for fmt in formats:
+            target = path.with_suffix(f".{fmt}")
+            command = [converter, "-f", fmt, "-o", str(target), str(path)]
+            if fmt == "png":
+                command[1:1] = ["--zoom", "2"]
+            subprocess.run(command, check=True)
+            outputs.append(target)
+    return outputs
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Generate MiniMax-M4 styled Chromis figures, SVG summary cards, editorial HTML preview, and LaTeX table macros."
+        description="Generate Chromis figures, HTML preview, and LaTeX table macros."
     )
     parser.add_argument("--logs-dir", type=Path, default=DEFAULT_LOGS_DIR, help="Directory containing JSON logs")
     parser.add_argument("--figures-dir", type=Path, default=DEFAULT_FIGURES_DIR, help="Output directory for figures")
     parser.add_argument("--tables-out", type=Path, default=DEFAULT_TABLES_OUT, help="Output LaTeX macros file")
     parser.add_argument("--html-out", type=Path, default=DEFAULT_HTML_OUT, help="Output standalone HTML preview path")
-    parser.add_argument("--formats", nargs="+", default=["pdf", "png", "svg"], help="Output formats when matplotlib is available")
+    parser.add_argument("--formats", nargs="+", choices=["pdf", "png", "svg"], default=["pdf", "png", "svg"], help="Export formats")
     parser.add_argument("--svg-only", action="store_true", help="Force zero-dependency pure-Python SVG output for all figures")
-    parser.add_argument("--svg-tables", action="store_true", help="Generate standalone MiniMax-M4 SVG summary table cards")
-    parser.add_argument("--html", action="store_true", help="Generate standalone MiniMax-M4 editorial HTML preview (paper/preview.html)")
+    parser.add_argument("--svg-tables", action="store_true", help="Generate summary charts and tables")
+    parser.add_argument("--html", action="store_true", help="Generate the HTML figure preview (paper/preview.html)")
     parser.add_argument("--tables", action="store_true", help="Auto-generate paper/generated_tables.tex only")
     parser.add_argument(
         "--only",
@@ -3644,25 +1973,25 @@ def main() -> None:
     else:
         targets = {"fig1", "fig2", "fig3", "fig4", "fig5", "fig6", "svg_tables", "html", "tables"}
 
-    print(f"[make_figures] matplotlib={HAS_MATPLOTLIB} numpy={HAS_NUMPY} svg_only={args.svg_only} logs_dir={args.logs_dir}")
-
-    generated: list[Path] = []
+    figures = []
     if "fig1" in targets:
-        generated.extend(make_fig1(args.figures_dir, args.formats, svg_only=args.svg_only))
-    if "fig2" in targets:
-        generated.extend(make_fig2(args.logs_dir, args.figures_dir, args.formats, svg_only=args.svg_only))
-    if "fig3" in targets:
-        generated.extend(make_fig3(args.logs_dir, args.figures_dir, args.formats, svg_only=args.svg_only))
-    if "fig4" in targets:
-        generated.extend(make_fig4(args.logs_dir, args.figures_dir, args.formats, svg_only=args.svg_only))
-    if "fig5" in targets:
-        generated.extend(make_fig5(args.logs_dir, args.figures_dir, args.formats, svg_only=args.svg_only))
-    if "fig6" in targets:
-        generated.extend(make_fig6(args.logs_dir, args.figures_dir, args.formats, svg_only=args.svg_only))
+        figures.append(_generate_fig1_svg(args.figures_dir / "fig1_architecture.svg"))
+    plots = {
+        "fig2": (_generate_fig2_svg, "fig2_pretraining_curves"),
+        "fig3": (_generate_fig3_svg, "fig3_efficiency_scaling"),
+        "fig4": (_generate_fig4_svg, "fig4_downstream_benchmarks"),
+        "fig5": (_generate_fig5_svg, "fig5_rc_ple_motifs"),
+        "fig6": (_generate_fig6_svg, "fig6_vep_probe"),
+    }
+    for name, (generate, filename) in plots.items():
+        if name in targets:
+            figures.extend(generate(args.logs_dir, args.figures_dir / f"{filename}.svg"))
     if "svg_tables" in targets:
-        generated.extend(make_svg_tables(args.logs_dir, args.figures_dir))
+        figures.extend(make_svg_tables(args.logs_dir, args.figures_dir))
+    formats = [] if args.svg_only else [fmt for fmt in args.formats if fmt != "svg"]
+    generated = figures + _export_figures(figures, formats)
     if "html" in targets:
-        generated.append(generate_html_preview(args.logs_dir, args.figures_dir, args.html_out))
+        generated.append(generate_html_preview(args.figures_dir, args.html_out))
     if "tables" in targets:
         generated.append(generate_latex_tables(args.logs_dir, args.tables_out))
 

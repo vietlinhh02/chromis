@@ -17,11 +17,11 @@
 \usepackage{enumitem}
 \usepackage{subcaption}
 
-% MiniMax-M4 editorial design tokens (arXiv:2612.11484v1)
-\definecolor{mmHeroTint}{HTML}{FFF2F2}
-\definecolor{mmCrimson}{HTML}{C63834}
+% Figure and table colors
+\definecolor{mmHeroTint}{HTML}{E5F3EF}
+\definecolor{mmCrimson}{HTML}{08665E}
 \definecolor{mmSlate}{HTML}{4C4E57}
-\definecolor{mmBorder}{HTML}{E5B0AE}
+\definecolor{mmBorder}{HTML}{A8CECA}
 \definecolor{mmHeader}{HTML}{F6F7FA}
 
 \hypersetup{
@@ -127,11 +127,11 @@ implementation trades throughput against memory as context grows.
       \fbox{\parbox{0.96\textwidth}{\centering\vspace{1.2em}
       \textbf{Figure 1: \ModelName{} Architecture Schematic}\\[0.4em]
       Vector source generated at \path{paper/figures/fig1_architecture.svg}.\\
-      Compile PDF/PNG via \texttt{python3 scripts/make\_figures.py --only fig1} once \texttt{matplotlib} is available.
+      Compile PDF/PNG via \texttt{python3 scripts/make\_figures.py --only fig1} once \texttt{rsvg-convert} is available.
       \vspace{1.2em}}}%
     }%
   }
-  \caption{\textbf{Architectural comparison.} (a)~Dense bidirectional Transformers incur $O(L^2)$ attention memory and typically rely on coarse $k$-mer/BPE tokenization that breaks SNV alignment and RC symmetry. (b)~Pure bidirectional SSMs (Caduceus-style) achieve $O(L)$ scaling and exact RC equivariance, but compress global context into a fixed decaying state without sparse point-to-point retrieval. (c)~\textbf{\ModelName{}} pairs $1$-bp RC-equivariant streams $(H^{(+)}, H^{(-)})$ through a 3:1 macro-block of $3\times$ Bidirectional Gated DeltaNet ($\BiGDN$) and $1\times$ Bidirectional Block-Sparse Global Attention ($\BiBSA$), augmented at every layer with leak-free, zero-collision $3$-mer and $6$-mer $\RCPLE$ tables.}
+  \caption{\textbf{Chromis architecture.} Forward and reverse-complement streams share a repeating block of three bidirectional Gated DeltaNet layers and one bidirectional sparse attention layer. Per-layer embeddings inject canonical $3$-mer and $6$-mer features. Task heads supply RC-equivariant masked-token outputs or RC-invariant sequence predictions.}
   \label{fig:architecture}
 \end{figure}
 
@@ -493,10 +493,10 @@ Table~\ref{tab:ablation} compares the six iso-active parameter-matched variants 
   }{%
     \fbox{\parbox{0.92\textwidth}{\centering\vspace{0.9em}
     \textbf{Figure 2: Pretraining MLM Convergence \& Progressive Context Curriculum ($1.13\text{B} \to 2.70\text{B}$\,bp)}\\[0.3em]
-    Vector SVG rendered at \path{paper/figures/fig2_pretraining_curves.svg} (verified 0 geometry defects).
+    Vector SVG rendered at \path{paper/figures/fig2_pretraining_curves.svg}.
     \vspace{0.9em}}}%
   }
-  \caption{\textbf{Pretraining convergence across variants and progressive $60\text{M}$ scaling.} (a)~Iso-active six-way ablation validation perplexity at $4$\,kbp on GRCh38; (b)~\ModelName{}-60M progressive $4\text{k} \to 16\text{k} \to 32\text{k}$\,bp curriculum across Phase~3A ($1.13\text{B}$\,bp) and Phase~3A-Extended ($2.70\text{B}$\,bp total, zero NaNs, flat A100 VRAM).}
+  \caption{\textbf{Pretraining convergence.} (A) Validation perplexity for the six ablation configurations. (B) Initial and continued pretraining for Chromis-60M, plotted as separate segments for each stage. Validation batches and context lengths may differ between stages.}
   \label{fig:pretrain}
 \end{figure}
 
@@ -622,11 +622,11 @@ As an additional $512$-bp positive-control diagnostic (\texttt{splice\_donor\_po
     \includegraphics[width=\textwidth]{figures/fig6_vep_probe.pdf}%
   }{%
     \fbox{\parbox{0.92\textwidth}{\centering\vspace{0.9em}
-    \textbf{Figure 4: Supervised Long-Context VEP Linear Probe ($1\text{k} \to 32\text{k}$\,bp \& TSS Distance)}\\[0.3em]
-    Vector SVG rendered at \path{paper/figures/fig6_vep_probe.svg} (verified 0 geometry defects).
+    \textbf{Supervised Long-Context VEP Linear Probe ($1\text{k} \to 32\text{k}$\,bp \& TSS Distance)}\\[0.3em]
+    Vector SVG rendered at \path{paper/figures/fig6_vep_probe.svg}.
     \vspace{0.9em}}}%
   }
-  \caption{\textbf{Long-context biological utility on supervised LRB VEP probing ($1\text{k}$--$32\text{k}$\,bp, all 4/4 SOTA + \ModelName{}-60M / 60M-ext).} (a)~Pathogenic ClinVar coding AUROC across $1\text{k}$--$32\text{k}$\,bp showing strictly monotonic scaling for \ModelName{}-60M-ext ($0.687 \to 0.721$, $+3.48$\,pp) versus \texttt{DNABERT-2} degradation and \texttt{NTv2-50M} \textsc{MaxLen}. (b)~Causal eQTL AUROC and empirical RC-flip summary ($0.00\%$--$0.03\%$ vs.\ $3.77\%$--$45.67\%$ for SOTA baselines). (c)~\ModelName{}-60M-ext TSS-distance stratification showing $+8.95$\,pp monotonic gains on medium ($4\text{k}$--$16\text{k}$) and $+3.92$\,pp ($4\text{k}\to 32\text{k}$) on distal ($>16\text{k}$) regulatory variants.}
+  \caption{\textbf{Supervised variant-effect probes.} (A) ClinVar coding AUROC and (B) causal eQTL AUROC across evaluated context lengths. (C) Chromis-60M-ext eQTL AUROC stratified by distance to the transcription start site.}
   \label{fig:vep_probe}
 \end{figure}
 
@@ -636,11 +636,11 @@ As an additional $512$-bp positive-control diagnostic (\texttt{splice\_donor\_po
     \includegraphics[width=\textwidth]{figures/fig4_downstream_benchmarks.pdf}%
   }{%
     \fbox{\parbox{0.92\textwidth}{\centering\vspace{0.9em}
-    \textbf{Figure 3: Downstream Benchmarks, Empirical RC-Flip \& Zero-Shot VEP}\\[0.3em]
-    Vector SVG rendered at \path{paper/figures/fig4_downstream_benchmarks.svg} (verified 0 geometry defects).
+    \textbf{Downstream Benchmarks, Empirical RC-Flip \& Zero-Shot VEP}\\[0.3em]
+    Vector SVG rendered at \path{paper/figures/fig4_downstream_benchmarks.svg}.
     \vspace{0.9em}}}%
   }
-  \caption{\textbf{Downstream regulatory genomics, RC consistency, and zero-shot VEP.} (a)~Nucleotide Transformer (18 tasks) 3-seed LP MCC across all 6 ablation variants, 4 published SOTA baselines, and \ModelName{}-60M / 60M-ext; (b)~empirical NT-18 RC-flip rate ($0.00\%$ for \ModelName{} vs.\ $0.38\%$--$20.95\%$ for SOTA); and (c)~zero-shot VEP AUROC from $1$\,kbp to $32$\,kbp.}
+  \caption{\textbf{Downstream evaluation.} (A) Mean MCC and observed RC label flips on NT-18 frozen linear probes. (B) Mean zero-shot variant-effect AUROC across tested context lengths.}
   \label{fig:downstream}
 \end{figure}
 
@@ -679,10 +679,10 @@ Table~\ref{tab:efficiency} and Figure~\ref{fig:efficiency} measure forward+backw
   }{%
     \fbox{\parbox{0.92\textwidth}{\centering\vspace{0.9em}
     \textbf{Figure 5: Throughput \& Peak VRAM Scaling ($1\text{k} \to 131\text{k}$\,bp)}\\[0.3em]
-    Vector SVG rendered at \path{paper/figures/fig3_efficiency_scaling.svg} (verified 0 geometry defects).
+    Vector SVG rendered at \path{paper/figures/fig3_efficiency_scaling.svg}.
     \vspace{0.9em}}}%
   }
-  \caption{\textbf{Systems efficiency scaling across $1\text{k}$--$131\text{k}$\,bp on NVIDIA L4.} (a)~Training throughput ($\text{kbp/s}$) and (b)~peak CUDA VRAM ($\text{GB}$) with gradient checkpointing, showing \ModelName{} achieving a $4.92\times$ speedup over dense Transformers at $131$\,kbp with linear $O(L)$ memory scaling.}
+  \caption{\textbf{Training cost on NVIDIA L4.} (A) Forward and backward throughput and (B) peak allocated GPU memory with gradient checkpointing for the ablation model family. Curves end at the last successful measurement.}
   \label{fig:efficiency}
 \end{figure}
 
@@ -754,11 +754,11 @@ Weight-norm enrichment alone is correlational and does not prove that downstream
     \includegraphics[width=\textwidth]{figures/fig5_rc_ple_motifs.pdf}%
   }{%
     \fbox{\parbox{0.92\textwidth}{\centering\vspace{0.9em}
-    \textbf{Figure 6: $\RCPLE$ Gate Magnitudes, Motif Heatmap \& Causal Layer Knockout (\ModelName{}-60M-ext)}\\[0.3em]
-    Vector SVG rendered at \path{paper/figures/fig5_rc_ple_motifs.svg} (verified 0 geometry defects).
+    \textbf{$\RCPLE$ Gate Magnitudes, Motif Heatmap \& Causal Layer Knockout (\ModelName{}-60M-ext)}\\[0.3em]
+    Vector SVG rendered at \path{paper/figures/fig5_rc_ple_motifs.svg}.
     \vspace{0.9em}}}%
   }
-  \caption{\textbf{Depth-resolved interpretability and causal attribution of $\RCPLE$ in \ModelName{}-60M-ext ($2.70\text{B}$\,bp).} (a)~Learned per-layer gate magnitudes $|\gamma_\ell|$ rising from $0.0902$--$0.1033$ in early/middle layers to $0.1927$ at layer $15$. (b)~Mean $z$-scored enrichment of canonical $3$-mer CpG ($\rho = -0.985$) and $6$-mer regulatory motif families across layers. (c)~Causal per-layer $\RCPLE$ gate-knockout $\Delta\text{MLM Loss}$ on held-out \texttt{chr22} ($78{,}648$ masked tokens).}
+  \caption{\textbf{RC-PLE analysis for Chromis-60M-ext.} (A) Mean absolute gate magnitude by layer. (B) Motif-enrichment $z$-scores by family and layer. (C) Change in masked-token loss after removing RC-PLE components, measured separately across all masked sites and the motif-site subset.}
   \label{fig:motifs}
 \end{figure}
 

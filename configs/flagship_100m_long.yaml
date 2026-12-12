@@ -1,6 +1,5 @@
-# Phase 3B Flagship Scaling Tier: DeltaKmer-100M with Progressive Long-Context Extension (A100 GPU)
+# Proposed Chromis scaling run. Calibrate on the allocated GPU before training.
 # Active backbone: ~97.69M params (FLA) / ~97.58M (ref); RC-PLE: ~27.94M; Total: ~125.63M
-# Run after Phase 3A (DeltaKmer-60M) whenever remaining Colab budget leaves >= 400 units headroom inside the 2,500-unit cap.
 experiment_name: "deltakmer_100m_flagship"
 seed: 42
 
@@ -10,7 +9,7 @@ model:
   d_model: 384                  # per-strand dim (paired RC hidden = 768; head_dim = 64)
   n_layers: 24                  # 6 macro-blocks of (3x Bi-DeltaNet + 1x SparseAttn)
   n_heads: 6                    # head_dim = 64 per strand (12 paired heads across both strands)
-  sparse_interval: 4            # layers 4, 8, 12, 16, 20, 24 use O(L*K*d) Block-Sparse Attention
+  sparse_interval: 4
   sparse_block_size: 128
   sparse_top_k_blocks: 8
   use_rc_equivariance: true
@@ -31,7 +30,7 @@ model:
 training:
   seq_len: 4096
   batch_size: 8
-  grad_accum_steps: 8           # 64 seqs * 4096 = 262,144 bp / step (fits A100 40GB cleanly)
+  grad_accum_steps: 8           # 64 seqs * 4096 = 262,144 bp / step
   max_steps: 30000
   lr: 3.0e-4
   min_lr: 3.0e-5
