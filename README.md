@@ -16,6 +16,60 @@ layer. The masked language modeling head is RC-equivariant and the sequence
 classification head is RC-invariant under the mathematical construction described in
 the manuscript. The Python package and CLI variant retain the identifier `deltakmer`.
 
+## Run Chromis locally
+
+You need Python 3.13, [Git](https://git-scm.com/) and
+[uv](https://docs.astral.sh/uv/). Clone with a GitHub account that has access
+to the private repository.
+
+### 1. Clone and run the CPU checks
+
+```bash
+git clone https://github.com/vietlinhh02/chromis.git
+cd chromis
+uv venv --python 3.13
+uv pip install -e .
+.venv/bin/python -m unittest discover -s tests -p 'test_*pure*.py' -v
+```
+
+These tests check tokenization, reverse-complement behavior, masking, and model
+configs. They run without PyTorch or genomic data.
+
+### 2. Train a small model on synthetic data
+
+```bash
+uv pip install --index-url https://download.pytorch.org/whl/cpu torch
+uv pip install numpy
+OMP_NUM_THREADS=2 .venv/bin/python scripts/train_pretrain.py \
+  --config configs/tiny_smoke.yaml --synthetic --no-fla \
+  --seq-len 128 --batch-size 1 --grad-accum-steps 1 \
+  --max-steps 5 --log-every 1 --val-batches 2 --run-name local_smoke \
+  --out-dir checkpoints/local_smoke --log-json checkpoints/local_smoke/metrics.json
+```
+
+The trainer prints loss for steps 1–5 and runs validation at the end. Look for
+`metrics.json`, `latest.pt`, and `best.pt` under `checkpoints/local_smoke/`.
+The smoke test uses newly initialized weights and puts its outputs in a directory
+ignored by Git.
+
+### 3. Prepare GRCh38 for research runs
+
+In a separate GPU environment with CUDA-compatible PyTorch, install the optional
+dependencies with `uv pip install -e '.[gpu]'`. Check that
+`torch.cuda.is_available()` returns `True`. Prepare the human reference data:
+
+```bash
+.venv/bin/python scripts/prepare_grch38.py --out-dir data/processed/grch38 --no-fasta
+.venv/bin/python scripts/train_pretrain.py --help
+```
+
+The preparation script downloads chromosome files and writes a manifest and
+binary sequence files under `data/processed/grch38/`. Use that path with the
+trainer's `--data-dir` and one of the [experiment configs](configs).
+The [experiment report](experiments/RESULTS.md) describes the split, model,
+and training budget for each comparison. Original checkpoints require
+separate access.
+
 ## Reported results
 
 | Evaluation | Result | Scope |
@@ -32,28 +86,6 @@ The ablation ranking above is for masked prediction. The bidirectional SSM score
 higher on NT-18 MCC in the same ablation. The long-context GPU benchmark uses the
 approximately 21M-active ablation family. The 60M-family models were pretrained at
 contexts up to 32,768 bp. Processed bases count sampled windows with multiplicity.
-
-## Quick start
-
-Python 3.10+ is supported. From the repository root, install the base package and run
-the CPU checks for tokenization, RC k-mer indexing, masking, and configurations.
-
-```bash
-uv venv
-uv pip install -e .
-.venv/bin/python -m unittest discover -s tests -p 'test_*pure*.py' -v
-```
-
-For model execution, use an environment with a CUDA-compatible PyTorch installation
-and the repository's GPU extras. Run the trainer with synthetic inputs to check the
-pipeline before allocating a longer run.
-
-```bash
-uv pip install -e '.[gpu]'
-.venv/bin/python scripts/train_pretrain.py --config configs/tiny_smoke.yaml \
-  --synthetic --seq-len 128 --batch-size 1 --grad-accum-steps 1 \
-  --max-steps 5 --log-every 1 --run-name local_smoke
-```
 
 ## Reproduce the study
 
