@@ -11,6 +11,7 @@
 \usepackage{multirow}
 \usepackage{graphicx}
 \usepackage[table]{xcolor}
+\usepackage{xurl}
 \usepackage{hyperref}
 \usepackage[round,authoryear]{natbib}
 \usepackage{enumitem}
@@ -24,6 +25,8 @@
 \definecolor{mmHeader}{HTML}{F6F7FA}
 
 \hypersetup{
+  pdftitle={Chromis: Reverse-Complement Genomic Modeling},
+  pdfauthor={Chromis Research Team},
   colorlinks=true,
   linkcolor=mmCrimson,
   citecolor=mmSlate,
@@ -48,7 +51,7 @@
 \newcommand{\RCPLE}{\operatorname{RC\text{-}PLE}}
 \newcommand{\SiLU}{\operatorname{SiLU}}
 \newcommand{\softmax}{\operatorname{softmax}}
-\newcommand{\ModelName}{\textsc{Chromis}}
+\newcommand{\ModelName}{Chromis}
 
 % Auto-generated experimental metric macros from experiments/logs/*.json
 \input{generated_tables}
@@ -66,25 +69,52 @@
 
 % =============================================================================
 \begin{abstract}
-Long-range genomic sequence modeling faces a fundamental three-way trade-off between computational scalability, exact distant retrieval, and single-nucleotide resolution. Quadratic self-attention models capture global enhancer--promoter dependencies accurately but fail to scale beyond a few kilobases; pure linear state-space models (SSMs) scale linearly to tens of kilobases but compress long contexts into fixed-size decaying states that blur distant motifs; and coarse $k$-mer or byte-pair tokenizers destroy single-nucleotide variant (SNV) alignment and reverse-complement (RC) symmetry. We introduce \textbf{\ModelName{}}, a bidirectional, mathematically RC-equivariant DNA foundation model that resolves all three tensions by combining: (i)~a \textbf{3:1 hybrid backbone} interleaving three \emph{Bidirectional Gated DeltaNet} ($\BiGDN$) layers---whose delta-rule memory actively erases stale associations before writing new key--value pairs---with one \emph{Bidirectional Block-Sparse Global Attention} ($\BiBSA$) layer that retrieves local and top-$K$ salient distant blocks in $O(L K d)$ gathered activation memory and $O(L K B d)$ attention compute; and (ii)~\textbf{Reverse-Complement Per-Layer $k$-mer Embeddings ($\RCPLE$)}, which exploit DNA's four-base alphabet to inject exact, zero-collision $3$-mer ($4^3=64$) and $6$-mer ($4^6=4{,}096$) tables at every layer while operating natively at $1$-bp resolution. We prove mathematically that \ModelName{} achieves exact RC equivariance for masked language modeling, exact RC invariance for sequence classification, zero masked-language-modeling (MLM) target leakage in $\RCPLE$, and linear-dominant memory scaling. In controlled iso-active six-way pretraining ablations on GRCh38 ($262.1\text{M}$\,bp), \ModelName{} ranks strictly \textbf{\#1} on locked held-out \texttt{chr22} test perplexity (\tabOneChrPplDeltakmer{}, $64.59\%$ accuracy), outperforming dense Transformer (\tabOneChrPplBone{}), bidirectional SSM (\tabOneChrPplBtwo{}), input-only PLE (\tabOneChrPplInputPle{}), pure DeltaNet (\tabOneChrPplBthree{}), and hybrid without $\RCPLE$ (\tabOneChrPplBfour{}). Scaled to $65.2\text{M}$ active parameters across progressive $4\text{k} \to 16\text{k} \to 32\text{k}$\,bp curricula totaling $1.13\text{B}$\,bp (\ModelName{}-60M, Stage~3 val PPL \absValPplMain{}) and extended to $2.70\text{B}$\,bp (\ModelName{}-60M-ext, $\sim 95\%$ full GRCh38 epoch, cutting held-out \texttt{chr22} $32$\,k perplexity by $-4.78\%$ to \chrTestExtMlmPplThirtyTwoK{}), \ModelName{}-60M-ext reaches \absNtAvgMain{} 3-seed linear-probe MCC (\tabTwoExtNtAuroc{} AUROC, surpassing \texttt{HyenaDNA-32k} and improving AUROC over $1.13\text{B}$ at $p=\tabTwoNtWilcoxonP{}$) on NT-18, \absGbAccMain{} Top-1 accuracy on GB-8 LP (\tabTwoExtGbFtAcc{} / \tabTwoExtGbFtAuroc{} AUROC across $6/8$ fine-tuned GB-8 tasks)---all with \textbf{strict $0.00\%$ empirical RC prediction flips} versus $15.90\%$--$20.95\%$ for standard DNA transformers/convolutions and $0.38\%$ for \texttt{Caduceus-PS-131k}. On long-range variant effect prediction, \ModelName{}-60M ranks \#1 at $32$\,kbp zero-shot (\absVepLongMain{} AUROC, exact $0.0$ RC-LLR diff), while supervised probing with \ModelName{}-60M-ext climbs monotonically on ClinVar coding variants from \tabVepProbeClinvarSixtyMExtOneK{} ($1$\,k) to \tabVepProbeClinvarSixtyMExtThirtyTwoK{} ($32$\,k, $+3.48$\,pp) and on medium-range eQTLs by $+8.95$\,pp at $\le 0.03\%$ RC-flip (vs.\ $3.83\%$--$45.67\%$ for SOTA baselines). Finally, \ModelName{} scales linearly to $131$\,kbp ($4.92\times$ faster than dense attention on a single $22$\,GB L4) and learns depth-specialized, causally active $\RCPLE$ tables whose knockout reliance strengthens $+59\%$ from $1.13\text{B}$ to $2.70\text{B}$\,bp (\tabSixDeltaLossAllPle{} $\Delta$loss, strictly positive \tabSixExcessDeltaAllPle{} aggregate motif-vs-background excess).
+We introduce \ModelName{}, a bidirectional DNA sequence model that combines Gated DeltaNet,
+periodic block-sparse attention, and per-layer reverse-complement (RC) $k$-mer embeddings at
+single-base resolution. The paired-strand construction gives RC-equivariant masked-token
+logits and RC-invariant sequence predictions in exact arithmetic. At matched active
+parameter counts and training exposure on GRCh38, \ModelName{} achieves the lowest
+\texttt{chr22} masked-token perplexity among six variants (\tabOneChrPplDeltakmer{}).
+In the same ablation, its NT-18 frozen-probe MCC is below that of the bidirectional SSM.
+Continuing pretraining from $1.13$ to $2.70$ billion processed bases reduces perplexity by
+$4.46\%$--$4.78\%$ on matched test batches at each of three context lengths. NT-18 frozen-probe
+AUROC increases from $0.8197$ to \tabTwoExtNtAuroc{}, with a nominal paired Wilcoxon
+$p=\tabTwoNtWilcoxonP{}$. GB-8 frozen-probe accuracy reaches $77.64\%$, and
+partial fine-tuning reaches \tabTwoExtGbFtAcc{} across six tasks with mixed seed coverage.
+The extended checkpoint shows zero observed RC label flips on NT-18 and GB-8 frozen probes.
+Zero-shot variant scores change little across context lengths, while a supervised ClinVar
+probe improves from \tabVepProbeClinvarSixtyMExtOneK{} at $1$\,kbp to
+\tabVepProbeClinvarSixtyMExtThirtyTwoK{} at $32$\,kbp. In a separate $25$M-family systems
+benchmark with gradient checkpointing, the hybrid reaches $16.25$\,kbp/s at $131{,}072$\,bp
+versus $3.30$\,kbp/s for dense attention, with higher peak GPU memory ($11.86$ vs.\ $8.45$\,GB).
+Removing the trained $k$-mer pathway increases held-out masked-token loss, indicating
+that the checkpoint uses this pathway for prediction.
 \end{abstract}
 
 % =============================================================================
 \section{Introduction}
 \label{sec:intro}
 
-Understanding how cis-regulatory grammar governs gene expression, chromatin state, and pathogenic variant effects requires foundation models that read DNA at single-nucleotide precision across tens of kilobases \citep{avsec2021enformer,linder2025borzoi,dallatorre2025nt}. Despite rapid progress in genomic language models, existing architectures remain trapped in a three-way trade-off:
-\begin{enumerate}[leftmargin=1.5em, itemsep=2pt]
-  \item \textbf{Quadratic attention bottleneck.} Dense Transformer models \citep{vaswani2017attention} such as DNABERT \citep{ji2021dnabert}, DNABERT-2 \citep{zhou2024dnabert2}, and Nucleotide Transformer \citep{dallatorre2025nt} provide exact all-to-all token interaction, yet their $O(L^2)$ attention cost restricts standard pretraining to $0.5$--$6$\,kbp windows, well below the $10$--$100$\,kbp scale of distal enhancer--promoter interactions.
-  \item \textbf{Fixed-state forgetting in pure linear models.} Sub-quadratic recurrent and state-space architectures such as HyenaDNA \citep{nguyen2023hyenadna} and Caduceus \citep{schiff2024caduceus} scale linearly to $100$\,kbp+ contexts, but compress the entire sequence history into a fixed-capacity decaying hidden state. Under purely additive decay, exact point-to-point recall of rare regulatory motifs across tens of kilobases degrades as sequence length grows \citep{yang2025gated}.
-  \item \textbf{The tokenization--symmetry dilemma.} Non-overlapping $k$-mer and BPE tokenizers \citep{zhou2024dnabert2,dallatorre2025nt} compress sequence length and capture local motifs directly, but cause severe frame-shift sensitivity under single-nucleotide indels/SNVs and break exact double-stranded reverse-complement (RC) symmetry. Conversely, $1$-bp single-nucleotide models \citep{nguyen2023hyenadna,schiff2024caduceus} preserve SNV alignment and exact RC equivariance, but must expend early sequence-mixing capacity reconstructing local codons and core transcription factor binding hexamers (\texttt{TATAAA}, \texttt{AATAAA}, \texttt{GTAAGT}, CpG islands) from individual bases.
-\end{enumerate}
+Genomic prediction tasks can depend on both local sequence features and distal context
+\citep{avsec2021enformer,linder2025borzoi,dallatorre2025nt}. Dense attention allows
+every position to interact with every other position, at quadratic arithmetic cost in
+sequence length \citep{vaswani2017attention}. Recurrent sequence mixers instead carry a
+fixed-size state across positions, reducing sequence-length cost and making long windows
+more practical \citep{schiff2024caduceus,yang2025gated}. The choice of sequence mixer is
+distinct from the choice of input representation. A single-base tokenization keeps
+coordinates aligned with genomic positions, while explicit $k$-mer lookups provide access
+to neighboring bases at the same resolution. Reverse-complement consistency requires
+constraints on the model and its task heads in addition to any choice of tokenization.
 
-Recent advances in large language modeling suggest a compelling architectural synthesis: hybridizing \emph{Gated DeltaNet} linear recurrence \citep{yang2025gated} with periodic \emph{block-sparse global attention} \citep{yuan2025nsa}, and decoupling static local lexical knowledge from active sequence compute via \emph{multi-gram / per-layer embeddings} \citep{huang2025overtokenized}. Recent open hybrid language models (such as Qwen4) similarly validate the practical synergy of 3:1 Gated DeltaNet, sparse attention, and per-layer $n$-gram embeddings for long-context text; however, those systems rely on causal unidirectional recurrence and lossy hashed text vocabularies, whereas DNA demands a strictly different formulation---bidirectional paired-strand reverse-complement equivariance and exact, collision-free $1$-bp $k$-mer memory. Crucially, DNA is not merely another modality to which these ideas can be ported---it is a setting where they become \emph{strictly cleaner and stronger}:
-\begin{itemize}[leftmargin=1.5em, itemsep=2pt]
-  \item \textbf{Collision-free exact $k$-mer memory.} In natural language, $n$-gram vocabularies contain billions of entries requiring lossy hashing and gigabytes of parameter tables. Because canonical DNA has only $4$ bases ($\{\text{A}, \text{C}, \text{G}, \text{T}\}$), exact base-4 $3$-mer ($4^3 = 64$, corresponding to codons) and $6$-mer ($4^6 = 4{,}096$, matching core regulatory motifs) lookup tables incur \emph{zero hash collisions}, require negligible parameter overhead, and retain full $1$-bp positional resolution.
-  \item \textbf{Double-stranded bidirectional symmetry.} Unlike left-to-right causal text, DNA is double-stranded and symmetric under reverse complementation. Naive causal porting discards half the biological context and violates RC invariance. Incorporating paired-strand equivariance directly into both the hybrid sequence mixers and per-layer $k$-mer tables eliminates post-hoc test-time augmentation while enforcing the exact physical symmetry of the DNA double helix.
-\end{itemize}
+\paragraph{Design and evaluation.}
+The model combines delta-rule recurrence \citep{yang2025gated} with periodic block-sparse
+attention inspired by \citet{yuan2025nsa}. Per-layer lookups adapt multi-gram embeddings
+\citep{huang2025overtokenized} to the four-base alphabet. They retain token coordinates at
+one base per position and use exact keys for canonical windows. The paired-strand design
+supplies the symmetry constraint independently of the choice of tokenization. Our evaluation
+asks three questions: how the architecture changes held-out masked prediction at matched
+training exposure, how much longer training changes downstream results, and how the
+implementation trades throughput against memory as context grows.
 
 \begin{figure}[t]
   \centering
@@ -96,7 +126,7 @@ Recent advances in large language modeling suggest a compelling architectural sy
     }{%
       \fbox{\parbox{0.96\textwidth}{\centering\vspace{1.2em}
       \textbf{Figure 1: \ModelName{} Architecture Schematic}\\[0.4em]
-      Vector source generated at \texttt{paper/figures/fig1\_architecture.svg}.\\
+      Vector source generated at \path{paper/figures/fig1_architecture.svg}.\\
       Compile PDF/PNG via \texttt{python3 scripts/make\_figures.py --only fig1} once \texttt{matplotlib} is available.
       \vspace{1.2em}}}%
     }%
@@ -172,7 +202,7 @@ Every normalization, linear projection, and feed-forward sub-layer in \ModelName
   \end{equation}
 \end{itemize}
 
-\subsection{Leak-Free Odd/Even Reverse-Complement Per-Layer $k$-mer Embeddings ($\RCPLE$)}
+\subsection[Leak-Free Odd/Even Reverse-Complement Per-Layer k-mer Embeddings]{Leak-Free Odd/Even Reverse-Complement Per-Layer $k$-mer Embeddings ($\RCPLE$)}
 \label{sec:rc_ple}
 
 To endow a $1$-bp backbone with immediate multi-scale motif knowledge without sacrificing SNV alignment or leaking masked targets, we compute exact base-4 $k$-mer indices for $k \in \mathcal{K} = \{3, 6\}$ once per forward pass and inject learned layer-specific embeddings at every layer $\ell \in \{0, \dots, N-1\}$.
@@ -226,7 +256,7 @@ Summing across scales $k \in \mathcal{K}$, applying a shared layer projection $W
 \end{equation}
 Importantly, the $k$-mer index cache $\{\kappa^{(L)}, \kappa^{(R)}\}_{k \in \mathcal{K}}$ is computed once per batch in vectorized $O(L|\mathcal{K}|)$ integer arithmetic before layer $0$ and reused across all $N$ layers.
 
-\subsection{Bidirectional Gated DeltaNet ($\BiGDN$)}
+\subsection[Bidirectional Gated DeltaNet]{Bidirectional Gated DeltaNet ($\BiGDN$)}
 \label{sec:bigdn}
 
 Three out of every four layers in \ModelName{} use a \emph{Bidirectional Gated DeltaNet} sequence mixer. For a single causal scan $\mathcal{G}: \mathbb{R}^{L \times d} \to \mathbb{R}^{L \times d}$ with $H$ heads and head dimension $d_h = d / H$, the input passes through a causal depthwise short convolution ($\text{kernel}=4$) to produce $\ell_2$-normalized queries and keys $q_t, k_t \in \mathbb{R}^{d_h}$, values $v_t \in \mathbb{R}^{d_h}$, scalar decay gate $\alpha_t \in (0, 1)$, update step size $\beta_t \in (0, 1)$, and output gate $g_t \in \mathbb{R}^{d_h}$. Each head maintains an associative memory matrix $S_t \in \mathbb{R}^{d_h \times d_h}$ updated via the gated delta rule \citep{yang2025gated}:
@@ -244,19 +274,19 @@ To construct an exact RC-equivariant bidirectional mixer, we instantiate two bio
   \BiGDN\bigl(H^{(+)}, H^{(-)}\bigr) &= \RCLinear_{\mathrm{out}}\bigl(Y^{(+)}, Y^{(-)}\bigr). \label{eq:bigdn_mix}
 \end{align}
 
-\subsection{Periodic Bidirectional Block-Sparse Global Attention ($\BiBSA$, 3:1 Macro-Block)}
+\subsection[Periodic Bidirectional Block-Sparse Global Attention (3:1 Macro-Block)]{Periodic Bidirectional Block-Sparse Global Attention ($\BiBSA$, 3:1 Macro-Block)}
 \label{sec:bibsa}
 
 Every fourth layer ($\ell + 1 \equiv 0 \pmod{4}$) replaces $\BiGDN$ with \emph{Bidirectional Block-Sparse Global Attention} ($\BiBSA$), providing exact point-to-point global retrieval across distant regulatory elements (e.g., distal enhancers and promoters) while avoiding quadratic attention memory.
 
-For a single strand $U \in \mathbb{R}^{L \times d}$, we project queries, keys, and values $(Q, K, V) \in \mathbb{R}^{H \times L \times d_h}$ and apply $1\text{D}$ rotary position embeddings (RoPE; \citealp{su2024roformer}) to $Q$ and $K$. Let $B$ denote the block size ($B=64$\,bp) and right-pad $Q, K, V$ to length $N_b B$ where $N_b = \lceil L / B \rceil$. Partitioning into $N_b$ contiguous blocks $Q_b, K_b, V_b \in \mathbb{R}^{H \times B \times d_h}$, a lightweight mean-pooled block indexer computes coarse block-to-block affinity scores:
+For a single strand $U \in \mathbb{R}^{L \times d}$, we project queries, keys, and values $(Q, K, V) \in \mathbb{R}^{H \times L \times d_h}$ and apply $1\text{D}$ rotary position embeddings (RoPE; \citealp{su2024roformer}) to $Q$ and $K$. Let $B$ denote the block size ($B=64$\,bp) and right-pad $Q, K, V$ to length $N_b B$ where $N_b = \lceil L / B \rceil$. Partitioning into $N_b$ contiguous blocks $Q_b, K_b, V_b \in \mathbb{R}^{H \times B \times d_h}$, a mean-pooled block indexer computes coarse block-to-block affinity scores:
 \begin{equation}
   s^Q_b = \frac{1}{B} \sum_{t \in b} Q_t, \qquad
   s^K_{b'} = \frac{1}{B} \sum_{t \in b'} K_t, \qquad
   A^{\mathrm{blk}}_{b,b'} = \frac{\langle s^Q_b, s^K_{b'} \rangle}{\sqrt{d_h}}.
   \label{eq:block_indexer}
 \end{equation}
-To guarantee local continuity alongside distant retrieval, each query block $b$ deterministically selects its local neighborhood $\{b' : |b - b'| \le 1\}$ (by setting those entries of $A^{\mathrm{blk}}_{b,b'}$ to $+\infty$) plus the top-$K$ highest-scoring global blocks via query-block chunking (chunk size $512$ under \texttt{no\_grad}), yielding $K_{\mathrm{sel}} = \min(N_b, K + 3)$ selected key--value blocks $\mathcal{I}_b \subset \{0, \dots, N_b - 1\}$ per head and query block. When $N_b \le K + 3$, $\BiBSA$ seamlessly falls back to exact dense scaled dot-product attention. Otherwise, only the $K_{\mathrm{sel}}$ selected key and value blocks are gathered directly via 1D \texttt{index\_select} (never materializing an $O(N_b^2)$ tensor in forward or backward passes), padded tail positions beyond $L$ are masked, and exact intra-selection attention is executed via fused SDPA:
+To guarantee local continuity alongside distant retrieval, each query block $b$ deterministically selects its local neighborhood $\{b' : |b - b'| \le 1\}$ (by setting those entries of $A^{\mathrm{blk}}_{b,b'}$ to $+\infty$) with the highest-scoring remaining blocks filling the available slots via query-block chunking (chunk size $512$ under \texttt{no\_grad}), yielding $K_{\mathrm{sel}} = \min(N_b, K + 3)$ selected key--value blocks $\mathcal{I}_b \subset \{0, \dots, N_b - 1\}$ per head and query block. When $N_b \le K + 3$, $\BiBSA$ seamlessly falls back to exact dense scaled dot-product attention. Otherwise, only the $K_{\mathrm{sel}}$ selected key and value blocks are gathered directly via 1D \texttt{index\_select} (never materializing an $O(N_b^2)$ tensor in forward or backward passes), padded tail positions beyond $L$ are masked, and exact intra-selection attention is executed via fused SDPA:
 \begin{equation}
   \mathcal{A}(U)_b = \softmax\!\left(\frac{Q_b K_{\mathcal{I}_b}^\top}{\sqrt{d_h}} + M_{\mathrm{pad}}\right) V_{\mathcal{I}_b}, \qquad
   K_{\mathcal{I}_b}, V_{\mathcal{I}_b} \in \mathbb{R}^{H \times (K_{\mathrm{sel}} B) \times d_h}.
@@ -295,7 +325,7 @@ After final $\RCRMSNorm$, producing $(H^{(+)}_N, H^{(-)}_N)$:
 
 \begin{proposition}[Exact Reverse-Complement Equivariance and Invariance]
 \label{prop:rc}
-For every input sequence $x \in \mathcal{V}^L$, every layer depth $N \ge 1$, every set of $k$-mer scales $\mathcal{K} \subset \mathbb{N}$ (odd or even), and arbitrary sequence length $L \ge 1$ (including $L$ not divisible by block size $B$), the \ModelName{} backbone $f_{\mathrm{bb}}$, masked language model $Z$, and sequence classifier $y$ (with RC-symmetric mask $m_{L-1-i} = m_i$) satisfy:
+For every input sequence $x \in \mathcal{V}^L$, every layer depth $N \ge 1$, every set of $k$-mer scales $\mathcal{K} \subset \mathbb{N}$ (odd or even), and arbitrary sequence length $L \ge 1$ (including $L$ not divisible by block size $B$), the \ModelName{} backbone $f_{\mathrm{bb}}$, masked language model $Z$, and sequence classifier $y$ (with the pooling mask reversed together with the input, or a fixed RC-symmetric mask) satisfy:
 \begin{enumerate}[label=(\roman*), leftmargin=1.8em, itemsep=1pt]
   \item $f_{\mathrm{bb}}(\RC(x)) = \rho\bigl(f_{\mathrm{bb}}(x)\bigr)$,
   \item $Z(\RC(x))_i = \Pi_\tau\bigl(Z(x)_{L-1-i}\bigr)$ for all $i \in \{0,\dots,L-1\}$,
@@ -307,10 +337,10 @@ For every input sequence $x \in \mathcal{V}^L$, every layer depth $N \ge 1$, eve
 We proceed by induction on layer index $\ell$.
 
 \emph{Base case ($\ell = 0$).} Since $\RC(x)_i = \tau(x_{L-1-i})$ and $\tau^2 = \mathrm{id}$,
-\[
-  H^{(+)}_0(\RC(x))_i = E_{\mathrm{tok}}(\tau(x_{L-1-i})) = \bigl(\flip(H^{(-)}_0(x))\bigr)_i, \quad
-  H^{(-)}_0(\RC(x))_i = E_{\mathrm{tok}}(\tau^2(x_{L-1-i})) = \bigl(\flip(H^{(+)}_0(x))\bigr)_i,
-\]
+\begin{align*}
+  H^{(+)}_0(\RC(x))_i &= E_{\mathrm{tok}}(\tau(x_{L-1-i})) = \bigl(\flip(H^{(-)}_0(x))\bigr)_i, \\
+  H^{(-)}_0(\RC(x))_i &= E_{\mathrm{tok}}(\tau^2(x_{L-1-i})) = \bigl(\flip(H^{(+)}_0(x))\bigr)_i,
+\end{align*}
 establishing $H_0(\RC(x)) = \rho(H_0(x))$.
 
 \emph{Inductive step.} Assume $H_\ell(\RC(x)) = \rho(H_\ell(x))$. We verify each sub-layer commutes with $\rho$:
@@ -343,11 +373,11 @@ By induction and final $\RCRMSNorm$, claim~(i) holds.
 \[
   Z(\RC(x))_i = \tfrac{1}{2}\Bigl(H^{(-)}_{N,L-1-i}(x) W_{\mathrm{lm}}^\top + \Pi_\tau\bigl(H^{(+)}_{N,L-1-i}(x) W_{\mathrm{lm}}^\top\bigr)\Bigr) = \Pi_\tau\bigl(Z(x)_{L-1-i}\bigr).
 \]
-For~(iii), summing $\tfrac{1}{2}(H^{(+)}_{N,i} + H^{(-)}_{N,i})$ over $i$ with $m_{L-1-i} = m_i$ re-indexes $i \mapsto L-1-i$ and swaps the two summands, leaving $\bar{h}(\RC(x)) = \bar{h}(x)$ and therefore $y(\RC(x)) = y(x)$.
+For~(iii), summing $\tfrac{1}{2}(H^{(+)}_{N,i} + H^{(-)}_{N,i})$ over $i$ with mask $\flip(m)$ for the transformed sequence re-indexes $i \mapsto L-1-i$ and swaps the two summands, leaving $\bar{h}(\RC(x)) = \bar{h}(x)$ and therefore $y(\RC(x)) = y(x)$.
 \end{proof}
 
 \begin{remark}[Empirical CUDA Verification]
-In Phase~0 CUDA FP32 verification across all five model variants (\texttt{transformer}, \texttt{bi\_ssm}, \texttt{pure\_deltanet}, \texttt{hybrid\_no\_ple}, and \ModelName{}), maximum reverse-complement equivariance error is \phaseZeroRcEquivMax{} and maximum sequence-classification invariance error is \phaseZeroRcInvMax{} (verified in \texttt{experiments/logs/phase0\_smoke.json}), confirming Proposition~\ref{prop:rc} to floating-point machine precision.
+In Phase~0 CUDA FP32 verification across all five model variants (\texttt{transformer}, \texttt{bi\_ssm}, \texttt{pure\_deltanet}, \texttt{hybrid\_no\_ple}, and \ModelName{}), maximum reverse-complement equivariance error is \phaseZeroRcEquivMax{} and maximum sequence-classification invariance error is \phaseZeroRcInvMax{} (verified in \path{experiments/logs/phase0_smoke.json}), confirming Proposition~\ref{prop:rc} to floating-point machine precision.
 \end{remark}
 
 \begin{proposition}[Zero MLM Target Leakage in $\RCPLE$]
@@ -365,11 +395,14 @@ For sequence length $L$, per-strand width $d$, $H$ heads ($d_h = d/H$), block si
 \begin{itemize}[leftmargin=1.5em, itemsep=1pt]
   \item $\RCPLE$: $O(L |\mathcal{K}| d_{\mathrm{ple}} + L d_{\mathrm{ple}} d)$ time and $O(L d)$ activation memory, independent of table vocabulary size $4^k$;
   \item $\BiGDN$: $O(L d d_h + L d^2)$ time and $O(L d)$ activation memory via chunkwise parallel scans;
-  \item $\BiBSA$: $O\bigl(L K_{\mathrm{sel}} B d + (L/B)^2 d + L d^2\bigr)$ time and $O\bigl(L K_{\mathrm{sel}} d\bigr)$ activation memory via 1D indexed block gather ($k_{\mathrm{sel}}, v_{\mathrm{sel}} \in \mathbb{R}^{H \times N_b \times (K_{\mathrm{sel}} B) \times d_h}$ with $N_b B = L$ and $H d_h = d$) plus fused SDPA (never materializing $O(N_b^2 B d_h)$ or $O(L K_{\mathrm{sel}} B H)$ tensors).
+  \item $\BiBSA$: $O\bigl(L K_{\mathrm{sel}} B d + (L/B)^2 d + L d^2\bigr)$ time and $O\bigl(L K_{\mathrm{sel}} d + H N_b\min(N_b,512)\bigr)$ memory for gathered activations and peak score tiles via 1D indexed block gather ($k_{\mathrm{sel}}, v_{\mathrm{sel}} \in \mathbb{R}^{H \times N_b \times (K_{\mathrm{sel}} B) \times d_h}$ with $N_b B = L$ and $H d_h = d$) plus fused SDPA (never materializing $O(N_b^2 B d_h)$ or $O(L K_{\mathrm{sel}} B H)$ tensors).
 \end{itemize}
 \end{proposition}
 \begin{remark}
-At $L = 131{,}072$\,bp with $B = 64$, $N_b = L/B = 2{,}048$, so the coarse block indexer matrix $A^{\mathrm{blk}}$ has only $N_b^2 \approx 4.2 \times 10^6$ scalars per head versus $L^2 \approx 1.7 \times 10^{10}$ for dense attention---a $4{,}096\times$ reduction. Thus total training memory scales linearly in $L$ across the entire $1\text{k}$--$131\text{k}$\,bp regime.
+At $L=131{,}072$ and $B=64$, a score tile holds at most $512\times 2{,}048$
+entries per head. The indexer still scores every block pair, so its arithmetic is
+quadratic in $N_b$. The measured peak VRAM includes the full forward and backward pass,
+and depends on the attention backend and checkpointing configuration.
 \end{remark}
 
 % =============================================================================
@@ -377,10 +410,13 @@ At $L = 131{,}072$\,bp with $B = 64$, $N_b = L/B = 2{,}048$, so the coarse block
 \label{sec:setup}
 
 \paragraph{Pretraining Corpus and Leak-Free MLM Objective.}
-All models are pretrained from scratch on the open human reference genome primary assembly \textbf{GRCh38} ($\sim 3.1\text{B}$\,bp) using a strict chromosome-level split to prevent sequence homology leakage: chromosomes \texttt{chr1}--\texttt{chr19}, \texttt{chrX}, and \texttt{chrY} for training, \texttt{chr20}--\texttt{chr21} for validation, and \texttt{chr22} held out for testing (excluding assembly-gap chunks with $>10\%$ \texttt{N} bases). Pretraining uses BERT-style $15\%$ masked language modeling ($80\%$ \texttt{<MASK>}, $10\%$ random canonical base, $10\%$ unchanged) over canonical bases $\mathcal{B}$, with $\RCPLE$ indices computed strictly on the masked input sequence (Proposition~\ref{prop:leak}).
+All models are pretrained from scratch on the open human reference genome primary assembly \textbf{GRCh38} ($\sim 3.1\text{B}$\,bp) using a strict chromosome-level split to hold out genomic coordinates by chromosome: chromosomes \texttt{chr1}--\texttt{chr19}, \texttt{chrX}, and \texttt{chrY} for training, \texttt{chr20}--\texttt{chr21} for validation, and \texttt{chr22} held out for testing (excluding assembly-gap chunks with $>10\%$ \texttt{N} bases). Pretraining uses BERT-style $15\%$ masked language modeling ($80\%$ \texttt{<MASK>}, $10\%$ random canonical base, $10\%$ unchanged) over canonical bases $\mathcal{B}$, with $\RCPLE$ indices computed from the corrupted input. Proposition~\ref{prop:leak}
+applies to positions replaced by \texttt{<MASK>}. The unchanged branch intentionally
+exposes the original label to both the tokenizer and the lookup pathway, and random
+replacement can also draw the original base.
 
 \paragraph{Controlled Iso-Active Six-Way Ablation and Injection-Mode Study (Phase 2).}
-To ensure strict capacity parity across fundamentally different sequence mixers (dense attention, SSM, DeltaNet, and 3:1 hybrid) without confounding FFN capacity differences, we enforce \textbf{iso-active parameter matching} (\texttt{iso\_active\_params=true}): each baseline's $\RCSwiGLU$ hidden width is aligned (to multiples of $16$) to match the 3:1 hybrid backbone's active parameter count, achieving an analytically verified active-backbone spread of $0.65\%$ ($0.62\%$ in Phase~1 \texttt{pilot\_8m.yaml}, $8.41\text{M}$--$8.47\text{M}$) and an empirically verified CUDA spread of \textbf{$0.82\%$} ($21.24\text{M}$--$21.42\text{M}$ active parameters across all six variants in \texttt{ablation\_25m.yaml} with FLA Triton kernels). All six variants are trained from scratch under identical GRCh38 data order, sequence length ($L = 4{,}096$\,bp), effective batch size ($262{,}144$\,bp/step), locked token budget ($262.14\text{M}$\,bp over $1{,}000$ steps), optimizer (AdamW \citealp{loshchilov2019adamw}, $\beta=(0.9, 0.95)$, weight decay $0.1$, cosine LR $5\times 10^{-4} \to 5\times 10^{-5}$ with $100$-step warmup, gradient clipping $1.0$, native BF16), and shared backbone geometry ($d = 256$ per strand, $12$ layers, $8$ heads):
+To ensure strict capacity parity across fundamentally different sequence mixers (dense attention, SSM, DeltaNet, and 3:1 hybrid) without confounding FFN capacity differences, we enforce \textbf{iso-active parameter matching} (\texttt{iso\_active\_params=true}): each baseline's $\RCSwiGLU$ hidden width is aligned (to multiples of $16$) to match the 3:1 hybrid backbone's active parameter count, achieving an analytically verified active-backbone spread of $0.65\%$ ($0.62\%$ in Phase~1 \path{pilot_8m.yaml}, $8.41\text{M}$--$8.47\text{M}$) and an empirically verified CUDA spread of \textbf{$0.82\%$} ($21.24\text{M}$--$21.42\text{M}$ active parameters across all six variants in \path{ablation_25m.yaml} with FLA Triton kernels). All six variants are trained from scratch under identical GRCh38 data order, sequence length ($L = 4{,}096$\,bp), effective batch size ($262{,}144$\,bp/step), locked token budget ($262.14\text{M}$\,bp over $1{,}000$ steps), optimizer (AdamW \citealp{loshchilov2019adamw}, $\beta=(0.9, 0.95)$, weight decay $0.1$, cosine LR $5\times 10^{-4} \to 5\times 10^{-5}$ with $100$-step warmup, gradient clipping $1.0$, native BF16), and shared backbone geometry ($d = 256$ per strand, $12$ layers, $8$ heads):
 \begin{itemize}[leftmargin=1.5em, itemsep=1pt]
   \item \textbf{B1 (\texttt{Dense-BiTransformer}):} Exact RC-equivariant paired-strand Transformer using dense bidirectional SDPA with RoPE at all $12$ layers; no $\RCPLE$.
   \item \textbf{B2 (\texttt{Bi-SSM}):} Caduceus-style exact RC-equivariant bidirectional Mamba-2/SSD SSM at all $12$ layers; no sparse attention; no $\RCPLE$.
@@ -391,33 +427,39 @@ To ensure strict capacity parity across fundamentally different sequence mixers 
 \end{itemize}
 
 \paragraph{Main Model with Progressive Context Extension (Phase 3A \& Phase 3A-Extended).}
-We scale \ModelName{} to $65.23\text{M}$ active backbone parameters ($13.97\text{M}$ $\RCPLE$ parameters, $79.20\text{M}$ total; $d = 384$ per strand, $16$ layers / $4$ macro-blocks, $12$ heads, $B=64$, $K=12$, $d_{\mathrm{ple}} = 192$, gradient checkpointing, native BF16 on NVIDIA A100-SXM4-40GB). Verified A100 calibration (\texttt{experiments/logs/train\_phase3a\_calibration.json}) confirms nearly constant throughput and flat peak VRAM across all three context lengths at $262{,}144$\,bp/step: $33.48$\,kbp/s ($10.925$\,GB) at $4{,}096$\,bp, $33.44$\,kbp/s ($10.927$\,GB) at $16{,}384$\,bp, and $32.53$\,kbp/s ($10.929$\,GB) at $32{,}768$\,bp. We train two checkpoints on GRCh38 with zero NaNs across all runs:
+We scale \ModelName{} to $65.23\text{M}$ active backbone parameters ($13.97\text{M}$ $\RCPLE$ parameters, $79.20\text{M}$ total; $d = 384$ per strand, $16$ layers / $4$ macro-blocks, $12$ heads, $B=64$, $K=12$, $d_{\mathrm{ple}} = 192$, gradient checkpointing, native BF16 on NVIDIA A100-SXM4-40GB). Verified A100 calibration (\path{experiments/logs/train_phase3a_calibration.json}) confirms nearly constant throughput and flat peak VRAM across all three context lengths at $262{,}144$\,bp/step: $33.48$\,kbp/s ($10.925$\,GB) at $4{,}096$\,bp, $33.44$\,kbp/s ($10.927$\,GB) at $16{,}384$\,bp, and $32.53$\,kbp/s ($10.929$\,GB) at $32{,}768$\,bp. We train two checkpoints on GRCh38 with zero NaNs across all runs:
 \begin{itemize}[leftmargin=1.5em, itemsep=1pt]
   \item \textbf{\ModelName{}-60M ($1.13\text{B}$\,bp, Phase~3A):} Locked three-stage progressive context curriculum totaling $4{,}300$ steps: Stage~1 at $4{,}096$\,bp ($2{,}250$ steps, $589.82\text{M}$\,bp, peak LR $4\times 10^{-4}$, val PPL $2.6913$, $11.218$\,GB), Stage~2 at $16{,}384$\,bp ($1{,}250$ steps, $327.68\text{M}$\,bp, peak LR $2\times 10^{-4}$, weights-only resume, val PPL $2.6179$, $11.821$\,GB), and Stage~3 at $32{,}768$\,bp ($800$ steps, $209.72\text{M}$\,bp, peak LR $1\times 10^{-4}$, final val PPL \absValPplMain{}, $11.823$\,GB).
-  \item \textbf{\ModelName{}-60M-ext ($2.70\text{B}$\,bp, Phase~3A-Extended, $\sim 95\%$ full human genome epoch):} Weights-only continued three-stage curriculum adding $+1.57\text{B}$\,bp ($6{,}000$ additional steps, zero NaNs): Stage~4A at $4{,}096$\,bp ($3{,}750$ steps, $+983.04\text{M}$\,bp, LR $2.5\times 10^{-4}\to 5\times 10^{-5}$, 15/15 monotonic val PPL drops to $2.5868$), Stage~4B at $16{,}384$\,bp ($1{,}250$ steps, $+327.68\text{M}$\,bp, 5/5 monotonic drops to $2.5865$, $11.82$\,GB), and Stage~4C at $32{,}768$\,bp ($1{,}000$ steps, $+262.14\text{M}$\,bp, 4/4 monotonic drops to $2.7681$ on \texttt{seed=342}'s 8-batch \texttt{chr20--21} draw, $11.823$\,GB VRAM, $31.91$\,kbp/s steady). Apples-to-apples comparison against $1.13\text{B}$ uses strictly identical locked \texttt{chr22} test batches (Section~\ref{sec:vep_results}).
+  \item \textbf{\ModelName{}-60M-ext ($2.70\text{B}$\,bp, Phase~3A-Extended):} Weights-only continued three-stage curriculum adding $+1.57\text{B}$\,bp ($6{,}000$ additional steps, zero NaNs): Stage~4A at $4{,}096$\,bp ($3{,}750$ steps, $+983.04\text{M}$\,bp, LR $2.5\times 10^{-4}\to 5\times 10^{-5}$, 15/15 monotonic val PPL drops to $2.5868$), Stage~4B at $16{,}384$\,bp ($1{,}250$ steps, $+327.68\text{M}$\,bp, 5/5 monotonic drops to $2.5865$, $11.82$\,GB), and Stage~4C at $32{,}768$\,bp ($1{,}000$ steps, $+262.14\text{M}$\,bp, 4/4 monotonic drops to $2.7681$ on \texttt{seed=342}'s 8-batch \texttt{chr20--21} draw, $11.823$\,GB VRAM, $31.91$\,kbp/s steady). Apples-to-apples comparison against $1.13\text{B}$ uses strictly identical locked \texttt{chr22} test batches (Section~\ref{sec:vep_results}).
 \end{itemize}
+The processed-base totals count sampled windows with multiplicity. Training samples
+window starts with replacement, so the totals do not measure unique genome coverage.
 Full configuration details appear in Appendix~\ref{app:configs}.
 
 \paragraph{Downstream Evaluation Suites and Systems Benchmarks (Phase 4).}
 We evaluate pretrained checkpoints across four standardized benchmarks:
 \begin{enumerate}[leftmargin=1.5em, itemsep=1pt]
   \item \textbf{Nucleotide Transformer Benchmark (NT-18)} \citep{dallatorre2025nt}: All $18$ regulatory genomics classification tasks spanning histone marks ($10$), promoters ($3$), enhancers ($2$), and splice sites ($3$), evaluated via Matthews Correlation Coefficient (MCC) with exact RC-invariant classification heads (Eq.~\ref{eq:cls_head}).
-  \item \textbf{Genomic Benchmarks (GB-8)} \citep{gresova2023genomic}: All $8$ regulatory and coding classification tasks, evaluated via Top-1 Accuracy, Macro-F1, MCC, and AUROC under both 3-seed linear probing and end-to-end fine-tuning.
-  \item \textbf{Long-Range Variant Effect Prediction (VEP):} Both zero-shot masked log-likelihood ratio $\mathrm{LLR}(v) = \log P(x_{\mathrm{alt}} \mid x_{\setminus v}) - \log P(x_{\mathrm{ref}} \mid x_{\setminus v})$ and supervised chromosome-disjoint linear probing (\texttt{scripts/eval\_vep\_probe.py}) evaluated via AUROC and AUPRC across expanding context windows $L \in \{1\text{k}, 4\text{k}, 16\text{k}, 32\text{k}\}$\,bp.
+  \item \textbf{Genomic Benchmarks (GB-8)} \citep{gresova2023genomic}: All $8$ regulatory and coding classification tasks, evaluated via Top-1 Accuracy, Macro-F1, MCC, and AUROC under three-seed linear probing. End-to-end fine-tuning covers five tasks with three seeds and one task with two seeds.
+  \item \textbf{Long-Range Variant Effect Prediction (VEP):} Zero-shot scores use the masked log-likelihood ratio
+  \[
+  \mathrm{LLR}(v) = \log P(x_{\mathrm{alt}} \mid x_{\setminus v}) - \log P(x_{\mathrm{ref}} \mid x_{\setminus v}).
+  \]
+  We evaluate these scores and supervised chromosome-disjoint linear probes (\path{scripts/eval_vep_probe.py}) using AUROC and AUPRC across expanding context windows $L \in \{1\text{k}, 4\text{k}, 16\text{k}, 32\text{k}\}$\,bp.
   \item \textbf{Efficiency Scaling, RC-Flip Consistency, Statistical Testing, and Causal $\RCPLE$ Interpretability:} Forward+backward throughput ($\text{kbp/s}$) and peak CUDA VRAM ($\text{GB}$) on a single NVIDIA L4 ($22$\,GB) across $L \in \{1\text{k}, 4\text{k}, 16\text{k}, 32\text{k}, 64\text{k}, 131\text{k}\}$\,bp for all five backbone variants; empirical \textbf{RC-flip rate} (\texttt{rc\_flip\_rate}, the fraction of downstream test predictions changing under input reverse complementation, plus VEP $\max|\mathrm{LLR}(x) - \mathrm{LLR}(\RC(x))|$); rigorous \textbf{statistical significance} via paired bootstrap ($10{,}000$ resamples, $95\%$ percentile CI) and exact Wilcoxon signed-rank tests (exact $O(n^3)$ dynamic-programming null distribution for untied $n \le 25$, covering NT-18); and both statistical motif enrichment and \textbf{causal layer-knockout interventions} on learned $\RCPLE$ tables.
 \end{enumerate}
-All GPU training and evaluation strictly adhere to a hard compute budget of $\le 2{,}500$ Google Colab units, finishing at \textbf{$1{,}043.20 / 2{,}500.00$ audited ledger units ($41.7\%$)} across all phases (\texttt{experiments/BUDGET\_LEDGER.csv}).
+All GPU training and evaluation strictly adhere to a hard compute budget of $\le 2{,}500$ Google Colab units, finishing at \textbf{$1{,}043.20 / 2{,}500.00$ audited ledger units ($41.7\%$)} across all phases (\path{experiments/BUDGET_LEDGER.csv}).
 
 % =============================================================================
 \section{Results}
 \label{sec:results}
 
-\emph{Note on scientific integrity:} All numerical cells in Tables~\ref{tab:ablation}--\ref{tab:knockout} are auto-populated exclusively from verified JSON logs in \texttt{experiments/logs/*.json} via \texttt{scripts/make\_figures.py --tables}. Intentionally unrun cells (e.g., GB-8 on internal $25\text{M}$ ablations and SOTA models, or zero-shot VEP on $60\text{M}$-ext) are marked cleanly as ``---''.
+\emph{Note on scientific integrity:} All numerical cells in Tables~\ref{tab:ablation}--\ref{tab:knockout} are auto-populated exclusively from verified JSON logs in \path{experiments/logs/*.json} via \texttt{scripts/make\_figures.py --tables}. Intentionally unrun cells (e.g., GB-8 on internal $25\text{M}$ ablations and SOTA models, or zero-shot VEP on $60\text{M}$-ext) are marked cleanly as ``---''.
 
 \subsection{Controlled Iso-Active Architecture Ablation}
 \label{sec:ablation_results}
 
-Table~\ref{tab:ablation} compares the six iso-active parameter-matched variants ($0.82\%$ active-backbone parameter spread across all six variants) trained under identical GRCh38 data order and $262.14\text{M}$\,bp token budgets, isolating the effects of delta-rule recurrence ($\text{B2} \to \text{B3}$), periodic 3:1 block-sparse attention ($\text{B3} \to \text{B4}$), and input-only vs.\ per-layer $\RCPLE$ ($\text{B4} \to \text{B4+} \to \text{\ModelName{}}$). Because B2 (\texttt{Bi-SSM}) logged validation on $128$ batches ($2.8064$) rather than $32$ during pretraining, we evaluate all six checkpoints under a strictly identical held-out \texttt{chr22} test suite ($314{,}749$ masked tokens over $512$ chunks of $4{,}096$\,bp, exact batch SHA256 \texttt{eaa712d1}, zero-shot RC probability discrepancy $\le 2.4\times 10^{-7}$). On this locked test protocol, \ModelName{} strictly ranks \textbf{\#1} with \textbf{\tabOneChrPplDeltakmer{}} perplexity ($64.59\%$ masked accuracy), outperforming B2 (\texttt{Bi-SSM}, \tabOneChrPplBtwo{}, $64.38\%$), B4+ (\texttt{Input-Only PLE}, \tabOneChrPplInputPle{}, $64.24\%$), B3 (\texttt{Pure-BiDeltaNet}, \tabOneChrPplBthree{}, $64.20\%$), B4 (\texttt{Hybrid-BiDeltaNet-SA}, \tabOneChrPplBfour{}, $64.17\%$), and B1 (\texttt{Dense-BiTransformer}, \tabOneChrPplBone{}, $62.49\%$). This directly confirms that \emph{per-layer} $\RCPLE$ injection yields stronger held-out language modeling generalization than both unaugmented hybrids and input-only $k$-mer embeddings while running $3.44\times$ faster than B2 (\texttt{Bi-SSM}) at $4$\,kbp ($18.83$ vs.\ $5.47$\,kbp/s) and scaling cleanly to $131$\,kbp where B2 hits CUDA \textsc{OOM}. On 3-seed frozen NT-18 linear probing (all $6/6$ variants complete, \texttt{eval\_compare\_p2\_nt18.json}), all five recurrent/hybrid variants outperform B1 (\texttt{Dense-BiTransformer}, \tabOneNtMccBone{} MCC; \ModelName{}-25M vs.\ B1 paired $\Delta\text{MCC} = \tabOnePtwoVsBoneCi{}$, Wilcoxon $p=\tabOnePtwoVsBoneWilcP{}$), with B2 (\tabOneNtMccBtwo{}) and B4+ (\tabOneNtMccInputPle{}) slightly ahead on frozen short-window probing while \ModelName{}-25M leads hybrid backbones on splice sites (\tabTwoAblDeltakmerSplice{} vs.\ \tabTwoAblBfourSplice{} for B4 and \tabTwoAblInputPleSplice{} for B4+) and ranks \#1 on \texttt{chr22} perplexity---all with exact $0.00\%$ RC-flip. Training dynamics across both Phase~2 and Phase~3A/3A-Extended are visualized in Figure~\ref{fig:pretrain}.
+Table~\ref{tab:ablation} compares the six iso-active parameter-matched variants ($0.82\%$ active-backbone parameter spread across all six variants) trained under identical GRCh38 data order and $262.14\text{M}$\,bp token budgets, isolating the effects of delta-rule recurrence ($\text{B2} \to \text{B3}$), periodic 3:1 block-sparse attention ($\text{B3} \to \text{B4}$), and input-only vs.\ per-layer $\RCPLE$ ($\text{B4} \to \text{B4+} \to \text{\ModelName{}}$). Because B2 (\texttt{Bi-SSM}) logged validation on $128$ batches ($2.8064$) rather than $32$ during pretraining, we evaluate all six checkpoints under a strictly identical held-out \texttt{chr22} test suite ($314{,}749$ masked tokens over $512$ chunks of $4{,}096$\,bp, exact batch SHA256 \texttt{eaa712d1}, zero-shot RC probability discrepancy $\le 2.4\times 10^{-7}$). On this locked test protocol, \ModelName{} strictly ranks \textbf{\#1} with \textbf{\tabOneChrPplDeltakmer{}} perplexity ($64.59\%$ masked accuracy), outperforming B2 (\texttt{Bi-SSM}, \tabOneChrPplBtwo{}, $64.38\%$), B4+ (\texttt{Input-Only PLE}, \tabOneChrPplInputPle{}, $64.24\%$), B3 (\texttt{Pure-BiDeltaNet}, \tabOneChrPplBthree{}, $64.20\%$), B4 (\texttt{Hybrid-BiDeltaNet-SA}, \tabOneChrPplBfour{}, $64.17\%$), and B1 (\texttt{Dense-BiTransformer}, \tabOneChrPplBone{}, $62.49\%$). On the locked test batches, \emph{per-layer} $\RCPLE$ injection yields stronger held-out language modeling generalization than both unaugmented hybrids and input-only $k$-mer embeddings while running $3.44\times$ faster than B2 (\texttt{Bi-SSM}) at $4$\,kbp ($18.83$ vs.\ $5.47$\,kbp/s) and scaling cleanly to $131$\,kbp where B2 hits CUDA \textsc{OOM}. On 3-seed frozen NT-18 linear probing (all $6/6$ variants complete, \path{eval_compare_p2_nt18.json}), all five recurrent/hybrid variants outperform B1 (\texttt{Dense-BiTransformer}, \tabOneNtMccBone{} MCC; \ModelName{}-25M vs.\ B1 paired $\Delta\text{MCC} = \tabOnePtwoVsBoneCi{}$, Wilcoxon $p=\tabOnePtwoVsBoneWilcP{}$), with B2 (\tabOneNtMccBtwo{}) and B4+ (\tabOneNtMccInputPle{}) slightly ahead on frozen short-window probing while \ModelName{}-25M leads hybrid backbones on splice sites (\tabTwoAblDeltakmerSplice{} vs.\ \tabTwoAblBfourSplice{} for B4 and \tabTwoAblInputPleSplice{} for B4+) and ranks \#1 on \texttt{chr22} perplexity---all with zero observed RC flips. Training dynamics across both Phase~2 and Phase~3A/3A-Extended are visualized in Figure~\ref{fig:pretrain}.
 
 \begin{table}[t]
   \centering
@@ -451,7 +493,7 @@ Table~\ref{tab:ablation} compares the six iso-active parameter-matched variants 
   }{%
     \fbox{\parbox{0.92\textwidth}{\centering\vspace{0.9em}
     \textbf{Figure 2: Pretraining MLM Convergence \& Progressive Context Curriculum ($1.13\text{B} \to 2.70\text{B}$\,bp)}\\[0.3em]
-    Vector SVG rendered at \texttt{paper/figures/fig2\_pretraining\_curves.svg} (verified 0 geometry defects).
+    Vector SVG rendered at \path{paper/figures/fig2_pretraining_curves.svg} (verified 0 geometry defects).
     \vspace{0.9em}}}%
   }
   \caption{\textbf{Pretraining convergence across variants and progressive $60\text{M}$ scaling.} (a)~Iso-active six-way ablation validation perplexity at $4$\,kbp on GRCh38; (b)~\ModelName{}-60M progressive $4\text{k} \to 16\text{k} \to 32\text{k}$\,bp curriculum across Phase~3A ($1.13\text{B}$\,bp) and Phase~3A-Extended ($2.70\text{B}$\,bp total, zero NaNs, flat A100 VRAM).}
@@ -463,7 +505,7 @@ Table~\ref{tab:ablation} compares the six iso-active parameter-matched variants 
 
 Table~\ref{tab:downstream} summarizes downstream 3-seed linear-probe (LP) classification performance across all $18$ Nucleotide Transformer tasks (histone marks, promoters, enhancers, and splice sites) and all $8$ Genomic Benchmarks tasks. Across identical splits, non-RC-equivariant SOTA baselines exhibit large reverse-complement prediction flips (\tabTwoSotaNtvtwoRcFlip{} for \texttt{NTv2-50M}, \tabTwoSotaDnaberttwoRcFlip{} for \texttt{DNABERT-2}, \tabTwoSotaHyenadnaRcFlip{} for \texttt{HyenaDNA-32k}), and even \texttt{Caduceus-PS-131k} exhibits \tabTwoSotaCaduceusRcFlip{} residual flips ($\max|\Delta p_{\mathrm{RC}}| = 0.0469$). In contrast, every \ModelName{} model (\ModelName{}-25M, \ModelName{}-60M, and \ModelName{}-60M-ext) achieves exact \textbf{\tabTwoExtNtRcFlip{} empirical RC-flip} ($\max|\Delta p_{\mathrm{RC}}| \le 2\times 10^{-6}$, significantly outperforming \texttt{Caduceus-PS-131k} at $\Delta=\tabTwoExtCadRcBootCi{}$, exact Wilcoxon $p=\tabTwoExtCadRcWilcP{}$, and all non-RC baselines at $p=7.63\times 10^{-6}$).
 
-Continuing GRCh38 pretraining from $1.13\text{B}$\,bp (\ModelName{}-60M) to $2.70\text{B}$\,bp (\ModelName{}-60M-ext) yields consistent downstream gains (\texttt{eval\_compare\_60m\_ext\_vs\_60m\_nt18.json}): on NT-18 LP, macro-average AUROC improves significantly from $0.8197$ to \textbf{\tabTwoExtNtAuroc{}} ($\Delta=\tabTwoNtBootCi{}$, $15/18$ task wins, exact Wilcoxon $p=\tabTwoNtWilcoxonP{}$) and mean MCC rises from \tabTwoNtAvg{} to \textbf{\tabTwoExtNtAvg{}} ($\Delta=\tabTwoExtMccBootCi{}$, $12/18$ wins, $p=\tabTwoExtMccWilcoxonP{}$), led by a $+0.0132$ gain on splice sites (\tabTwoNtSplice{} $\to$ \tabTwoExtNtSplice{}). Across published SOTA models (\texttt{eval\_compare\_60m\_ext\_vs\_sota\_nt18.json}), human-only \ModelName{}-60M-ext surpasses \texttt{HyenaDNA-32k} on both NT-18 MCC (\tabTwoExtNtAvg{} vs.\ \tabTwoSotaHyenadnaAvg{}, $\Delta=\tabTwoExtHyenaBootCi{}$, $10/18$ wins, $p=\tabTwoExtHyenaWilcP{}$) and AUROC (\tabTwoExtNtAuroc{} vs.\ $0.8190$), and leads all evaluated models on enhancers (\tabTwoExtNtEnhancer{} vs.\ \tabTwoSotaNtvtwoEnhancer{} \texttt{NTv2-50M}). Multi-species \texttt{DNABERT-2-117M} ($32.5\text{B}$ tokens) and $35\text{B}$-trained \texttt{Caduceus-PS-131k} retain higher raw NT-18 LP MCC ($\Delta=\tabTwoExtCadBootCi{}$ vs.\ \texttt{Caduceus-PS}, Wilcoxon $p=\tabTwoExtCadWilcP{}$), reflecting $12\times$--$110\times$ larger pretraining corpora, while incurring $15.90\%$ and $0.38\%$ RC prediction flips respectively. On GB-8 LP, \ModelName{}-60M-ext improves over \ModelName{}-60M from \tabTwoGbAcc{} to \textbf{\tabTwoExtGbAcc{}} Top-1 accuracy (\tabTwoExtGbFone{} Macro-F1, \tabTwoExtGbMcc{} MCC, $0.8573$ AUROC, \tabTwoExtGbRcFlip{} RC-flip). Under end-to-end fine-tuning, \ModelName{}-60M reaches \ntThreeFtAvgMcc{} MCC (\ntThreeFtAvgAuroc{} AUROC, \ntThreeFtRcFlip{} RC-flip) on 3-seed NT-3 (\texttt{eval\_60m\_nt3\_ft.json}), and \ModelName{}-60M-ext reaches \textbf{\tabTwoExtGbFtAcc{}} Top-1 accuracy (\tabTwoExtGbFtFone{} Macro-F1, \tabTwoExtGbFtMcc{} MCC, \tabTwoExtGbFtAuroc{} AUROC, \textbf{\tabTwoExtGbFtRcFlip{} RC-flip}) across the $6/8$ evaluated GB-8 tasks (\texttt{eval\_60m\_ext\_gb8\_ft\_partial.json}: $5/8$ complete 3-seed tasks---including $97.44\%$ on \texttt{demo\_human\_or\_worm}, $95.93\%$ on \texttt{human\_nontata\_promoters}, $93.98\%$ on \texttt{demo\_coding\_vs\_intergenomic\_seqs}---plus $2/3$ seeds on \texttt{human\_enhancers\_ensembl} at $90.56\%$; \texttt{human\_ocr\_ensembl} and \texttt{human\_ensembl\_regulatory} were omitted upon hitting our graceful-drain compute floor). Figure~\ref{fig:downstream} displays benchmark distributions.
+Continuing GRCh38 pretraining from $1.13\text{B}$\,bp (\ModelName{}-60M) to $2.70\text{B}$\,bp (\ModelName{}-60M-ext) yields modest average changes in downstream performance (\path{eval_compare_60m_ext_vs_60m_nt18.json}): on NT-18 LP, macro-average AUROC increases from $0.8197$ to \textbf{\tabTwoExtNtAuroc{}} ($\Delta=\tabTwoNtBootCi{}$, $15/18$ task wins, exact Wilcoxon $p=\tabTwoNtWilcoxonP{}$) and mean MCC rises from \tabTwoNtAvg{} to \textbf{\tabTwoExtNtAvg{}} ($\Delta=\tabTwoExtMccBootCi{}$, $12/18$ wins, $p=\tabTwoExtMccWilcoxonP{}$), led by a $+0.0132$ gain on splice sites (\tabTwoNtSplice{} $\to$ \tabTwoExtNtSplice{}). Across published SOTA models (\path{eval_compare_60m_ext_vs_sota_nt18.json}), human-only \ModelName{}-60M-ext surpasses \texttt{HyenaDNA-32k} on both NT-18 MCC (\tabTwoExtNtAvg{} vs.\ \tabTwoSotaHyenadnaAvg{}, $\Delta=\tabTwoExtHyenaBootCi{}$, $10/18$ wins, $p=\tabTwoExtHyenaWilcP{}$) and AUROC (\tabTwoExtNtAuroc{} vs.\ $0.8190$), and leads all evaluated models on the evaluated enhancer tasks (\tabTwoExtNtEnhancer{} vs.\ \tabTwoSotaNtvtwoEnhancer{} \texttt{NTv2-50M}). Multi-species \texttt{DNABERT-2-117M} ($32.5\text{B}$ tokens) and $35\text{B}$-trained \texttt{Caduceus-PS-131k} retain higher raw NT-18 LP MCC ($\Delta=\tabTwoExtCadBootCi{}$ vs.\ \texttt{Caduceus-PS}, Wilcoxon $p=\tabTwoExtCadWilcP{}$), under different pretraining corpora, architectures, and training protocols, while incurring $15.90\%$ and $0.38\%$ RC prediction flips respectively. On GB-8 LP, \ModelName{}-60M-ext improves over \ModelName{}-60M from \tabTwoGbAcc{} to \textbf{\tabTwoExtGbAcc{}} Top-1 accuracy (\tabTwoExtGbFone{} Macro-F1, \tabTwoExtGbMcc{} MCC, $0.8573$ AUROC, \tabTwoExtGbRcFlip{} RC-flip). Under end-to-end fine-tuning, \ModelName{}-60M reaches \ntThreeFtAvgMcc{} MCC (\ntThreeFtAvgAuroc{} AUROC, \ntThreeFtRcFlip{} RC-flip) on 3-seed NT-3 (\path{eval_60m_nt3_ft.json}), and \ModelName{}-60M-ext reaches \textbf{\tabTwoExtGbFtAcc{}} Top-1 accuracy (\tabTwoExtGbFtFone{} Macro-F1, \tabTwoExtGbFtMcc{} MCC, \tabTwoExtGbFtAuroc{} AUROC, \textbf{\tabTwoExtGbFtRcFlip{} RC-flip}) across the $6/8$ evaluated GB-8 tasks (\path{eval_60m_ext_gb8_ft_partial.json}: $5/8$ complete 3-seed tasks---including $97.44\%$ on \texttt{demo\_human\_or\_worm}, $95.93\%$ on \texttt{human\_nontata\_promoters}, $93.98\%$ on \texttt{demo\_coding\_vs\_intergenomic\_seqs}---plus $2/3$ seeds on \texttt{human\_enhancers\_ensembl} at $90.56\%$; \texttt{human\_ocr\_ensembl} and \texttt{human\_ensembl\_regulatory} were omitted upon hitting our graceful-drain compute floor). Figure~\ref{fig:downstream} displays benchmark distributions.
 
 \begin{table}[t]
   \centering
@@ -510,14 +552,16 @@ Continuing GRCh38 pretraining from $1.13\text{B}$\,bp (\ModelName{}-60M) to $2.7
 \subsection{Long-Range Generalization (\texttt{chr22}) and Variant Effect Prediction}
 \label{sec:vep_results}
 
-On strictly identical held-out \texttt{chr22} test MLM batches across $4\text{k} \to 16\text{k} \to 32\text{k}$\,bp (\texttt{eval\_60m*\_chr22\_mlm*.json}, exact batch fingerprints \texttt{a4b7a379}, \texttt{3aeadf1d}, \texttt{1e04d0c6}, A100 BF16), \ModelName{}-60M ($1.13\text{B}$\,bp) achieves test perplexity \chrTestMlmPplFourK{} (\chrTestMlmAccFourK{}, $\max|\Delta p_{\mathrm{RC}}| = \chrTestMlmRcFourK{}$) at $4$\,k, \chrTestMlmPplSixteenK{} (\chrTestMlmAccSixteenK{}, \chrTestMlmRcSixteenK{}) at $16$\,k, and \chrTestMlmPplThirtyTwoK{} (\chrTestMlmAccThirtyTwoK{}, \chrTestMlmRcThirtyTwoK{}) at $32$\,k. Continuing pretraining to $2.70\text{B}$\,bp (\ModelName{}-60M-ext) lowers held-out \texttt{chr22} perplexity substantially across every context length by $-4.46\%$ to $-4.78\%$: \textbf{\chrTestExtMlmPplFourK{}} (\chrTestExtMlmAccFourK{}, \chrTestExtMlmRcFourK{}) at $4$\,k, \textbf{\chrTestExtMlmPplSixteenK{}} (\chrTestExtMlmAccSixteenK{}, \chrTestExtMlmRcSixteenK{}) at $16$\,k, and \textbf{\chrTestExtMlmPplThirtyTwoK{}} (\chrTestExtMlmAccThirtyTwoK{}, \chrTestExtMlmRcThirtyTwoK{}) at $32$\,k---notably achieving lower perplexity at $32$\,kbp than at $16$\,kbp (\chrTestExtMlmPplThirtyTwoK{} $<$ \chrTestExtMlmPplSixteenK{}), confirming genuine long-context sequence utilization.
+On strictly identical held-out \texttt{chr22} test MLM batches across $4\text{k} \to 16\text{k} \to 32\text{k}$\,bp (\path{eval_60m*_chr22_mlm*.json}, exact batch fingerprints \texttt{a4b7a379}, \texttt{3aeadf1d}, \texttt{1e04d0c6}, A100 BF16), \ModelName{}-60M ($1.13\text{B}$\,bp) achieves test perplexity \chrTestMlmPplFourK{} (\chrTestMlmAccFourK{}, $\max|\Delta p_{\mathrm{RC}}| = \chrTestMlmRcFourK{}$) at $4$\,k, \chrTestMlmPplSixteenK{} (\chrTestMlmAccSixteenK{}, \chrTestMlmRcSixteenK{}) at $16$\,k, and \chrTestMlmPplThirtyTwoK{} (\chrTestMlmAccThirtyTwoK{}, \chrTestMlmRcThirtyTwoK{}) at $32$\,k. Continuing pretraining to $2.70\text{B}$\,bp (\ModelName{}-60M-ext) lowers held-out \texttt{chr22} perplexity substantially across every context length by $-4.46\%$ to $-4.78\%$: \textbf{\chrTestExtMlmPplFourK{}} (\chrTestExtMlmAccFourK{}, \chrTestExtMlmRcFourK{}) at $4$\,k, \textbf{\chrTestExtMlmPplSixteenK{}} (\chrTestExtMlmAccSixteenK{}, \chrTestExtMlmRcSixteenK{}) at $16$\,k, and \textbf{\chrTestExtMlmPplThirtyTwoK{}} (\chrTestExtMlmAccThirtyTwoK{}, \chrTestExtMlmRcThirtyTwoK{}) at $32$\,k---notably achieving lower perplexity at $32$\,kbp than at $16$\,kbp (\chrTestExtMlmPplThirtyTwoK{} $<$ \chrTestExtMlmPplSixteenK{}), The batch fingerprints match between checkpoints at each length. The
+$16$\,kbp and $32$\,kbp runs use different masks and token counts, so their
+perplexity difference cannot isolate the contribution of additional context.
 
-To evaluate whether periodic block-sparse global attention and delta-rule memory translate into improved long-range biological reasoning, Table~\ref{tab:vep} reports zero-shot masked log-likelihood ratio (LLR) AUROC as flanking genomic context expands from $1$\,kbp to $32$\,kbp, alongside the empirical maximum RC-flip LLR discrepancy $\max|\mathrm{LLR}(x) - \mathrm{LLR}(\RC(x))|$. Across all four context horizons on identical LRB splits (\texttt{eval\_60m\_vep.json}), \ModelName{}-60M achieves mean zero-shot AUROC \tabThreeVepDeltakmerOneK{} / \tabThreeVepDeltakmerFourK{} / \tabThreeVepDeltakmerSixteenK{} / \tabThreeVepDeltakmerThirtyTwoK{} (\texttt{ClinVar}: $0.5051 / 0.5035 / 0.5045 / 0.5043$; \texttt{Causal eQTL}: $0.5437 / 0.5416 / 0.5402 / 0.5410$, AUPRC $0.5775$) with zero OOMs and exact \textbf{\tabThreeVepRcDiffDeltakmer{} RC-LLR discrepancy} (compared to $0.125$ for \texttt{Caduceus-PS-131k}, $5.278$ for \texttt{NTv2-50M}, $7.029$ for \texttt{HyenaDNA-32k}, and $23.538$ for \texttt{DNABERT-2-117M}). At $32{,}768$\,bp, \ModelName{}-60M ranks \#1 among all evaluated models (\tabThreeVepDeltakmerThirtyTwoK{} vs.\ \tabThreeVepSotaCaduceusThirtyTwoK{} \texttt{Caduceus-PS-131k}, \tabThreeVepSotaHyenadnaThirtyTwoK{} \texttt{HyenaDNA-32k}, while \texttt{NTv2-50M} hits \textsc{MaxLen} and \texttt{DNABERT-2} hits CUDA OOM on eQTL).
+To evaluate whether periodic block-sparse global attention and delta-rule memory translate into improved long-range biological reasoning, Table~\ref{tab:vep} reports zero-shot masked log-likelihood ratio (LLR) AUROC as flanking genomic context expands from $1$\,kbp to $32$\,kbp, alongside the empirical maximum RC-flip LLR discrepancy $\max|\mathrm{LLR}(x) - \mathrm{LLR}(\RC(x))|$. Across all four context horizons on identical LRB splits (\path{eval_60m_vep.json}), \ModelName{}-60M achieves mean zero-shot AUROC \tabThreeVepDeltakmerOneK{} / \tabThreeVepDeltakmerFourK{} / \tabThreeVepDeltakmerSixteenK{} / \tabThreeVepDeltakmerThirtyTwoK{} (\texttt{ClinVar}: $0.5051 / 0.5035 / 0.5045 / 0.5043$; \texttt{Causal eQTL}: $0.5437 / 0.5416 / 0.5402 / 0.5410$, AUPRC $0.5775$) with zero OOMs and exact \textbf{\tabThreeVepRcDiffDeltakmer{} RC-LLR discrepancy} (compared to $0.125$ for \texttt{Caduceus-PS-131k}, $5.278$ for \texttt{NTv2-50M}, $7.029$ for \texttt{HyenaDNA-32k}, and $23.538$ for \texttt{DNABERT-2-117M}). At $32{,}768$\,bp, \ModelName{}-60M ranks \#1 among all evaluated models (\tabThreeVepDeltakmerThirtyTwoK{} vs.\ \tabThreeVepSotaCaduceusThirtyTwoK{} \texttt{Caduceus-PS-131k}, \tabThreeVepSotaHyenadnaThirtyTwoK{} \texttt{HyenaDNA-32k}, while \texttt{NTv2-50M} hits \textsc{MaxLen} and \texttt{DNABERT-2} hits CUDA OOM on eQTL).
 
-Because zero-shot single-nucleotide masked LLR remains flat across $1\text{k}$--$32\text{k}$\,bp for all self-supervised models, we evaluate all four published SOTA baselines plus both \ModelName{}-60M and \ModelName{}-60M-ext under a supervised, chromosome-disjoint long-range VEP linear probe (\texttt{scripts/eval\_vep\_probe.py}, Table~\ref{tab:vep_probe} and Figure~\ref{fig:vep_probe}, $4{,}000$ train / $1{,}000$ val / $1{,}000$ test variants, $0$ reference mismatches, 3 seeds). Three clear findings emerge:
+Because zero-shot single-nucleotide masked LLR remains flat across $1\text{k}$--$32\text{k}$\,bp for all self-supervised models, we evaluate all four published SOTA baselines plus both \ModelName{}-60M and \ModelName{}-60M-ext under a supervised, chromosome-disjoint long-range VEP linear probe (\path{scripts/eval_vep_probe.py}, Table~\ref{tab:vep_probe} and Figure~\ref{fig:vep_probe}, $4{,}000$ train / $1{,}000$ val / $1{,}000$ test variants, $0$ reference mismatches, 3 seeds). Three clear findings emerge:
 \begin{enumerate}[leftmargin=1.5em, itemsep=1pt]
   \item \textbf{Strong monotonic long-context ClinVar scaling with continued GRCh38 pretraining:} \ModelName{}-60M ($1.13\text{B}$) already improves from \tabVepProbeClinvarSixtyMOneK{} ($1$\,k) to \tabVepProbeClinvarSixtyMSixteenK{} ($16$\,k, $+1.57$\,pp; monotonic AUPRC $0.5806 \to 0.6030$). Extending pretraining to $2.70\text{B}$\,bp (\ModelName{}-60M-ext) yields a $+5.81$\,pp jump at $32$\,kbp, scaling \emph{strictly monotonically} across all four windows: AUROC \tabVepProbeClinvarSixtyMExtOneK{} ($1$\,k) $\to$ \tabVepProbeClinvarSixtyMExtFourK{} ($4$\,k) $\to$ \tabVepProbeClinvarSixtyMExtSixteenK{} ($16$\,k) $\to$ \textbf{\tabVepProbeClinvarSixtyMExtThirtyTwoK{}} ($32$\,k, $+3.48$\,pp) and AUPRC $0.6100 \to 0.6318 \to 0.6334 \to \mathbf{0.6453}$ ($+3.53$\,pp), decisively outperforming \texttt{NTv2-50M} (\textsc{MaxLen} $>4$\,k), \texttt{DNABERT-2-117M} (collapsing $-6.91$\,pp from \tabVepProbeClinvarDnaberttwoOneK{} to \tabVepProbeClinvarDnaberttwoThirtyTwoK{}), and \texttt{HyenaDNA-32k} (\tabVepProbeClinvarHyenadnaThirtyTwoK{} at $32$\,k).
-  \item \textbf{Causal eQTL long-context gains and honest trade-offs:} Stratifying \ModelName{}-60M-ext eQTL test variants by distance to nearest TSS shows dramatic long-context utility where distal regulation operates: \texttt{medium\_4k\_to\_16k} ($n=231$) rises monotonically $0.4812 \to 0.5317 \to 0.5642 \to \mathbf{0.5707}$ ($+8.95$\,pp) and \texttt{distal\_gt\_16k} ($n=460$) jumps to $0.5871$ at $32$\,k ($+3.92$\,pp vs.\ $4$\,k), lifting overall $32$\,k eQTL AUROC to \tabVepProbeEqtlSixtyMExtThirtyTwoK{} ($+1.27$\,pp vs.\ $1$\,k, exact $0.00\%$ RC-flip across all four lengths). Candidly, \ModelName{}-60M ($1.13\text{B}$) retains slightly higher overall frozen-probe eQTL AUROC (\tabVepProbeEqtlSixtyMThirtyTwoK{} vs.\ \tabVepProbeEqtlSixtyMExtThirtyTwoK{}) than the more coding-specialized $2.70\text{B}$ checkpoint, and $35\text{B}$-trained \texttt{Caduceus-PS-131k} ($13\times$ more human tokens) achieves higher raw probe AUROC (\tabVepProbeClinvarCaduceusThirtyTwoK{} ClinVar, \tabVepProbeEqtlCaduceusThirtyTwoK{} eQTL).
+  \item \textbf{Causal eQTL long-context gains and honest trade-offs:} Stratifying \ModelName{}-60M-ext eQTL test variants by distance to nearest TSS shows dramatic long-context utility where distal regulation operates: \texttt{medium\_4k\_to\_16k} ($n=231$) rises monotonically $0.4812 \to 0.5317 \to 0.5642 \to \mathbf{0.5707}$ ($+8.95$\,pp) and \texttt{distal\_gt\_16k} ($n=460$) jumps to $0.5871$ at $32$\,k ($+3.92$\,pp vs.\ $4$\,k), lifting overall $32$\,k eQTL AUROC to \tabVepProbeEqtlSixtyMExtThirtyTwoK{} ($+1.27$\,pp vs.\ $1$\,k, zero observed RC flips across all four lengths). Candidly, \ModelName{}-60M ($1.13\text{B}$) retains slightly higher overall frozen-probe eQTL AUROC (\tabVepProbeEqtlSixtyMThirtyTwoK{} vs.\ \tabVepProbeEqtlSixtyMExtThirtyTwoK{}) than the more coding-specialized $2.70\text{B}$ checkpoint, and $35\text{B}$-trained \texttt{Caduceus-PS-131k} ($13\times$ more human tokens) achieves higher raw probe AUROC (\tabVepProbeClinvarCaduceusThirtyTwoK{} ClinVar, \tabVepProbeEqtlCaduceusThirtyTwoK{} eQTL).
   \item \textbf{Unmatched RC consistency across 1k--32k\,bp:} Every non-RC baseline suffers catastrophic strand-flip instability (\tabVepProbeRcFlipNtvtwo{} for \texttt{NTv2-50M}, \tabVepProbeRcFlipDnaberttwo{} for \texttt{DNABERT-2}, \tabVepProbeRcFlipHyenadna{} for \texttt{HyenaDNA-32k}), and even \texttt{Caduceus-PS-131k} reaches \tabVepProbeRcFlipCaduceus{} flips at $32$\,kbp ($3.67\%$ eQTL / $3.83\%$ ClinVar). Both \ModelName{}-60M and \ModelName{}-60M-ext cut empirical flips by $>120\times$ down to \textbf{$0.00\%$--$0.03\%$} (\tabVepProbeRcFlipSixtyMExt{} max across all lengths, $0.00\%$ on every eQTL length for $60\text{M}$-ext).
 \end{enumerate}
 As an additional $512$-bp positive-control diagnostic (\texttt{splice\_donor\_pos\_ctrl}, $100$ real donor \texttt{GT}$\to$\texttt{AT} SNVs vs.\ $100$ background decoys), zero-shot masked LLR without downstream splice probing yields near- or below-random discrimination across all evaluated foundation models---\vepPosCtrlAurocNtvtwo{} AUROC (\texttt{rc\_diff} = \vepPosCtrlRcDiffNtvtwo{} nats) for \texttt{NTv2-50M}, \vepPosCtrlAurocCaduceus{} (\texttt{rc\_diff} = \vepPosCtrlRcDiffCaduceus{}) for \texttt{Caduceus-PS-131k}, and \vepPosCtrlAurocSixtyM{} (exact \vepPosCtrlRcDiffSixtyM{} RC discrepancy) for \ModelName{}-60M---confirming why supervised probing is essential for evaluating long-range variant representations.
@@ -579,7 +623,7 @@ As an additional $512$-bp positive-control diagnostic (\texttt{splice\_donor\_po
   }{%
     \fbox{\parbox{0.92\textwidth}{\centering\vspace{0.9em}
     \textbf{Figure 4: Supervised Long-Context VEP Linear Probe ($1\text{k} \to 32\text{k}$\,bp \& TSS Distance)}\\[0.3em]
-    Vector SVG rendered at \texttt{paper/figures/fig6\_vep\_probe.svg} (verified 0 geometry defects).
+    Vector SVG rendered at \path{paper/figures/fig6_vep_probe.svg} (verified 0 geometry defects).
     \vspace{0.9em}}}%
   }
   \caption{\textbf{Long-context biological utility on supervised LRB VEP probing ($1\text{k}$--$32\text{k}$\,bp, all 4/4 SOTA + \ModelName{}-60M / 60M-ext).} (a)~Pathogenic ClinVar coding AUROC across $1\text{k}$--$32\text{k}$\,bp showing strictly monotonic scaling for \ModelName{}-60M-ext ($0.687 \to 0.721$, $+3.48$\,pp) versus \texttt{DNABERT-2} degradation and \texttt{NTv2-50M} \textsc{MaxLen}. (b)~Causal eQTL AUROC and empirical RC-flip summary ($0.00\%$--$0.03\%$ vs.\ $3.77\%$--$45.67\%$ for SOTA baselines). (c)~\ModelName{}-60M-ext TSS-distance stratification showing $+8.95$\,pp monotonic gains on medium ($4\text{k}$--$16\text{k}$) and $+3.92$\,pp ($4\text{k}\to 32\text{k}$) on distal ($>16\text{k}$) regulatory variants.}
@@ -593,17 +637,17 @@ As an additional $512$-bp positive-control diagnostic (\texttt{splice\_donor\_po
   }{%
     \fbox{\parbox{0.92\textwidth}{\centering\vspace{0.9em}
     \textbf{Figure 3: Downstream Benchmarks, Empirical RC-Flip \& Zero-Shot VEP}\\[0.3em]
-    Vector SVG rendered at \texttt{paper/figures/fig4\_downstream\_benchmarks.svg} (verified 0 geometry defects).
+    Vector SVG rendered at \path{paper/figures/fig4_downstream_benchmarks.svg} (verified 0 geometry defects).
     \vspace{0.9em}}}%
   }
   \caption{\textbf{Downstream regulatory genomics, RC consistency, and zero-shot VEP.} (a)~Nucleotide Transformer (18 tasks) 3-seed LP MCC across all 6 ablation variants, 4 published SOTA baselines, and \ModelName{}-60M / 60M-ext; (b)~empirical NT-18 RC-flip rate ($0.00\%$ for \ModelName{} vs.\ $0.38\%$--$20.95\%$ for SOTA); and (c)~zero-shot VEP AUROC from $1$\,kbp to $32$\,kbp.}
   \label{fig:downstream}
 \end{figure}
 
-\subsection{Systems Efficiency Scaling ($1\text{k} \to 131\text{k}$\,bp)}
+\subsection[Systems Efficiency Scaling (1 to 131 kbp)]{Systems Efficiency Scaling ($1\text{k} \to 131\text{k}$\,bp)}
 \label{sec:efficiency_results}
 
-Table~\ref{tab:efficiency} and Figure~\ref{fig:efficiency} measure forward+backward throughput ($\text{kbp/s}$) and peak CUDA memory ($\text{GB}$) on a single NVIDIA L4 GPU ($22$\,GB VRAM, native BF16, FLA Triton kernels, gradient checkpointing, $\text{batch\_size}=1$) across sequence lengths from $1{,}024$\,bp to $131{,}072$\,bp (\texttt{experiments/logs/bench\_efficiency\_gc.json}), verifying the linear-dominant complexity established in Proposition~\ref{prop:complexity}. At $131{,}072$\,bp, \ModelName{} achieves $16.25$\,kbp/s ($8.06$\,s/step, $11.86$\,GB VRAM) versus $3.30$\,kbp/s ($39.66$\,s/step) for \texttt{Dense-BiTransformer}---a \textbf{$4.92\times$ speedup} ($2.78\times$ at $65$\,kbp, $1.81\times$ at $32$\,kbp, $1.32\times$ at $16$\,kbp)---with exact linear $O(L)$ VRAM scaling ($1.60 \to 3.06 \to 6.00 \to 11.86$\,GB from $16$\,kbp to $131$\,kbp). Comparing B4 (\texttt{Hybrid-BiDeltaNet-SA}, $17.39$\,kbp/s, $11.14$\,GB) against B3 (\texttt{Pure-BiDeltaNet}, $16.41$\,kbp/s, $11.26$\,GB) and \ModelName{} confirms that 3:1 $\BiBSA$ is $6.0\%$ faster than pure DeltaNet while $\RCPLE$ adds only $7.0\%$ latency ($6.6\%$ throughput) and $6.5\%$ VRAM overhead at $131$\,kbp. Without gradient checkpointing (\texttt{experiments/logs/bench\_efficiency.json}), \texttt{Bi-SSM} hits OOM at $16$\,kbp, DeltaNet/Hybrid variants at $32$\,kbp, and \texttt{Dense-BiTransformer} at $65$\,kbp on $22$\,GB VRAM, demonstrating that activation checkpointing unlocks an $8\times$ longer context horizon ($16\text{k} \to 131\text{k}$\,bp) for \ModelName{}.
+Table~\ref{tab:efficiency} and Figure~\ref{fig:efficiency} measure forward+backward throughput ($\text{kbp/s}$) and peak CUDA memory ($\text{GB}$) on a single NVIDIA L4 GPU ($22$\,GB VRAM, native BF16, FLA Triton kernels, gradient checkpointing, $\text{batch\_size}=1$) across sequence lengths from $1{,}024$\,bp to $131{,}072$\,bp (\path{experiments/logs/bench_efficiency_gc.json}), using the approximately $21.3$M-active ablation family. At $131{,}072$\,bp, \ModelName{} achieves $16.25$\,kbp/s ($8.06$\,s/step, $11.86$\,GB VRAM) versus $3.30$\,kbp/s ($39.66$\,s/step) for \texttt{Dense-BiTransformer}---a \textbf{$4.92\times$ speedup} ($2.78\times$ at $65$\,kbp, $1.81\times$ at $32$\,kbp, $1.32\times$ at $16$\,kbp)---with approximately proportional growth in measured VRAM ($1.60 \to 3.06 \to 6.00 \to 11.86$\,GB from $16$\,kbp to $131$\,kbp). Comparing B4 (\texttt{Hybrid-BiDeltaNet-SA}, $17.39$\,kbp/s, $11.14$\,GB) against B3 (\texttt{Pure-BiDeltaNet}, $16.41$\,kbp/s, $11.26$\,GB) and \ModelName{} confirms that 3:1 $\BiBSA$ is $6.0\%$ faster than pure DeltaNet while $\RCPLE$ adds only $7.0\%$ latency ($6.6\%$ throughput) and $6.5\%$ VRAM overhead at $131$\,kbp. Without gradient checkpointing (\path{experiments/logs/bench_efficiency.json}), \texttt{Bi-SSM} hits OOM at $16$\,kbp, DeltaNet/Hybrid variants at $32$\,kbp, and \texttt{Dense-BiTransformer} at $65$\,kbp on $22$\,GB VRAM, demonstrating that activation checkpointing unlocks an $8\times$ longer context horizon ($16\text{k} \to 131\text{k}$\,bp) for \ModelName{}.
 
 \begin{table}[t]
   \centering
@@ -635,7 +679,7 @@ Table~\ref{tab:efficiency} and Figure~\ref{fig:efficiency} measure forward+backw
   }{%
     \fbox{\parbox{0.92\textwidth}{\centering\vspace{0.9em}
     \textbf{Figure 5: Throughput \& Peak VRAM Scaling ($1\text{k} \to 131\text{k}$\,bp)}\\[0.3em]
-    Vector SVG rendered at \texttt{paper/figures/fig3\_efficiency\_scaling.svg} (verified 0 geometry defects).
+    Vector SVG rendered at \path{paper/figures/fig3_efficiency_scaling.svg} (verified 0 geometry defects).
     \vspace{0.9em}}}%
   }
   \caption{\textbf{Systems efficiency scaling across $1\text{k}$--$131\text{k}$\,bp on NVIDIA L4.} (a)~Training throughput ($\text{kbp/s}$) and (b)~peak CUDA VRAM ($\text{GB}$) with gradient checkpointing, showing \ModelName{} achieving a $4.92\times$ speedup over dense Transformers at $131$\,kbp with linear $O(L)$ memory scaling.}
@@ -643,7 +687,7 @@ Table~\ref{tab:efficiency} and Figure~\ref{fig:efficiency} measure forward+backw
 \end{figure}
 
 % =============================================================================
-\section{Biological Interpretability and Causal Attribution of $\RCPLE$}
+\section{Motif Enrichment and Model Interventions}
 \label{sec:interpretability}
 
 Because every layer $\ell$ in \ModelName{} learns dedicated, collision-free $3$-mer ($64$ entries; $32$ canonical RC pairs) and $6$-mer ($4{,}096$ entries; $2{,}080$ canonical RC pairs) embedding tables $E_{\ell,k}$ modulated by per-layer channel gates $\gamma_\ell$, the model exposes a directly readable and causally intervenable window into genomic motif processing across network depth.
@@ -651,7 +695,7 @@ Because every layer $\ell$ in \ModelName{} learns dedicated, collision-free $3$-
 \subsection{Depth-Resolved Canonical Motif Enrichment}
 \label{sec:motif_enrichment}
 
-We inspect the mean gate magnitude $\frac{1}{d}\|\gamma_\ell\|_1$ and canonical $3$-mer ($32$ pairs) and $6$-mer ($2{,}080$ pairs) embedding $\ell_2$ norms across early (layers $0$--$4$), middle (layers $5$--$9$), and late (layers $10$--$15$) bands of \ModelName{}-60M-ext ($2.70\text{B}$\,bp, \texttt{experiments/logs/motif\_60m\_ext\_chr22.json}, with $1.13\text{B}$ reference \texttt{motif\_60m\_chr22.json}), testing statistical enrichment via exact hypergeometric tests, tie-corrected Mann--Whitney $U$ AUROC, Monte Carlo permutation tests ($5{,}000$ permutations), and Benjamini--Hochberg FDR correction against canonical regulatory $3$-mer and $6$-mer motif families. Across depth, learned gate magnitudes grow with continued pretraining and rise sharply from early/middle layers ($\ell=0\dots 9$: $0.0902$--$0.1033$, stage means \tabFiveGateEarly{} and \tabFiveGateMiddle{}) to deep layers ($\ell=10\dots 15$: $0.0980$ up to $0.1927$ at $\ell=15$, stage mean \tabFiveGateLate{}, up from $0.1851$ at $1.13\text{B}$\,bp). As summarized in Table~\ref{tab:motifs} and Figure~\ref{fig:motifs}(a--b), \ModelName{}-60M-ext learns a sharp depth hierarchy: early layers strongly prioritize $3$-mer CpG dinucleotide triplets (\texttt{CGC/GCG}, \texttt{CGA/TCG}, \texttt{ACG/CGT}, and \texttt{CCG/CGG} occupy all $4/4$ top ranks, $4.00\times$ fold enrichment, Mann--Whitney AUROC $= 1.000$, $p=0.00071$, BH-FDR $q=0.0010$, depth Spearman $\rho = -0.985$), alongside $6$-mer TATA box ($6.93\times$, $q=0.0018$) and $3'$ splice acceptor ($4.62\times$, $q=0.0090$) signals. In middle and late layers, CpG $3$-mers drop sharply while $6$-mer regulatory signals intensify, peaking in middle layers at polyadenylation signals (\texttt{polya\_signal}: \texttt{AATAAA}, \texttt{AATATA}, \texttt{ATTAAA}; $10.40\times$ enrichment, Mann--Whitney $p=0.00041$, $q=0.0063$) and persisting through late layers alongside TATA box motifs ($6.93\times$, $q=0.0108$) and late $3$-mer splice signals ($\rho = +0.891$). Note that pooling all $66$ biological $6$-mers into a single aggregate set (\texttt{all\_biological\_motifs}) masks this specialization because individual layers selectively attend to distinct regulatory subclasses rather than all motifs uniformly.
+We inspect the mean gate magnitude $\frac{1}{d}\|\gamma_\ell\|_1$ and canonical $3$-mer ($32$ pairs) and $6$-mer ($2{,}080$ pairs) embedding $\ell_2$ norms across early (layers $0$--$4$), middle (layers $5$--$9$), and late (layers $10$--$15$) bands of \ModelName{}-60M-ext ($2.70\text{B}$\,bp, \path{experiments/logs/motif_60m_ext_chr22.json}, with $1.13\text{B}$ reference \path{motif_60m_chr22.json}), testing statistical enrichment via exact hypergeometric tests, tie-corrected Mann--Whitney $U$ AUROC, Monte Carlo permutation tests ($5{,}000$ permutations), and Benjamini--Hochberg FDR correction against canonical regulatory $3$-mer and $6$-mer motif families. Across depth, learned gate magnitudes grow with continued pretraining and rise sharply from early/middle layers ($\ell=0\dots 9$: $0.0902$--$0.1033$, stage means \tabFiveGateEarly{} and \tabFiveGateMiddle{}) to deep layers ($\ell=10\dots 15$: $0.0980$ up to $0.1927$ at $\ell=15$, stage mean \tabFiveGateLate{}, up from $0.1851$ at $1.13\text{B}$\,bp). As summarized in Table~\ref{tab:motifs} and Figure~\ref{fig:motifs}(a--b), \ModelName{}-60M-ext learns a sharp depth hierarchy: early layers strongly prioritize $3$-mer CpG dinucleotide triplets (\texttt{CGC/GCG}, \texttt{CGA/TCG}, \texttt{ACG/CGT}, and \texttt{CCG/CGG} occupy all $4/4$ top ranks, $4.00\times$ fold enrichment, Mann--Whitney AUROC $= 1.000$, $p=0.00071$, BH-FDR $q=0.0010$, depth Spearman $\rho = -0.985$), alongside $6$-mer TATA box ($6.93\times$, $q=0.0018$) and $3'$ splice acceptor ($4.62\times$, $q=0.0090$) signals. In middle and late layers, CpG $3$-mers drop sharply while $6$-mer regulatory signals intensify, peaking in middle layers at polyadenylation signals (\texttt{polya\_signal}: \texttt{AATAAA}, \texttt{AATATA}, \texttt{ATTAAA}; $10.40\times$ enrichment, Mann--Whitney $p=0.00041$, $q=0.0063$) and persisting through late layers alongside TATA box motifs ($6.93\times$, $q=0.0108$) and late $3$-mer splice signals ($\rho = +0.891$). Note that pooling all $66$ biological $6$-mers into a single aggregate set (\texttt{all\_biological\_motifs}) masks this specialization because individual layers selectively attend to distinct regulatory subclasses rather than all motifs uniformly.
 
 \begin{table}[t]
   \centering
@@ -674,15 +718,15 @@ We inspect the mean gate magnitude $\frac{1}{d}\|\gamma_\ell\|_1$ and canonical 
   }
 \end{table}
 
-\subsection{Causal $\RCPLE$ Layer-Knockout and Motif-Site Attribution}
+\subsection[Layer Knockouts and Motif-Site Loss]{$\RCPLE$ Layer Knockouts and Motif-Site Loss}
 \label{sec:causal_knockout}
 
-Weight-norm enrichment alone is correlational and does not prove that downstream predictions actively rely on $\RCPLE$ representations. To establish causal utility on real held-out \texttt{chr22} sequences ($128 \times 4{,}096$\,bp, $78{,}648$ masked nucleotides including $13{,}312$ motif-site tokens, \texttt{scripts/analyze\_kmer\_ple.py --knockout-eval}), we zero out (i)~all $\RCPLE$ gates simultaneously, (ii)~$3$-mer tables only, (iii)~$6$-mer tables only, (iv)~early, middle, or late layer-band gates, and (v)~each individual layer gate $\gamma_\ell$ while holding all backbone weights fixed, stratifying loss deltas $\Delta\mathcal{L} = \mathcal{L}_{\mathrm{ko}} - \mathcal{L}_{\mathrm{intact}}$ across canonical motif sites versus non-motif background sites ($\Delta_{\mathrm{excess}} = \Delta\mathcal{L}_{\mathrm{motif}} - \Delta\mathcal{L}_{\mathrm{bg}}$). Results for \ModelName{}-60M-ext ($2.70\text{B}$\,bp) are reported in Table~\ref{tab:knockout} and Figure~\ref{fig:motifs}(c). Comparing $2.70\text{B}$\,bp against $1.13\text{B}$\,bp reveals dramatic causal strengthening: zeroing all $\RCPLE$ gates increases held-out \texttt{chr22} loss by \textbf{\tabSixDeltaLossAllPle{}} ($+\tabSixRelPplAllPle{}$ relative perplexity), a \textbf{$+59\%$ increase} over $1.13\text{B}$ (\tabSixBaseDeltaLossAllPle{}). Crucially, aggregate motif-vs-background excess reliance turns strictly positive (\textbf{\tabSixExcessDeltaAllPle{}}, with motif-site degradation \tabSixMotifDeltaAllPle{} exceeding background \tabSixBgDeltaAllPle{}), and early-layer motif-selective excess grows \textbf{$3.5\times$} from \tabSixBaseExcessEarly{} ($1.13\text{B}$) to \textbf{\tabSixExcessDeltaEarly{}} ($2.70\text{B}$), alongside positive middle-layer excess (\tabSixExcessDeltaMiddle{}) and broad contextual refinement in late layers ($|\gamma_{15}| = 0.1927$, background $\Delta\mathcal{L} = \tabSixBgDeltaLate{}$). Residual connections and downstream mixers partially buffer single-stage ablations, making whole-PLE knockout the cleanest measure of cumulative causal reliance.
+Weight-norm enrichment alone is correlational and does not prove that downstream predictions actively rely on $\RCPLE$ representations. To establish model reliance on held-out \texttt{chr22} sequences ($128 \times 4{,}096$\,bp, $78{,}648$ masked nucleotides including $13{,}312$ motif-site tokens, \texttt{scripts/analyze\_kmer\_ple.py --knockout-eval}), we zero out (i)~all $\RCPLE$ gates simultaneously, (ii)~$3$-mer tables only, (iii)~$6$-mer tables only, (iv)~early, middle, or late layer-band gates, and (v)~each individual layer gate $\gamma_\ell$ while holding all backbone weights fixed, stratifying loss deltas $\Delta\mathcal{L} = \mathcal{L}_{\mathrm{ko}} - \mathcal{L}_{\mathrm{intact}}$ across canonical motif sites versus non-motif background sites ($\Delta_{\mathrm{excess}} = \Delta\mathcal{L}_{\mathrm{motif}} - \Delta\mathcal{L}_{\mathrm{bg}}$). Results for \ModelName{}-60M-ext ($2.70\text{B}$\,bp) are reported in Table~\ref{tab:knockout} and Figure~\ref{fig:motifs}(c). Comparing $2.70\text{B}$\,bp against $1.13\text{B}$\,bp shows a larger knockout effect: zeroing all $\RCPLE$ gates increases held-out \texttt{chr22} loss by \textbf{\tabSixDeltaLossAllPle{}} ($+\tabSixRelPplAllPle{}$ relative perplexity), a \textbf{$+59\%$ increase} over $1.13\text{B}$ (\tabSixBaseDeltaLossAllPle{}). Crucially, aggregate motif-vs-background excess reliance turns strictly positive (\textbf{\tabSixExcessDeltaAllPle{}}, with motif-site degradation \tabSixMotifDeltaAllPle{} exceeding background \tabSixBgDeltaAllPle{}), and early-layer motif-selective excess grows \textbf{$3.5\times$} from \tabSixBaseExcessEarly{} ($1.13\text{B}$) to \textbf{\tabSixExcessDeltaEarly{}} ($2.70\text{B}$), alongside positive middle-layer excess (\tabSixExcessDeltaMiddle{}) and broad contextual refinement in late layers ($|\gamma_{15}| = 0.1927$, background $\Delta\mathcal{L} = \tabSixBgDeltaLate{}$). Residual connections and downstream mixers partially buffer single-stage ablations, making whole-PLE knockout the cleanest measure of cumulative causal reliance.
 
 \begin{table}[t]
   \centering
   \small
-  \caption{\textbf{Causal $\RCPLE$ knockout and motif-site attribution on held-out \texttt{chr22} ($78{,}648$ masked bases, \texttt{motif\_60m\_ext\_chr22.json}, $2.70\text{B}$\,bp).} Intact \ModelName{}-60M-ext MLM loss is \tabSixIntactLoss{} (perplexity \tabSixIntactPpl{}). Positive $\Delta\text{Loss}$ confirms causal reliance ($+59\%$ stronger than $1.13\text{B}$), and both aggregate and early/middle bands exhibit strictly positive motif-vs-background excess $\Delta$.}
+  \caption{\textbf{Causal $\RCPLE$ knockout and motif-site attribution on held-out \texttt{chr22} ($78{,}648$ masked bases, \texttt{motif\_60m\_ext\_chr22.json}, $2.70\text{B}$\,bp).} Intact \ModelName{}-60M-ext MLM loss is \tabSixIntactLoss{} (perplexity \tabSixIntactPpl{}). Positive $\Delta\text{Loss}$ measures model reliance ($+59\%$ stronger than $1.13\text{B}$), and both aggregate and early/middle bands exhibit strictly positive motif-vs-background excess $\Delta$.}
   \label{tab:knockout}
   \setlength{\tabcolsep}{4.5pt}
   \resizebox{\textwidth}{!}{%
@@ -711,7 +755,7 @@ Weight-norm enrichment alone is correlational and does not prove that downstream
   }{%
     \fbox{\parbox{0.92\textwidth}{\centering\vspace{0.9em}
     \textbf{Figure 6: $\RCPLE$ Gate Magnitudes, Motif Heatmap \& Causal Layer Knockout (\ModelName{}-60M-ext)}\\[0.3em]
-    Vector SVG rendered at \texttt{paper/figures/fig5\_rc\_ple\_motifs.svg} (verified 0 geometry defects).
+    Vector SVG rendered at \path{paper/figures/fig5_rc_ple_motifs.svg} (verified 0 geometry defects).
     \vspace{0.9em}}}%
   }
   \caption{\textbf{Depth-resolved interpretability and causal attribution of $\RCPLE$ in \ModelName{}-60M-ext ($2.70\text{B}$\,bp).} (a)~Learned per-layer gate magnitudes $|\gamma_\ell|$ rising from $0.0902$--$0.1033$ in early/middle layers to $0.1927$ at layer $15$. (b)~Mean $z$-scored enrichment of canonical $3$-mer CpG ($\rho = -0.985$) and $6$-mer regulatory motif families across layers. (c)~Causal per-layer $\RCPLE$ gate-knockout $\Delta\text{MLM Loss}$ on held-out \texttt{chr22} ($78{,}648$ masked tokens).}
@@ -719,24 +763,50 @@ Weight-norm enrichment alone is correlational and does not prove that downstream
 \end{figure}
 
 % =============================================================================
-\section{Discussion, Limitations, and Future Work}
+\section{Discussion and Limitations}
 \label{sec:discussion}
 
-\ModelName{} demonstrates how architectural advances originally developed for long-context natural language modeling---delta-rule linear recurrence, periodic block-sparse attention, and per-layer multi-gram embeddings---gain heightened mathematical elegance when adapted to the symmetries and four-letter alphabet of DNA.
+The strongest comparisons concern held-out masked prediction at fixed evaluation length
+and strand consistency under the tested protocols. The six-way ablation controls active
+parameter count and processed bases. Mixer cost, total parameter count, and the FFN widths
+used for matching can vary. The perplexity ordering describes the observed checkpoints.
+The downstream ordering differs, and the number of probe seeds does not give an estimate
+of variability across independent pretraining runs.
 
-\paragraph{Limitations.}
-First, our pretraining corpus is the human reference genome GRCh38 ($1.13\text{B}$\,bp and $2.70\text{B}$\,bp $\approx 95\%$ of one human genome epoch); extending pretraining to multi-species mammalian and vertebrate genomes ($30\text{B}$--$300\text{B}$ tokens as in Nucleotide Transformer v2, DNABERT-2, and Caduceus-PS) is an important next step to capture evolutionary conservation directly from sequence and close raw supervised-probe gaps while retaining exact $0.00\%$ RC symmetry. Second, while our architecture scales linearly in $O(L)$ VRAM and was empirically benchmarked to $131$\,kbp on a single $22$\,GB L4 (with progressive pretraining up to $32$\,kbp on A100), full pretraining at $131$\,kbp--$1$\,Mbp horizons and learned multi-query block compressors (following \citealp{yuan2025nsa}) remain promising future directions. Third, our study caps parameter scale at $65.2\text{M}$ active parameters ($79.2\text{M}$ total) and full fine-tuning on GB-8 at $6/8$ tasks (\texttt{eval\_60m\_ext\_gb8\_ft\_partial.json}) to stay strictly reproducible within our academic compute ledger ($1{,}043.20 / 2{,}500.00$ Colab units); evaluating scaling laws at $300\text{M}$--$1\text{B}$ parameters remains exciting future work.
+\paragraph{Statistical scope.}
+The paired NT-18 analyses compare per-task means. They quantify variation across these
+benchmark tasks, whose examples and biological categories may be related. We report the
+AUROC $p$-value for the checkpoint comparison as nominal given the multiple metrics and
+comparisons. The MCC difference against HyenaDNA is small and has a Wilcoxon
+$p=\tabTwoExtHyenaWilcP{}$. Partial GB-8 fine-tuning averages the available tasks and seeds.
+Its accuracy should be compared with other protocols only on the same task subset and split.
 
-\paragraph{Future Work.}
-Beyond multi-species scaling, \ModelName{}'s leak-free $\RCPLE$ mechanism naturally extends to longer exact or canonicalized motifs ($k=8$ via RC-equivalence-class tables of size $\approx 32{,}896$), RNA secondary-structure modeling (replacing Watson--Crick DNA complementation with RNA pairing priors), and fine-tuning for multi-track functional genomics prediction.
+\paragraph{Data and context.}
+A chromosome holdout prevents coordinate overlap by construction. Cross-chromosome
+homology and overlap with independently constructed downstream benchmarks remain possible.
+The held-out MLM comparison uses matching batches within each length. A paired assessment
+of context use would score the same loci and masks while varying only the available flanks.
+The supervised VEP results measure benchmark prediction under the stated split and do not
+establish clinical validity. Knockout results measure the trained model's sensitivity to
+a pathway intervention. Motif-stratified changes can also reflect differences in sequence
+composition and baseline difficulty across sites.
 
-% =============================================================================
-\section{Reproducibility and Ethics Statement}
+\paragraph{Systems scope.}
+The $131$\,kbp measurement uses the ablation family, batch size one, BF16, and gradient
+checkpointing. The main $60$M-family checkpoints were pretrained through $32$\,kbp.
+At the longest benchmark length, Chromis trades increased VRAM against higher throughput
+relative to dense attention. Backend and hardware changes can shift this trade-off.
+
+\section{Reproducibility}
 \label{sec:reproducibility}
 
-All code, training configurations, evaluation harnesses, exact unit tests for RC equivariance and MLM anti-leakage, JSON experiment logs, self-contained HTML preview (\texttt{paper/preview.html}), and figure-generation scripts (\texttt{scripts/make\_figures.py}) are maintained openly with deterministic seeds and an audited compute ledger (\texttt{experiments/BUDGET\_LEDGER.csv}, $1{,}043.20 / 2{,}500.00$ Google Colab units across all phases). All training uses the public human reference genome GRCh38 and public regulatory benchmarks, involving no personally identifiable human genomic data. As a general-purpose sequence representation model trained strictly on human reference DNA, \ModelName{} carries minimal dual-use biosecurity risk compared to generative viral design models, and is intended solely for open scientific analysis of gene regulation and variant interpretation.
+The repository contains training configurations, evaluation scripts, a compute ledger,
+and logged run outputs in \texttt{experiments/logs/}. Locked MLM evaluations provide
+batch fingerprints for comparing checkpoints. Reported classification results distinguish
+frozen linear probes from end-to-end fine-tuning. The run artifacts record metrics,
+while reproducing them independently requires the corresponding input assemblies,
+benchmark versions, checkpoint weights, and GPU environment.
 
-% =============================================================================
 \bibliographystyle{plainnat}
 \bibliography{references}
 
@@ -747,7 +817,7 @@ All code, training configurations, evaluation harnesses, exact unit tests for RC
 \section{Model Configurations and Hyperparameters}
 \label{app:configs}
 
-Table~\ref{tab:configs} lists the exact architectural and optimization hyperparameters across all four configurations in \texttt{configs/}. In Phase~0 verification on a Colab Tesla T4 GPU (\texttt{configs/tiny\_smoke.yaml}, 200 steps, 6/6 FLA Triton layers active in FP16), \ModelName{} converged cleanly with zero NaNs to validation MLM loss \phaseZeroSmokeValLoss{} (perplexity \phaseZeroSmokeValPpl{}).
+Table~\ref{tab:configs} lists the exact architectural and optimization hyperparameters across all four configurations in \texttt{configs/}. In Phase~0 verification on a Colab Tesla T4 GPU (\path{configs/tiny_smoke.yaml}, 200 steps, 6/6 FLA Triton layers active in FP16), \ModelName{} converged cleanly with zero NaNs to validation MLM loss \phaseZeroSmokeValLoss{} (perplexity \phaseZeroSmokeValPpl{}).
 
 \begin{table}[h]
   \centering
@@ -778,10 +848,10 @@ Table~\ref{tab:configs} lists the exact architectural and optimization hyperpara
   }
 \end{table}
 
-\section{Extended Verification Notes for Proposition~\ref{prop:rc}}
+\section[Extended Equivariance Verification]{Extended Verification Notes for Proposition~\ref{prop:rc}}
 \label{app:proof_notes}
 
-For completeness, we verify explicitly why the base-4 complement identity ensures exact $\pi_k$ inversion in \texttt{src/deltakmer/tokenizer.py}. For any valid $k$-mer $w = (b_0, \dots, b_{k-1}) \in \mathcal{B}^k$ with base-4 digits $d_j = d(b_j) \in \{0, 1, 2, 3\}$, its reverse complement is $\RC(w) = (\tau(b_{k-1}), \dots, \tau(b_0))$, whose base-4 digits are $d'_m = 3 - d_{k-1-m}$ for $m = 0,\dots,k-1$. Consequently,
+For completeness, we verify explicitly why the base-4 complement identity ensures exact $\pi_k$ inversion in \path{src/deltakmer/tokenizer.py}. For any valid $k$-mer $w = (b_0, \dots, b_{k-1}) \in \mathcal{B}^k$ with base-4 digits $d_j = d(b_j) \in \{0, 1, 2, 3\}$, its reverse complement is $\RC(w) = (\tau(b_{k-1}), \dots, \tau(b_0))$, whose base-4 digits are $d'_m = 3 - d_{k-1-m}$ for $m = 0,\dots,k-1$. Consequently,
 \begin{equation}
   \kappa_k(\RC(w)) - 1 = \sum_{m=0}^{k-1} 4^{k-1-m} (3 - d_{k-1-m}) = (4^k - 1) - \sum_{j=0}^{k-1} 4^{j} d_j,
 \end{equation}
