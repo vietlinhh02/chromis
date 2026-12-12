@@ -4,7 +4,7 @@
 
 ## Current Status
 - **Active Phase**: **Phase 5 COMPLETE — All Pretraining (`Chromis-60M` `1.13B` bp + `Chromis-60M-ext` `2.70B` bp ~95% GRCh38 epoch), 6/6 Phase 2 Ablations, 4/4 SOTA VEP Probes, Paired Stats, Interpretability, MiniMax-M4 SVGs (`8/8`, `0` geometry defects), Editorial `paper/preview.html`, and `paper/main.tex` Finalized**
-- **Colab Units Spent**: `1,043.20 / 2,500.00` audited ledger units (`41.73%`; Phase 0 `0.63` + Phase 1 `20.78` + Phase 2 `143.76` + Phase 3 `316.22` + Phase 4 `561.81`; `0` active VMs on `compute-account` & `compute-account`; source of truth: `experiments/BUDGET_LEDGER.csv`)
+- **Colab Units Spent**: `1,043.20 / 2,500.00` audited ledger units (`41.73%`; Phase 0 `0.63` + Phase 1 `20.78` + Phase 2 `143.76` + Phase 3 `316.22` + Phase 4 `561.81`; `0` active VMs on two compute accounts; source of truth: `experiments/BUDGET_LEDGER.csv`)
 - **Paper & Figures Sync**: Run `python3 scripts/make_figures.py` to regenerate `paper/generated_tables.tex`, `paper/figures/` (with automated SVG geometry QA), and `paper/preview.html` strictly from `experiments/logs/*.json`.
 
 ---
@@ -104,7 +104,7 @@ Source logs: `experiments/logs/train_phase2_calibration.json`, `train_ablation_d
 Source logs: `experiments/logs/train_phase3a_calibration.json`, `train_phase3a_summary.json`, `train_deltakmer_60m_stage{1,2,3}.json`, `train_deltakmer_60m_ext_stage4{a,b,c}.json`, `experiments/BUDGET_LEDGER.csv` (NVIDIA A100-SXM4-40GB, `bf16`, FLA `12/12`, `--grad-checkpoint`, `65.23M` active / `13.97M` RC-PLE = `79.20M` total, `262,144 bp/step`, zero NaNs across all `10,300` cumulative steps = **`2.70B` bp (~95% full GRCh38 epoch)**).
 - **A100 $O(L)$ Calibration**: `4,096 bp` -> `33.48 kbp/s` (`10.925 GB`); `16,384 bp` -> `33.44 kbp/s` (`10.927 GB`); `32,768 bp` -> `32.53 kbp/s` (`10.929 GB`).
 - **Phase 3A (`1.13B` bp, Stages 1–3)**: `2.6913 (S1) -> 2.6179 (S2) -> 2.4377 (S3)` (zero NaNs, `11.22–11.82 GB` VRAM).
-- **Phase 3A-Extended (`+1.57B` bp -> `2.70B` bp cumulative, Stages 4A–4C, `compute-account` A100)**:
+- **Phase 3A-Extended (`+1.57B` bp -> `2.70B` bp cumulative, Stages 4A–4C, the compute account A100)**:
   - Stage 4A (`4,096 bp`, `3,750 steps`, `+983.04M bp`, `d671999`): 15/15 monotonic val PPL drops to **`2.5868`** (`val_loss=0.95042`, `-0.1045` vs S1 `2.6913`).
   - Stage 4B (`16,384 bp`, `1,250 steps`, `+327.68M bp`, `4475bef`): 5/5 monotonic val PPL drops to **`2.5865`** (`val_loss=0.95030`, `-0.0314` vs S2 `2.6179`, `11.82 GB`).
   - Stage 4C (`32,768 bp`, `1,000 steps`, `+262.14M bp`, `82c49c7`): 4/4 monotonic val PPL drops on `seed=342`'s 8-batch `chr20-21` draw (`2.7833 -> 2.7681`, `11.823 GB`, `31.91 kbp/s` steady); apples-to-apples locked `chr22` test MLM confirms `-4.46%` to `-4.78%` perplexity drops across all 3 lengths (Section 4.1b).

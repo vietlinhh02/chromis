@@ -137,7 +137,7 @@ For compute or research collaboration, contact the
 | [`tests/`](tests) | CPU and PyTorch model checks |
 | [`experiments/`](experiments) | Results, JSON artifacts, and compute ledger |
 | [`paper/`](paper) | Manuscript and figures |
-| [`docs/archive/`](docs/archive) | Historical plans and experiment handoff notes |
+| [`docs/archive/`](docs/archive) | Original research plan |
 
 If you refer to this project, cite the manuscript title and link to the Git commit or
 release you used.
