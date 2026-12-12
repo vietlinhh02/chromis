@@ -907,8 +907,9 @@ def _generate_fig2_html(logs_dir: Path, out_path: Path) -> list[Path]:
                       [(i, f"{i:g}") for i in (0, .5, 1, 1.5, 2, 2.5, 2.75)],
                       [stage_bottom + (stage_top - stage_bottom) * i / 4 for i in range(5)],
                       "Processed bases (billions)"), curriculum, markers=False)
+    doc.text(850, 143, "4C: new draw", 12, weight="700", fill=ACCENT, anchor="end")
     _legend(doc, variants, 397)
-    doc.text(28, 440, "Panel B: slate = initial training; blue = continued training. Validation draws can differ by stage.", 13, fill=MUTED)
+    doc.text(28, 440, "Panel B: each segment uses its own validation draw; 4C uses seed 342 (8 batches).", 13, fill=MUTED)
     return [doc.save(out_path)]
 
 
