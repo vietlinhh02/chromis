@@ -80,7 +80,7 @@ Continuing pretraining from $1.13$ to $2.70$ billion processed bases reduces per
 $4.46\%$--$4.78\%$ on matched test batches at each of three context lengths. NT-18 frozen-probe
 AUROC increases from $0.8197$ to \tabTwoExtNtAuroc{}, with a nominal paired Wilcoxon
 $p=\tabTwoNtWilcoxonP{}$. GB-8 frozen-probe accuracy reaches $77.64\%$, and
-partial fine-tuning reaches \tabTwoExtGbFtAcc{} across six tasks with mixed seed coverage.
+partial fine-tuning reaches \tabTwoExtGbFtAcc{} across $6/8$ tasks (five with three seeds and one with two seeds).
 The extended checkpoint shows zero observed RC label flips on NT-18 and GB-8 frozen probes.
 Zero-shot variant scores change little across context lengths, while a supervised ClinVar
 probe improves from \tabVepProbeClinvarSixtyMExtOneK{} at $1$\,kbp to
@@ -155,7 +155,7 @@ implementation trades throughput against memory as context grows.
 Early self-supervised genomic language models adapted BERT-style masked language modeling \citep{devlin2019bert} with overlapping $k$-mer tokenization (DNABERT; \citealp{ji2021dnabert}), byte-pair encoding (DNABERT-2; \citealp{zhou2024dnabert2}), or non-overlapping $6$-mers scaled to multi-species corpora (Nucleotide Transformer v1/v2; \citealp{dallatorre2025nt}). While effective on short ($0.2$--$6$\,kbp) regulatory classification benchmarks such as the 18-task Nucleotide Transformer suite and Genomic Benchmarks \citep{gresova2023genomic}, quadratic self-attention limits their context horizon and coarse tokenization compromises single-base variant fidelity. Supervised long-range regulatory models such as Enformer \citep{avsec2021enformer} and Borzoi \citep{linder2025borzoi} reach $196$--$524$\,kbp via convolutional downsampling towers before global Transformer layers, demonstrating the biological necessity of long-range context, though they rely on supervised functional-genomics tracks rather than self-supervised pretraining. To achieve single-nucleotide self-supervised modeling at long contexts, HyenaDNA \citep{nguyen2023hyenadna} replaced attention with implicit long convolutions, Caduceus \citep{schiff2024caduceus} introduced bidirectional RC-equivariant Mamba \citep{gu2024mamba} backbones, and Evo \citep{nguyen2024evo} scaled hybrid StripedHyena architectures to prokaryotic genomes. \ModelName{} advances this line by replacing pure decaying SSMs with delta-rule linear recurrence interleaved with block-sparse global attention, while recovering local $k$-mer expressivity at $1$-bp resolution via $\RCPLE$.
 
 \paragraph{Linear Recurrence, Sparse Attention, and Per-Layer Memory.}
-Selective state-space models---Mamba \citep{gu2024mamba} and Mamba-2 via Structured State Space Duality \citep{dao2024mamba2}---achieve hardware-efficient $O(L)$ sequence modeling. Gated DeltaNet \citep{yang2025gated} extends Mamba-2 by combining data-dependent decay with a Householder-like delta-rule update that selectively erases outdated key--value associations before writing new ones, substantially improving associative recall over purely additive SSMs while retaining chunkwise parallelism. Meanwhile, IO-aware exact attention (FlashAttention-2; \citealp{dao2024flashattention2}) accelerates dense attention but remains $O(L^2)$ in FLOPs, motivating hardware-aligned block-sparse mechanisms such as Native Sparse Attention (NSA; \citealp{yuan2025nsa}) that combine local sliding windows with coarse-to-fine top-$K$ block selection. Separately, Over-Tokenized Transformers \citep{huang2025overtokenized} and per-layer $n$-gram embedding architectures decouple static lexical memory from active sequence-mixing FLOPs, a recipe also validated in recent open causal hybrid LLMs (e.g., Qwen4) using hashed $n$-gram tables. In contrast to causal, hash-based text hybrids, \ModelName{} is, to our knowledge, the first genomic foundation model uniting bidirectional RC-equivariant Gated DeltaNet, periodic RoPE block-sparse global attention, and exact, zero-collision base-4 per-layer $k$-mer embeddings at single-nucleotide resolution.
+Selective state-space models---Mamba \citep{gu2024mamba} and Mamba-2 via Structured State Space Duality \citep{dao2024mamba2}---achieve hardware-efficient $O(L)$ sequence modeling. Gated DeltaNet \citep{yang2025gated} extends Mamba-2 by combining data-dependent decay with a Householder-like delta-rule update that selectively erases outdated key--value associations before writing new ones, substantially improving associative recall over purely additive SSMs while retaining chunkwise parallelism. Meanwhile, IO-aware exact attention (FlashAttention-2; \citealp{dao2024flashattention2}) accelerates dense attention but remains $O(L^2)$ in FLOPs, motivating hardware-aligned block-sparse mechanisms such as Native Sparse Attention (NSA; \citealp{yuan2025nsa}) that combine local sliding windows with coarse-to-fine top-$K$ block selection. Separately, Over-Tokenized Transformers \citep{huang2025overtokenized} and per-layer $n$-gram embedding architectures decouple static lexical memory from active sequence-mixing FLOPs, an approach that provides additional static local representations. In contrast to causal, hash-based text hybrids, \ModelName{} is, to our knowledge, the first genomic foundation model uniting bidirectional RC-equivariant Gated DeltaNet, periodic RoPE block-sparse global attention, and exact, zero-collision base-4 per-layer $k$-mer embeddings at single-nucleotide resolution.
 
 \paragraph{Reverse-Complement Equivariance in Genomics.}
 Because double-stranded DNA encodes identical biological information on its forward ($5'\to 3'$) strand and reverse-complement ($3'\to 5'$) strand, enforcing RC symmetry acts as a strong structural inductive bias. \citet{shrikumar2017reverse} introduced reverse-complement parameter sharing for convolutional networks, and Caduceus \citep{schiff2024caduceus} generalized this paradigm to deep paired-strand (PS) state-space models where forward and reverse-complement hidden channels transform covariantly. \ModelName{} preserves exact Caduceus-PS paired-strand equivariance across three new components where equivariance is non-trivial: odd- and even-length multi-scale per-layer $k$-mer embeddings ($\RCPLE$), strand-oriented bidirectional Gated DeltaNet ($\BiGDN$), and RoPE-equipped block-sparse global attention ($\BiBSA$).
@@ -473,19 +473,19 @@ Table~\ref{tab:ablation} compares the six iso-active parameter-matched variants 
   \label{tab:ablation}
   \setlength{\tabcolsep}{4.5pt}
   \resizebox{\textwidth}{!}{%
-  \begin{tabular}{@{}llcccccccc@{}}
+  \begin{tabular}{@{}llccccccc@{}}
     \toprule
     \rowcolor{mmHeader}
-    ID & Model Variant & Active Params & $\RCPLE$ Params & Tokens (bp) & Val PPL (4k) $\downarrow$ & \texttt{chr22} PPL $\downarrow$ & NT-18 MCC $\uparrow$ & GB-8 Acc $\uparrow$ & L4 Thr.\ (kbp/s) $\uparrow$ \\
+    ID & Model Variant & Active Params & $\RCPLE$ Params & Tokens (bp) & Val PPL (4k) $\downarrow$ & \texttt{chr22} PPL $\downarrow$ & NT-18 MCC $\uparrow$ & L4 Thr.\ (kbp/s) $\uparrow$ \\
     \midrule
-    B1 & \texttt{Dense-BiTransformer} & \tabOneActiveBone{} & \tabOnePleBone{} & \tabOneTokensBone{} & \tabOneValPplBone{} & \tabOneChrPplBone{} & \tabOneNtMccBone{} & \tabOneGbAccBone{} & \textbf{\tabOneThrBone{}} \\
-    B2 & \texttt{Bi-SSM (Caduceus-like)} & \tabOneActiveBtwo{} & \tabOnePleBtwo{} & \tabOneTokensBtwo{} & \tabOneValPplBtwo{} & \underline{\tabOneChrPplBtwo{}} & \textbf{\tabOneNtMccBtwo{}} & \tabOneGbAccBtwo{} & \tabOneThrBtwo{} \\
-    B3 & \texttt{Pure-BiDeltaNet} & \tabOneActiveBthree{} & \tabOnePleBthree{} & \tabOneTokensBthree{} & \tabOneValPplBthree{} & \tabOneChrPplBthree{} & \tabOneNtMccBthree{} & \tabOneGbAccBthree{} & \underline{\tabOneThrBthree{}} \\
-    B4 & \texttt{Hybrid-BiDeltaNet-SA (3:1)} & \tabOneActiveBfour{} & \tabOnePleBfour{} & \tabOneTokensBfour{} & \underline{\tabOneValPplBfour{}} & \tabOneChrPplBfour{} & \tabOneNtMccBfour{} & \tabOneGbAccBfour{} & \tabOneThrBfour{} \\
-    B4+ & \ModelName{} (Input-Only PLE) & \tabOneActiveInputPle{} & \tabOnePleInputPle{} & \tabOneTokensInputPle{} & \tabOneValPplInputPle{} & \tabOneChrPplInputPle{} & \underline{\tabOneNtMccInputPle{}} & \tabOneGbAccInputPle{} & \tabOneThrInputPle{} \\
+    B1 & \texttt{Dense-BiTransformer} & \tabOneActiveBone{} & \tabOnePleBone{} & \tabOneTokensBone{} & \tabOneValPplBone{} & \tabOneChrPplBone{} & \tabOneNtMccBone{} & \textbf{\tabOneThrBone{}} \\
+    B2 & \texttt{Bi-SSM (Caduceus-like)} & \tabOneActiveBtwo{} & \tabOnePleBtwo{} & \tabOneTokensBtwo{} & \tabOneValPplBtwo{} & \underline{\tabOneChrPplBtwo{}} & \textbf{\tabOneNtMccBtwo{}} & \tabOneThrBtwo{} \\
+    B3 & \texttt{Pure-BiDeltaNet} & \tabOneActiveBthree{} & \tabOnePleBthree{} & \tabOneTokensBthree{} & \tabOneValPplBthree{} & \tabOneChrPplBthree{} & \tabOneNtMccBthree{} & \underline{\tabOneThrBthree{}} \\
+    B4 & \texttt{Hybrid-BiDeltaNet-SA (3:1)} & \tabOneActiveBfour{} & \tabOnePleBfour{} & \tabOneTokensBfour{} & \underline{\tabOneValPplBfour{}} & \tabOneChrPplBfour{} & \tabOneNtMccBfour{} & \tabOneThrBfour{} \\
+    B4+ & \ModelName{} (Input-Only PLE) & \tabOneActiveInputPle{} & \tabOnePleInputPle{} & \tabOneTokensInputPle{} & \tabOneValPplInputPle{} & \tabOneChrPplInputPle{} & \underline{\tabOneNtMccInputPle{}} & \tabOneThrInputPle{} \\
     \midrule
     \rowcolor{mmHeroTint}
-    \textbf{Ours} & \textbf{\ModelName{} (3:1 + Per-Layer $\RCPLE$)} & \tabOneActiveDeltakmer{} & \tabOnePleDeltakmer{} & \tabOneTokensDeltakmer{} & \textbf{\tabOneValPplDeltakmer{}} & \textbf{\tabOneChrPplDeltakmer{}} & \tabOneNtMccDeltakmer{} & \tabOneGbAccDeltakmer{} & \tabOneThrDeltakmer{} \\
+    \textbf{Ours} & \textbf{\ModelName{} (3:1 + Per-Layer $\RCPLE$)} & \tabOneActiveDeltakmer{} & \tabOnePleDeltakmer{} & \tabOneTokensDeltakmer{} & \textbf{\tabOneValPplDeltakmer{}} & \textbf{\tabOneChrPplDeltakmer{}} & \tabOneNtMccDeltakmer{} & \tabOneThrDeltakmer{} \\
     \bottomrule
   \end{tabular}%
   }
@@ -501,7 +501,7 @@ Table~\ref{tab:ablation} compares the six iso-active parameter-matched variants 
     HTML source at \path{paper/figures/fig2_pretraining_curves.html}.
     \vspace{0.9em}}}%
   }
-  \caption{\textbf{Pretraining convergence.} (A) Validation perplexity for the six ablation configurations. (B) Initial and continued pretraining for Chromis-60M, plotted as separate segments for each stage. Validation batches and context lengths may differ between stages.}
+  \caption{\textbf{Pretraining convergence.} (A) Validation perplexity for the six ablation configurations. (B) Initial and continued pretraining for Chromis-60M, plotted as separate segments for each stage. Stage 4C uses a different validation draw (seed 342, eight batches); comparisons across stages are not paired.}
   \label{fig:pretrain}
 \end{figure}
 
@@ -776,7 +776,7 @@ and strand consistency under the tested protocols. The six-way ablation controls
 parameter count and processed bases. Mixer cost, total parameter count, and the FFN widths
 used for matching can vary. The perplexity ordering describes the observed checkpoints.
 The downstream ordering differs, and the number of probe seeds does not give an estimate
-of variability across independent pretraining runs.
+of variability across independent pretraining runs. The 25M Chromis checkpoint has lower chr22 perplexity but lower NT-18 MCC than Bi-SSM, the hybrid without PLE, and input-only PLE. One hypothesis is that local k-mer features help masked prediction without producing features that a frozen linear probe can exploit. This comparison does not isolate a local shortcut or demonstrate impaired long-range representations. Testing downstream performance after PLE knockout and repeating pretraining across seeds would help distinguish these explanations. The all-PLE knockout increases MLM loss by approximately 0.000991, alongside 13.97M PLE parameters in the 60M configuration and measured training overheads reported in the systems benchmark.
 
 \paragraph{Statistical scope.}
 The paired NT-18 analyses compare per-task means. They quantify variation across these
