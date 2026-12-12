@@ -88,6 +88,7 @@ The proposed study will compare the larger model with the 60M-family checkpoints
 matched training exposure where feasible, complete the outstanding GB-8 fine-tuning
 runs, and publish configurations, run logs, and both positive and negative results.
 GPU-hour targets can be scoped with the provider after calibration.
+See the [compute partnership proposal](docs/COMPUTE_PROPOSAL.md) for milestones and deliverables.
 
 For compute or research collaboration, contact the
 [repository maintainer](https://github.com/vietlinhh02).
