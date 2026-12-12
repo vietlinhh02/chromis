@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "deltakmer"
 version = "0.1.0"
-description = "DeltaKmer: Bidirectional Hybrid Gated DeltaNet + Sparse Attention + RC-PLE for Long-Range DNA Modeling"
+description = "Chromis: bidirectional sequence modeling for human reference genomics"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [

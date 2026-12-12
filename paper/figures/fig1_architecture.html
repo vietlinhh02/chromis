@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chromis architecture</title>
+<link rel="stylesheet" href="../research-template.css">
+<style>@page { size: 900px 318px; margin: 0; }
+
+html, body { margin: 0; padding: 0; }
+@media print { main.surface { break-inside: avoid; } }
+main.surface {
+  width: var(--width); min-height: var(--height);
+  position: relative; overflow: hidden; background: var(--wash);
+}
+.surface.prose { padding: 26px 32px; }
+.prose header { margin-bottom: 19px; border-bottom: 1px solid var(--rule); padding-bottom: 14px; }
+.prose h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: -.02em; color: var(--ink); }
+.prose p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.chart-heading {
+  position: absolute; inset: 14px 24px auto; height: 60px;
+  border-bottom: 1px solid var(--rule);
+}
+.chart-heading h1 { font-size: 24px; margin: 0 0 5px; letter-spacing: -.02em; }
+.chart-heading p { margin: 0; font-size: 14px; color: var(--muted); }
+.table-note { padding-top: 13px; }
+.chart-label { position: absolute; white-space: nowrap; line-height: 1; }
+.chart-mark { position: absolute; }
+table { width: 100%; border-collapse: collapse; table-layout: auto; font-size: 12px; }
+thead { border-bottom: 1px solid var(--rule); color: var(--muted); }
+th, td { padding: 12px 8px; text-align: right; vertical-align: middle; }
+th:first-child, td:first-child { text-align: left; }
+tbody tr { border-bottom: 1px solid var(--rule-soft); }
+tbody tr.highlight { background: var(--highlight); color: #104e9d; font-weight: 700; }
+tbody th { font-weight: 650; }
+tbody th small { display: block; margin-top: 3px; font-weight: 400; color: var(--muted); }
+.arch {
+  display: grid; grid-template-columns: .85fr 1.9fr .9fr;
+  gap: 18px; align-items: stretch;
+}
+.arch section { border-left: 1px solid var(--rule-soft); padding: 14px 14px 12px; }
+.arch section:first-child { border: 0; padding-left: 0; }
+.arch h2 { margin: 0 0 12px; font-size: 16px; color: var(--blue); }
+.arch span { display: block; padding: 8px 0; font-size: 13px; }
+.arch .mix { background: var(--strip); border-color: var(--rule); }
+.layers { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 10px; }
+.layers b {
+  background: #f8fbff; border: 1px solid var(--rule-soft);
+  font-size: 12px; padding: 9px 4px; text-align: center;
+}
+.layers .sparse { background: var(--highlight); border-color: var(--rule); color: #104e9d; }
+</style>
+</head>
+<body>
+<main class="surface prose" aria-label="Chromis architecture"
+      style="--width:900px;--height:315px">
+<header>
+  <h1>Paired strands, one shared backbone</h1>
+  <p>Chromis represents both DNA orientations at single-base resolution.</p>
+</header>
+<div class="arch">
+  <section>
+    <h2>Input strands</h2>
+    <span>Forward orientation</span>
+    <span>Reverse complement</span>
+  </section>
+  <section class="mix">
+    <h2>Four-layer block</h2>
+    <div class="layers">
+      <b>1 · Bidirectional DeltaNet</b><b>2 · Bidirectional DeltaNet</b>
+      <b>3 · Bidirectional DeltaNet</b><b class="sparse">4 · Sparse attention</b>
+    </div>
+    <p>3-mer and 6-mer features enter every layer.</p>
+  </section>
+  <section>
+    <h2>Task heads</h2>
+    <span>RC-equivariant masked tokens</span>
+    <span>RC-invariant classification</span>
+  </section>
+</div>
+</main>
+</body>
+</html>

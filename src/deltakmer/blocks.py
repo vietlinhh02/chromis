@@ -503,15 +503,10 @@ class _SingleStrandAttention(nn.Module):
         return F.scaled_dot_product_attention(q, k, v, is_causal=False)
 
     def _block_sparse_attn(self, q: torch.Tensor, k: torch.Tensor, v: torch.Tensor) -> torch.Tensor:
-        """Qwen-4 QSA-inspired Block-Sparse Bidirectional Attention in O(N_b * K) memory.
+        """Attend to local and selected distant blocks in both directions.
 
-        Divides length L into blocks of size B. Each query block attends to:
-          - Its own block + immediate left/right neighbors (local continuity), AND
-          - Top-K highest-scoring global key blocks chosen via block-mean Q/K indexer.
-
-        Uses 1D index_select + fused SDPA so an O(N_b^2) [B, H, N_b, N_b, blk, D] tensor
-        is NEVER materialized in forward or backward passes.
-        Falls back to dense SDPA automatically when num_blocks <= top_k_blocks + 3.
+        Score query blocks in chunks and gather only selected keys and values.
+        Use dense attention when the block budget covers the entire sequence.
         """
         bsz, n_heads, seq_len, head_dim = q.shape
         blk = self.block_size

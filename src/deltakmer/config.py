@@ -93,7 +93,6 @@ class DeltaKmerConfig:
             return "bi_ssm"
         if self.variant == "pure_deltanet":
             return "deltanet"
-        # hybrid_no_ple and deltakmer follow Qwen-4 style (sparse_interval-1)x DeltaNet + 1x SparseAttn
         if self.sparse_interval > 0 and ((layer_idx + 1) % self.sparse_interval == 0):
             return "sparse_attn"
         return "deltanet"

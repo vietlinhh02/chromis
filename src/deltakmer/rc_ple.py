@@ -1,9 +1,7 @@
-"""Reverse-Complement Equivariant Per-Layer k-mer Embeddings (RC-PLE).
+"""Per-layer k-mer embeddings with reverse-complement equivariance.
 
-Adapts Qwen 4's Per-Layer N-gram Embeddings (PLE) to DNA's 4-base alphabet with:
-  1. Zero hash collisions (exact base-4 indexing: 4^3 = 64 codons, 4^6 = 4096 hexamers).
-  2. Strict MLM anti-leakage (any k-mer touching [MASK]/N/PAD/boundary maps to padding_idx=0).
-  3. Exact mathematical Reverse-Complement (RC) equivariance for both odd and even k.
+Canonical windows use exact base-4 indices. Windows overlapping a mask, an
+ambiguous base, or a sequence boundary map to the padding row.
 """
 
 from __future__ import annotations
