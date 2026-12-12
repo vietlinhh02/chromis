@@ -131,7 +131,12 @@ implementation trades throughput against memory as context grows.
       \vspace{1.2em}}}%
     }%
   }
-  \caption{\textbf{Chromis architecture.} Forward and reverse-complement streams share a repeating block of three bidirectional Gated DeltaNet layers and one bidirectional sparse attention layer. Per-layer embeddings inject canonical $3$-mer and $6$-mer features. Task heads supply RC-equivariant masked-token outputs or RC-invariant sequence predictions.}
+  \caption{\textbf{Chromis architecture.} Two coordinate-aligned streams use shared
+  token embeddings. Repeating backbone blocks combine three bidirectional Gated
+  DeltaNet layers and one bidirectional sparse attention layer. Each layer adds
+  $3$-mer and $6$-mer features, then applies its mixer and feed-forward residuals.
+  The masked-base head aligns complementary labels for RC-equivariant logits.
+  The classification head pools strand-averaged features for RC-invariant predictions.}
   \label{fig:architecture}
 \end{figure}
 

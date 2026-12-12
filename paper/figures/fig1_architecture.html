@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chromis architecture</title>
 <link rel="stylesheet" href="../research-template.css">
-<style>@page { size: 900px 318px; margin: 0; }
+<style>@page { size: 900px 429px; margin: 0; }
 
 html, body { margin: 0; padding: 0; }
 @media print { main.surface { break-inside: avoid; } }
@@ -34,48 +34,90 @@ tbody tr { border-bottom: 1px solid var(--rule-soft); }
 tbody tr.highlight { background: var(--highlight); color: #104e9d; font-weight: 700; }
 tbody th { font-weight: 650; }
 tbody th small { display: block; margin-top: 3px; font-weight: 400; color: var(--muted); }
+
+.architecture header { margin-bottom: 12px; padding-bottom: 8px; }
+.architecture header h1 { font-size: 20px; margin: 0; }
 .arch {
-  display: grid; grid-template-columns: .85fr 1.9fr .9fr;
-  gap: 18px; align-items: stretch;
+  display: grid; grid-template-columns: 1fr 1.75fr 1.12fr; gap: 21px;
+  align-items: stretch;
 }
-.arch section { border-left: 1px solid var(--rule-soft); padding: 14px 14px 12px; }
-.arch section:first-child { border: 0; padding-left: 0; }
-.arch h2 { margin: 0 0 12px; font-size: 16px; color: var(--blue); }
-.arch span { display: block; padding: 8px 0; font-size: 13px; }
+.arch section { position: relative; padding: 12px; border: 1px solid var(--rule-soft); }
+.arch section:not(:last-child)::after {
+  content: "→"; position: absolute; top: 46%; right: -19px;
+  color: var(--blue); font-size: 17px; font-weight: 700;
+}
+.arch h2, .layer-detail h2 { margin: 0 0 9px; font-size: 16px; color: var(--blue); }
+.arch p, .layer-detail p { font-size: 12px; line-height: 1.36; }
 .arch .mix { background: var(--strip); border-color: var(--rule); }
-.layers { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 10px; }
-.layers b {
-  background: #f8fbff; border: 1px solid var(--rule-soft);
-  font-size: 12px; padding: 9px 4px; text-align: center;
+.arch .rail {
+  margin: 8px 0; padding: 5px 7px; display: flex; align-items: center;
+  justify-content: space-between; gap: 4px; background: #f8fbff;
+  border-left: 2px solid var(--blue); font-size: 11px;
 }
+.rail em { color: var(--muted); font-style: normal; }
+.arch .reverse { border-left-color: var(--coral); }
+.layers {
+  list-style: none; padding: 0; display: grid; gap: 5px;
+  grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 8px 0;
+}
+.layers li {
+  display: grid; place-content: center; min-height: 49px; padding: 4px;
+  background: #f8fbff; border: 1px solid var(--rule-soft);
+  color: var(--ink); font-size: 11px; text-align: center;
+}
+.layers li span { font-size: 10px; color: var(--muted); }
 .layers .sparse { background: var(--highlight); border-color: var(--rule); color: #104e9d; }
+.heads div + div { margin-top: 10px; border-top: 1px solid var(--rule-soft); padding-top: 8px; }
+.heads b { display: block; font-size: 12px; margin-bottom: 3px; }
+.layer-detail { margin-top: 12px; border-top: 1px solid var(--rule); padding-top: 9px; }
+.layer-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.layer-steps div { padding: 6px 8px; background: var(--strip); }
+.layer-steps b { display: block; margin-bottom: 3px; font-size: 12px; }
 </style>
 </head>
 <body>
 <main class="surface prose" aria-label="Chromis architecture"
-      style="--width:900px;--height:315px">
-<header>
-  <h1>Paired strands, one shared backbone</h1>
-  <p>Chromis represents both DNA orientations at single-base resolution.</p>
-</header>
-<div class="arch">
-  <section>
-    <h2>Input strands</h2>
-    <span>Forward orientation</span>
-    <span>Reverse complement</span>
-  </section>
-  <section class="mix">
-    <h2>Four-layer block</h2>
-    <div class="layers">
-      <b>1 · Bidirectional DeltaNet</b><b>2 · Bidirectional DeltaNet</b>
-      <b>3 · Bidirectional DeltaNet</b><b class="sparse">4 · Sparse attention</b>
+      style="--width:900px;--height:426px">
+<div class="architecture">
+  <header><h1>Chromis architecture</h1></header>
+  <div class="arch">
+    <section>
+      <h2>Paired inputs</h2>
+      <p>One token per base, with matched sequence coordinates.</p>
+      <div class="rail"><b>Forward stream</b><em>Base tokens</em></div>
+      <div class="rail reverse"><b>Complement stream</b><em>Aligned</em></div>
+      <p>Both streams use the same token embedding table.</p>
+    </section>
+    <section class="mix">
+      <h2>Shared backbone</h2>
+      <p>A four-layer block processes both streams in sequence.</p>
+      <ol class="layers">
+        <li><b>DeltaNet</b><span>Layer 1</span></li>
+        <li><b>DeltaNet</b><span>Layer 2</span></li>
+        <li><b>DeltaNet</b><span>Layer 3</span></li>
+        <li class="sparse"><b>Sparse attention</b><span>Layer 4</span></li>
+      </ol>
+      <p>DeltaNet scans in both directions. Sparse attention uses neighboring
+        blocks and selected distant blocks.</p>
+    </section>
+    <section class="heads">
+      <h2>Task heads</h2>
+      <div><b>Masked bases</b><p>Align complementary base labels and average
+        strand logits. Output: a distribution at each position.</p></div>
+      <div><b>Sequence classification</b><p>Average the strands, pool valid positions,
+        then predict sequence labels.</p></div>
+    </section>
+  </div>
+  <section class="layer-detail">
+    <h2>Inside each layer</h2>
+    <div class="layer-steps">
+      <div><b>1 · Gated k-mer input</b><p>Add 3-mer and 6-mer features derived
+        from the observed input.</p></div>
+      <div><b>2 · Sequence mixer</b><p>Apply RC-RMSNorm, run the configured
+        sequence mixer and add a residual.</p></div>
+      <div><b>3 · Feed-forward block</b><p>Apply RC-RMSNorm and RC-SwiGLU
+        with a second residual.</p></div>
     </div>
-    <p>3-mer and 6-mer features enter every layer.</p>
-  </section>
-  <section>
-    <h2>Task heads</h2>
-    <span>RC-equivariant masked tokens</span>
-    <span>RC-invariant classification</span>
   </section>
 </div>
 </main>
