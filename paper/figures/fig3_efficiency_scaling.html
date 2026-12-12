@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Systems efficiency</title>
+<style>@page { size: 900px 458px; margin: 0; }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  color: #202747; font-family: Lato, "DejaVu Sans", sans-serif;
+  font-variant-numeric: tabular-nums; print-color-adjust: exact;
+}
+@media print { main.surface { break-inside: avoid; } }
+main.surface {
+  width: var(--width); min-height: var(--height);
+  position: relative; overflow: hidden; background: #fff;
+}
+.surface.prose { padding: 26px 32px; }
+.prose header { margin-bottom: 19px; }
+.prose h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: -.03em; }
+.prose p { margin: 0; color: #525e75; font-size: 14px; line-height: 1.55; }
+.table-note { padding-top: 13px; }
+.chart-label { position: absolute; white-space: nowrap; line-height: 1; }
+.chart-mark { position: absolute; }
+table { width: 100%; border-collapse: collapse; table-layout: auto; font-size: 12px; }
+thead { background: #edf0fc; color: #353f70; }
+th, td { padding: 12px 8px; text-align: right; vertical-align: middle; }
+th:first-child, td:first-child { text-align: left; }
+tbody tr { border-bottom: 1px solid #e6e9f2; }
+tbody tr.highlight { background: #f0f1ff; color: #3334a7; font-weight: 650; }
+tbody th { font-weight: 650; }
+tbody th small { display: block; margin-top: 3px; font-weight: 400; color: #525e75; }
+.arch {
+  display: grid; grid-template-columns: .85fr 1.9fr .9fr;
+  gap: 18px; align-items: stretch;
+}
+.arch section { border: 1px solid #dce1f1; border-radius: 14px; padding: 17px; }
+.arch h2 { margin: 0 0 12px; font-size: 16px; }
+.arch span { display: block; padding: 8px 0; font-size: 13px; }
+.arch .mix { background: #f2f3ff; border-color: #dcdfff; }
+.layers { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 10px; }
+.layers b {
+  background: #fff; border: 1px solid #dce1f1; border-radius: 7px;
+  font-size: 12px; padding: 9px 4px; text-align: center;
+}
+.layers .sparse { background: #4649bb; border-color: #4649bb; color: #fff; }
+</style>
+</head>
+<body>
+<main class="surface" aria-label="Systems efficiency"
+      style="--width:900px;--height:455px"><span class="chart-label" style="left:24.00px;top:33.00px;font-size:24px;font-weight:700;color:#202747;transform:translate(0%,-82%)">Systems efficiency by context length</span>
+<span class="chart-label" style="left:24.00px;top:56.00px;font-size:14px;font-weight:400;color:#525e75;transform:translate(0%,-82%)">NVIDIA L4, BF16, batch size 1, gradient checkpointing.</span>
+<div class="chart-mark" aria-hidden="true" style="left:24.00px;top:72.50px;width:852.00px;height:1px;background:#e4e8f2;transform-origin:0 50%;transform:rotate(0.000deg)"></div>
+<span class="chart-label" style="left:43.00px;top:107.00px;font-size:17px;font-weight:700;color:#202747;transform:translate(0%,-82%)">A  Throughput (kbp/s)</span>
+<div class="chart-mark" aria-hidden="true" style="left:73.00px;top:318.50px;width:350.00px;height:1px;background:#e4e8f2;transform-origin:0 50%;transform:rotate(0.000deg)"></div>
+<span class="chart-label" style="left:64.00px;top:323.00px;font-size:13px;font-weight:400;color:#525e75;transform:translate(-100%,-82%)">0</span>
+<div class="chart-mark" aria-hidden="true" style="left:73.00px;top:279.50px;width:350.00px;height:1px;background:#e4e8f2;transform-origin:0 50%;transform:rotate(0.000deg)"></div>
+<span class="chart-label" style="left:64.00px;top:284.00px;font-size:13px;font-weight:400;color:#525e75;transform:translate(-100%,-82%)">5</span>
+<div class="chart-mark" aria-hidden="true" style="left:73.00px;top:240.50px;width:350.00px;height:1px;background:#e4e8f2;transform-origin:0 50%;transform:rotate(0.000deg)"></div>
+<span class="chart-label" style="left:64.00px;top:245.00px;font-size:13px;font-weight:400;color:#525e75;transform:translate(-100%,-82%)">10</span>
+<div class="chart-mark" aria-hidden="true" style="left:73.00px;top:201.50px;width:350.00px;height:1px;background:#e4e8f2;transform-origin:0 50%;transform:rotate(0.000deg)"></div>
+<span class="chart-label" style="left:64.00px;top:206.00px;font-size:13px;font-weight:400;color:#525e75;transform:translate(-100%,-82%)">15</span>
+<div class="chart-mark" aria-hidden="true" style="left:73.00px;top:162.50px;width:350.00px;height:1px;background:#e4e8f2;transform-origin:0 50%;transform:rotate(0.000deg)"></div>
+<span class="chart-label" style="left:64.00px;top:167.00px;font-size:13px;font-weight:400;color:#525e75;transform:translate(-100%,-82%)">20</span>
+<div class="chart-mark" aria-hidden="true" style="left:73.00px;top:123.50px;width:350.00px;height:1px;background:#e4e8f2;transform-origin:0 50%;transform:rotate(0.000deg)"></div>
+<span class="chart-label" style="left:64.00px;top:128.00px;font-size:13px;font-weight:400;color:#525e75;transform:translate(-100%,-82%)">25</span>
+<span class="chart-label" style="left:73.00px;top:340.00px;font-size:13px;font-weight:400;color:#525e75;transform:translate(-50%,-82%)">1k</span>
+<span class="chart-label" style="left:173.00px;top:340.00px;font-size:13px;font-weight:400;color:#525e75;transform:translate(-50%,-82%)">4k</span>
+<span class="chart-label" style="left:273.00px;top:340.00px;font-size:13px;font-weight:400;color:#525e75;transform:translate(-50%,-82%)">16k</span>
+<span class="chart-label" style="left:323.00px;top:340.00px;font-size:13px;font-weight:400;color:#525e75;transform:translate(-50%,-82%)">32k</span>
+<span class="chart-label" style="left:373.00px;top:340.00px;font-size:13px;font-weight:400;color:#525e75;transform:translate(-50%,-82%)">64k</span>
+<span class="chart-label" style="left:423.00px;top:340.00px;font-size:13px;font-weight:400;color:#525e75;transform:translate(-50%,-82%)">131k</span>
+<span class="chart-label" style="left:248.00px;top:364.00px;font-size:14px;font-weight:400;color:#525e75;transform:translate(-50%,-82%)">Context length (bp)</span>
+<div style="position:absolute;inset:0;clip-path:inset(119px 472px 131px 68px)">
+<div class="chart-mark" aria-hidden="true" style="left:73.00px;top:281.07px;width:147.80px;height:2px;background:repeating-linear-gradient(90deg,#5d6679 0 5.0px,transparent 5.0px 8.0px);transform-origin:0 50%;transform:rotate(-47.421deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:173.00px;top:172.24px;width:101.44px;height:2px;background:repeating-linear-gradient(90deg,#5d6679 0 5.0px,transparent 5.0px 8.0px);transform-origin:0 50%;transform:rotate(9.667deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:273.00px;top:189.28px;width:70.11px;height:2px;background:repeating-linear-gradient(90deg,#5d6679 0 5.0px,transparent 5.0px 8.0px);transform-origin:0 50%;transform:rotate(44.510deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:323.00px;top:238.43px;width:59.80px;height:2px;background:repeating-linear-gradient(90deg,#5d6679 0 5.0px,transparent 5.0px 8.0px);transform-origin:0 50%;transform:rotate(33.266deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:373.00px;top:271.23px;width:54.23px;height:2px;background:repeating-linear-gradient(90deg,#5d6679 0 5.0px,transparent 5.0px 8.0px);transform-origin:0 50%;transform:rotate(22.774deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:69.40px;top:278.47px;width:7.20px;height:7.20px;border-radius:3.6px;background:#5d6679"></div>
+<div class="chart-mark" aria-hidden="true" style="left:169.40px;top:169.64px;width:7.20px;height:7.20px;border-radius:3.6px;background:#5d6679"></div>
+<div class="chart-mark" aria-hidden="true" style="left:269.40px;top:186.68px;width:7.20px;height:7.20px;border-radius:3.6px;background:#5d6679"></div>
+<div class="chart-mark" aria-hidden="true" style="left:319.40px;top:235.83px;width:7.20px;height:7.20px;border-radius:3.6px;background:#5d6679"></div>
+<div class="chart-mark" aria-hidden="true" style="left:369.40px;top:268.63px;width:7.20px;height:7.20px;border-radius:3.6px;background:#5d6679"></div>
+<div class="chart-mark" aria-hidden="true" style="left:419.40px;top:289.62px;width:7.20px;height:7.20px;border-radius:3.6px;background:#5d6679"></div>
+<div class="chart-mark" aria-hidden="true" style="left:73.00px;top:309.08px;width:100.39px;height:2px;background:repeating-linear-gradient(90deg,#936129 0 6.0px,transparent 6.0px 9.0px);transform-origin:0 50%;transform:rotate(-5.066deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:173.00px;top:300.22px;width:100.22px;height:2px;background:repeating-linear-gradient(90deg,#936129 0 6.0px,transparent 6.0px 9.0px);transform-origin:0 50%;transform:rotate(-3.812deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:273.00px;top:293.55px;width:51.06px;height:2px;background:repeating-linear-gradient(90deg,#936129 0 6.0px,transparent 6.0px 9.0px);transform-origin:0 50%;transform:rotate(11.689deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:323.00px;top:303.90px;width:50.46px;height:2px;background:repeating-linear-gradient(90deg,#936129 0 6.0px,transparent 6.0px 9.0px);transform-origin:0 50%;transform:rotate(7.730deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:69.40px;top:306.48px;width:7.20px;height:7.20px;border-radius:3.6px;background:#936129"></div>
+<div class="chart-mark" aria-hidden="true" style="left:169.40px;top:297.62px;width:7.20px;height:7.20px;border-radius:3.6px;background:#936129"></div>
+<div class="chart-mark" aria-hidden="true" style="left:269.40px;top:290.95px;width:7.20px;height:7.20px;border-radius:3.6px;background:#936129"></div>
+<div class="chart-mark" aria-hidden="true" style="left:319.40px;top:301.30px;width:7.20px;height:7.20px;border-radius:3.6px;background:#936129"></div>
+<div class="chart-mark" aria-hidden="true" style="left:369.40px;top:308.08px;width:7.20px;height:7.20px;border-radius:3.6px;background:#936129"></div>
+<div class="chart-mark" aria-hidden="true" style="left:73.00px;top:305.28px;width:106.94px;height:2px;background:repeating-linear-gradient(90deg,#427d83 0 2.5px,transparent 2.5px 5.0px);transform-origin:0 50%;transform:rotate(-20.751deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:173.00px;top:267.40px;width:154.83px;height:2px;background:repeating-linear-gradient(90deg,#427d83 0 2.5px,transparent 2.5px 5.0px);transform-origin:0 50%;transform:rotate(-49.768deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:273.00px;top:149.20px;width:55.93px;height:2px;background:repeating-linear-gradient(90deg,#427d83 0 2.5px,transparent 2.5px 5.0px);transform-origin:0 50%;transform:rotate(26.621deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:323.00px;top:174.26px;width:51.81px;height:2px;background:repeating-linear-gradient(90deg,#427d83 0 2.5px,transparent 2.5px 5.0px);transform-origin:0 50%;transform:rotate(15.174deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:373.00px;top:187.82px;width:50.05px;height:2px;background:repeating-linear-gradient(90deg,#427d83 0 2.5px,transparent 2.5px 5.0px);transform-origin:0 50%;transform:rotate(2.473deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:69.40px;top:302.68px;width:7.20px;height:7.20px;border-radius:3.6px;background:#427d83"></div>
+<div class="chart-mark" aria-hidden="true" style="left:169.40px;top:264.80px;width:7.20px;height:7.20px;border-radius:3.6px;background:#427d83"></div>
+<div class="chart-mark" aria-hidden="true" style="left:269.40px;top:146.60px;width:7.20px;height:7.20px;border-radius:3.6px;background:#427d83"></div>
+<div class="chart-mark" aria-hidden="true" style="left:319.40px;top:171.66px;width:7.20px;height:7.20px;border-radius:3.6px;background:#427d83"></div>
+<div class="chart-mark" aria-hidden="true" style="left:369.40px;top:185.22px;width:7.20px;height:7.20px;border-radius:3.6px;background:#427d83"></div>
+<div class="chart-mark" aria-hidden="true" style="left:419.40px;top:187.38px;width:7.20px;height:7.20px;border-radius:3.6px;background:#427d83"></div>
+<div class="chart-mark" aria-hidden="true" style="left:73.00px;top:303.04px;width:109.23px;height:2px;background:#a65072;transform-origin:0 50%;transform:rotate(-23.718deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:173.00px;top:259.11px;width:155.60px;height:2px;background:#a65072;transform-origin:0 50%;transform:rotate(-50.009deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:273.00px;top:139.89px;width:56.59px;height:2px;background:#a65072;transform-origin:0 50%;transform:rotate(27.918deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:323.00px;top:166.39px;width:51.82px;height:2px;background:#a65072;transform-origin:0 50%;transform:rotate(15.226deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:373.00px;top:180.00px;width:50.06px;height:2px;background:#a65072;transform-origin:0 50%;transform:rotate(2.687deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:69.40px;top:300.44px;width:7.20px;height:7.20px;border-radius:3.6px;background:#a65072"></div>
+<div class="chart-mark" aria-hidden="true" style="left:169.40px;top:256.51px;width:7.20px;height:7.20px;border-radius:3.6px;background:#a65072"></div>
+<div class="chart-mark" aria-hidden="true" style="left:269.40px;top:137.29px;width:7.20px;height:7.20px;border-radius:3.6px;background:#a65072"></div>
+<div class="chart-mark" aria-hidden="true" style="left:319.40px;top:163.79px;width:7.20px;height:7.20px;border-radius:3.6px;background:#a65072"></div>
+<div class="chart-mark" aria-hidden="true" style="left:369.40px;top:177.40px;width:7.20px;height:7.20px;border-radius:3.6px;background:#a65072"></div>
+<div class="chart-mark" aria-hidden="true" style="left:419.40px;top:179.74px;width:7.20px;height:7.20px;border-radius:3.6px;background:#a65072"></div>
+<div class="chart-mark" aria-hidden="true" style="left:73.00px;top:303.38px;width:108.10px;height:3px;background:#484cc3;transform-origin:0 50%;transform:rotate(-22.326deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:173.00px;top:262.32px;width:152.12px;height:3px;background:#484cc3;transform-origin:0 50%;transform:rotate(-48.900deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:273.00px;top:147.69px;width:56.38px;height:3px;background:#484cc3;transform-origin:0 50%;transform:rotate(27.516deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:323.00px;top:173.73px;width:51.81px;height:3px;background:#484cc3;transform-origin:0 50%;transform:rotate(15.180deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:373.00px;top:187.30px;width:50.12px;height:3px;background:#484cc3;transform-origin:0 50%;transform:rotate(3.912deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:69.40px;top:301.28px;width:7.20px;height:7.20px;border-radius:3.6px;background:#484cc3"></div>
+<div class="chart-mark" aria-hidden="true" style="left:169.40px;top:260.22px;width:7.20px;height:7.20px;border-radius:3.6px;background:#484cc3"></div>
+<div class="chart-mark" aria-hidden="true" style="left:269.40px;top:145.59px;width:7.20px;height:7.20px;border-radius:3.6px;background:#484cc3"></div>
+<div class="chart-mark" aria-hidden="true" style="left:319.40px;top:171.63px;width:7.20px;height:7.20px;border-radius:3.6px;background:#484cc3"></div>
+<div class="chart-mark" aria-hidden="true" style="left:369.40px;top:185.20px;width:7.20px;height:7.20px;border-radius:3.6px;background:#484cc3"></div>
+<div class="chart-mark" aria-hidden="true" style="left:419.40px;top:188.62px;width:7.20px;height:7.20px;border-radius:3.6px;background:#484cc3"></div>
+</div>
+<span class="chart-label" style="left:480.00px;top:107.00px;font-size:17px;font-weight:700;color:#202747;transform:translate(0%,-82%)">B  Peak GPU memory (GB)</span>
+<div class="chart-mark" aria-hidden="true" style="left:510.00px;top:318.50px;width:350.00px;height:1px;background:#e4e8f2;transform-origin:0 50%;transform:rotate(0.000deg)"></div>
+<span class="chart-label" style="left:501.00px;top:323.00px;font-size:13px;font-weight:400;color:#525e75;transform:translate(-100%,-82%)">0</span>
+<div class="chart-mark" aria-hidden="true" style="left:510.00px;top:269.75px;width:350.00px;height:1px;background:#e4e8f2;transform-origin:0 50%;transform:rotate(0.000deg)"></div>
+<span class="chart-label" style="left:501.00px;top:274.25px;font-size:13px;font-weight:400;color:#525e75;transform:translate(-100%,-82%)">3</span>
+<div class="chart-mark" aria-hidden="true" style="left:510.00px;top:221.00px;width:350.00px;height:1px;background:#e4e8f2;transform-origin:0 50%;transform:rotate(0.000deg)"></div>
+<span class="chart-label" style="left:501.00px;top:225.50px;font-size:13px;font-weight:400;color:#525e75;transform:translate(-100%,-82%)">6</span>
+<div class="chart-mark" aria-hidden="true" style="left:510.00px;top:172.25px;width:350.00px;height:1px;background:#e4e8f2;transform-origin:0 50%;transform:rotate(0.000deg)"></div>
+<span class="chart-label" style="left:501.00px;top:176.75px;font-size:13px;font-weight:400;color:#525e75;transform:translate(-100%,-82%)">9</span>
+<div class="chart-mark" aria-hidden="true" style="left:510.00px;top:123.50px;width:350.00px;height:1px;background:#e4e8f2;transform-origin:0 50%;transform:rotate(0.000deg)"></div>
+<span class="chart-label" style="left:501.00px;top:128.00px;font-size:13px;font-weight:400;color:#525e75;transform:translate(-100%,-82%)">12</span>
+<span class="chart-label" style="left:510.00px;top:340.00px;font-size:13px;font-weight:400;color:#525e75;transform:translate(-50%,-82%)">1k</span>
+<span class="chart-label" style="left:610.00px;top:340.00px;font-size:13px;font-weight:400;color:#525e75;transform:translate(-50%,-82%)">4k</span>
+<span class="chart-label" style="left:710.00px;top:340.00px;font-size:13px;font-weight:400;color:#525e75;transform:translate(-50%,-82%)">16k</span>
+<span class="chart-label" style="left:760.00px;top:340.00px;font-size:13px;font-weight:400;color:#525e75;transform:translate(-50%,-82%)">32k</span>
+<span class="chart-label" style="left:810.00px;top:340.00px;font-size:13px;font-weight:400;color:#525e75;transform:translate(-50%,-82%)">64k</span>
+<span class="chart-label" style="left:860.00px;top:340.00px;font-size:13px;font-weight:400;color:#525e75;transform:translate(-50%,-82%)">131k</span>
+<span class="chart-label" style="left:685.00px;top:364.00px;font-size:14px;font-weight:400;color:#525e75;transform:translate(-50%,-82%)">Context length (bp)</span>
+<div style="position:absolute;inset:0;clip-path:inset(119px 35px 131px 505px)">
+<div class="chart-mark" aria-hidden="true" style="left:510.00px;top:314.50px;width:100.03px;height:2px;background:repeating-linear-gradient(90deg,#5d6679 0 5.0px,transparent 5.0px 8.0px);transform-origin:0 50%;transform:rotate(-1.341deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:610.00px;top:312.16px;width:100.81px;height:2px;background:repeating-linear-gradient(90deg,#5d6679 0 5.0px,transparent 5.0px 8.0px);transform-origin:0 50%;transform:rotate(-7.255deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:710.00px;top:299.43px;width:52.80px;height:2px;background:repeating-linear-gradient(90deg,#5d6679 0 5.0px,transparent 5.0px 8.0px);transform-origin:0 50%;transform:rotate(-18.750deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:760.00px;top:282.45px;width:60.44px;height:2px;background:repeating-linear-gradient(90deg,#5d6679 0 5.0px,transparent 5.0px 8.0px);transform-origin:0 50%;transform:rotate(-34.175deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:810.00px;top:248.51px;width:84.32px;height:2px;background:repeating-linear-gradient(90deg,#5d6679 0 5.0px,transparent 5.0px 8.0px);transform-origin:0 50%;transform:rotate(-53.632deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:506.40px;top:311.90px;width:7.20px;height:7.20px;border-radius:3.6px;background:#5d6679"></div>
+<div class="chart-mark" aria-hidden="true" style="left:606.40px;top:309.56px;width:7.20px;height:7.20px;border-radius:3.6px;background:#5d6679"></div>
+<div class="chart-mark" aria-hidden="true" style="left:706.40px;top:296.83px;width:7.20px;height:7.20px;border-radius:3.6px;background:#5d6679"></div>
+<div class="chart-mark" aria-hidden="true" style="left:756.40px;top:279.85px;width:7.20px;height:7.20px;border-radius:3.6px;background:#5d6679"></div>
+<div class="chart-mark" aria-hidden="true" style="left:806.40px;top:245.91px;width:7.20px;height:7.20px;border-radius:3.6px;background:#5d6679"></div>
+<div class="chart-mark" aria-hidden="true" style="left:856.40px;top:178.01px;width:7.20px;height:7.20px;border-radius:3.6px;background:#5d6679"></div>
+<div class="chart-mark" aria-hidden="true" style="left:510.00px;top:312.64px;width:100.31px;height:2px;background:repeating-linear-gradient(90deg,#936129 0 6.0px,transparent 6.0px 9.0px);transform-origin:0 50%;transform:rotate(-4.500deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:610.00px;top:304.77px;width:105.64px;height:2px;background:repeating-linear-gradient(90deg,#936129 0 6.0px,transparent 6.0px 9.0px);transform-origin:0 50%;transform:rotate(-18.806deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:710.00px;top:270.71px;width:67.72px;height:2px;background:repeating-linear-gradient(90deg,#936129 0 6.0px,transparent 6.0px 9.0px);transform-origin:0 50%;transform:rotate(-42.408deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:760.00px;top:225.04px;width:104.18px;height:2px;background:repeating-linear-gradient(90deg,#936129 0 6.0px,transparent 6.0px 9.0px);transform-origin:0 50%;transform:rotate(-61.320deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:506.40px;top:310.04px;width:7.20px;height:7.20px;border-radius:3.6px;background:#936129"></div>
+<div class="chart-mark" aria-hidden="true" style="left:606.40px;top:302.17px;width:7.20px;height:7.20px;border-radius:3.6px;background:#936129"></div>
+<div class="chart-mark" aria-hidden="true" style="left:706.40px;top:268.11px;width:7.20px;height:7.20px;border-radius:3.6px;background:#936129"></div>
+<div class="chart-mark" aria-hidden="true" style="left:756.40px;top:222.44px;width:7.20px;height:7.20px;border-radius:3.6px;background:#936129"></div>
+<div class="chart-mark" aria-hidden="true" style="left:806.40px;top:131.04px;width:7.20px;height:7.20px;border-radius:3.6px;background:#936129"></div>
+<div class="chart-mark" aria-hidden="true" style="left:510.00px;top:314.12px;width:100.06px;height:2px;background:repeating-linear-gradient(90deg,#427d83 0 2.5px,transparent 2.5px 5.0px);transform-origin:0 50%;transform:rotate(-1.964deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:610.00px;top:310.69px;width:101.43px;height:2px;background:repeating-linear-gradient(90deg,#427d83 0 2.5px,transparent 2.5px 5.0px);transform-origin:0 50%;transform:rotate(-9.632deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:710.00px;top:293.72px;width:54.90px;height:2px;background:repeating-linear-gradient(90deg,#427d83 0 2.5px,transparent 2.5px 5.0px);transform-origin:0 50%;transform:rotate(-24.390deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:760.00px;top:271.05px;width:67.50px;height:2px;background:repeating-linear-gradient(90deg,#427d83 0 2.5px,transparent 2.5px 5.0px);transform-origin:0 50%;transform:rotate(-42.203deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:810.00px;top:225.71px;width:103.56px;height:2px;background:repeating-linear-gradient(90deg,#427d83 0 2.5px,transparent 2.5px 5.0px);transform-origin:0 50%;transform:rotate(-61.129deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:506.40px;top:311.52px;width:7.20px;height:7.20px;border-radius:3.6px;background:#427d83"></div>
+<div class="chart-mark" aria-hidden="true" style="left:606.40px;top:308.09px;width:7.20px;height:7.20px;border-radius:3.6px;background:#427d83"></div>
+<div class="chart-mark" aria-hidden="true" style="left:706.40px;top:291.12px;width:7.20px;height:7.20px;border-radius:3.6px;background:#427d83"></div>
+<div class="chart-mark" aria-hidden="true" style="left:756.40px;top:268.45px;width:7.20px;height:7.20px;border-radius:3.6px;background:#427d83"></div>
+<div class="chart-mark" aria-hidden="true" style="left:806.40px;top:223.11px;width:7.20px;height:7.20px;border-radius:3.6px;background:#427d83"></div>
+<div class="chart-mark" aria-hidden="true" style="left:856.40px;top:132.42px;width:7.20px;height:7.20px;border-radius:3.6px;background:#427d83"></div>
+<div class="chart-mark" aria-hidden="true" style="left:510.00px;top:314.12px;width:100.06px;height:2px;background:#a65072;transform-origin:0 50%;transform:rotate(-1.966deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:610.00px;top:310.69px;width:101.40px;height:2px;background:#a65072;transform-origin:0 50%;transform:rotate(-9.540deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:710.00px;top:293.88px;width:54.80px;height:2px;background:#a65072;transform-origin:0 50%;transform:rotate(-24.148deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:760.00px;top:271.47px;width:67.16px;height:2px;background:#a65072;transform-origin:0 50%;transform:rotate(-41.882deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:810.00px;top:226.63px;width:102.67px;height:2px;background:#a65072;transform-origin:0 50%;transform:rotate(-60.856deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:506.40px;top:311.52px;width:7.20px;height:7.20px;border-radius:3.6px;background:#a65072"></div>
+<div class="chart-mark" aria-hidden="true" style="left:606.40px;top:308.09px;width:7.20px;height:7.20px;border-radius:3.6px;background:#a65072"></div>
+<div class="chart-mark" aria-hidden="true" style="left:706.40px;top:291.28px;width:7.20px;height:7.20px;border-radius:3.6px;background:#a65072"></div>
+<div class="chart-mark" aria-hidden="true" style="left:756.40px;top:268.87px;width:7.20px;height:7.20px;border-radius:3.6px;background:#a65072"></div>
+<div class="chart-mark" aria-hidden="true" style="left:806.40px;top:224.03px;width:7.20px;height:7.20px;border-radius:3.6px;background:#a65072"></div>
+<div class="chart-mark" aria-hidden="true" style="left:856.40px;top:134.36px;width:7.20px;height:7.20px;border-radius:3.6px;background:#a65072"></div>
+<div class="chart-mark" aria-hidden="true" style="left:510.00px;top:312.71px;width:100.06px;height:3px;background:#484cc3;transform-origin:0 50%;transform:rotate(-1.994deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:610.00px;top:309.23px;width:101.56px;height:3px;background:#484cc3;transform-origin:0 50%;transform:rotate(-10.041deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:710.00px;top:291.52px;width:55.39px;height:3px;background:#484cc3;transform-origin:0 50%;transform:rotate(-25.479deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:760.00px;top:267.70px;width:69.07px;height:3px;background:#484cc3;transform-origin:0 50%;transform:rotate(-43.622deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:810.00px;top:220.05px;width:107.62px;height:3px;background:#484cc3;transform-origin:0 50%;transform:rotate(-62.316deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:506.40px;top:310.61px;width:7.20px;height:7.20px;border-radius:3.6px;background:#484cc3"></div>
+<div class="chart-mark" aria-hidden="true" style="left:606.40px;top:307.13px;width:7.20px;height:7.20px;border-radius:3.6px;background:#484cc3"></div>
+<div class="chart-mark" aria-hidden="true" style="left:706.40px;top:289.42px;width:7.20px;height:7.20px;border-radius:3.6px;background:#484cc3"></div>
+<div class="chart-mark" aria-hidden="true" style="left:756.40px;top:265.60px;width:7.20px;height:7.20px;border-radius:3.6px;background:#484cc3"></div>
+<div class="chart-mark" aria-hidden="true" style="left:806.40px;top:217.95px;width:7.20px;height:7.20px;border-radius:3.6px;background:#484cc3"></div>
+<div class="chart-mark" aria-hidden="true" style="left:856.40px;top:122.64px;width:7.20px;height:7.20px;border-radius:3.6px;background:#484cc3"></div>
+</div>
+<div class="chart-mark" aria-hidden="true" style="left:28.00px;top:384.50px;width:24.00px;height:3px;background:repeating-linear-gradient(90deg,#5d6679 0 5.0px,transparent 5.0px 8.0px);transform-origin:0 50%;transform:rotate(0.000deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:36.50px;top:382.50px;width:7.00px;height:7.00px;border-radius:3.5px;background:#5d6679"></div>
+<span class="chart-label" style="left:62.00px;top:390.00px;font-size:14px;font-weight:400;color:#202747;transform:translate(0%,-82%)">B1: Dense-BiTransformer</span>
+<div class="chart-mark" aria-hidden="true" style="left:322.00px;top:384.50px;width:24.00px;height:3px;background:repeating-linear-gradient(90deg,#936129 0 6.0px,transparent 6.0px 9.0px);transform-origin:0 50%;transform:rotate(0.000deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:330.50px;top:382.50px;width:7.00px;height:7.00px;border-radius:3.5px;background:#936129"></div>
+<span class="chart-label" style="left:356.00px;top:390.00px;font-size:14px;font-weight:400;color:#202747;transform:translate(0%,-82%)">B2: Bi-SSM (Caduceus-like)</span>
+<div class="chart-mark" aria-hidden="true" style="left:616.00px;top:384.50px;width:24.00px;height:3px;background:repeating-linear-gradient(90deg,#427d83 0 2.5px,transparent 2.5px 5.0px);transform-origin:0 50%;transform:rotate(0.000deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:624.50px;top:382.50px;width:7.00px;height:7.00px;border-radius:3.5px;background:#427d83"></div>
+<span class="chart-label" style="left:650.00px;top:390.00px;font-size:14px;font-weight:400;color:#202747;transform:translate(0%,-82%)">B3: Pure-BiDeltaNet</span>
+<div class="chart-mark" aria-hidden="true" style="left:28.00px;top:408.50px;width:24.00px;height:3px;background:#a65072;transform-origin:0 50%;transform:rotate(0.000deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:36.50px;top:406.50px;width:7.00px;height:7.00px;border-radius:3.5px;background:#a65072"></div>
+<span class="chart-label" style="left:62.00px;top:414.00px;font-size:14px;font-weight:400;color:#202747;transform:translate(0%,-82%)">B4: Hybrid-BiDeltaNet-SA</span>
+<div class="chart-mark" aria-hidden="true" style="left:322.00px;top:408.50px;width:24.00px;height:3px;background:#484cc3;transform-origin:0 50%;transform:rotate(0.000deg)"></div>
+<div class="chart-mark" aria-hidden="true" style="left:330.50px;top:406.50px;width:7.00px;height:7.00px;border-radius:3.5px;background:#484cc3"></div>
+<span class="chart-label" style="left:356.00px;top:414.00px;font-size:14px;font-weight:400;color:#202747;transform:translate(0%,-82%)">Chromis</span>
+<span class="chart-label" style="left:28.00px;top:434.00px;font-size:13px;font-weight:400;color:#525e75;transform:translate(0%,-82%)">Out-of-memory runs are omitted. The lines stop at the last measured context.</span></main>
+</body>
+</html>

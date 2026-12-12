@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chromis · Research poster and compute partnership</title>
+<style>
+@page { size: 1080px 1350px; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  color: #202747; font-family: Lato, "DejaVu Sans", sans-serif;
+  background: #eaedf8; print-color-adjust: exact;
+}
+.surface {
+  width: 1080px; height: 1350px; margin: 0 auto; padding: 52px 58px 48px;
+  display: grid; grid-template-rows: auto auto auto 1fr auto; gap: 27px;
+  background: #fff; overflow: hidden;
+}
+h1, h2, p { margin: 0; }
+h2 { font-size: 25px; letter-spacing: -.025em; }
+.hero {
+  min-height: 326px; border-radius: 25px; padding: 34px 38px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 245px;
+  align-items: center; gap: 20px; color: #fff;
+  background: linear-gradient(130deg, #252969, #4547a9);
+}
+.hero small { font-size: 20px; color: #d5dbff; font-weight: 650; }
+.hero h1 {
+  font: 900 116px/.96 Lato, "DejaVu Sans", sans-serif;
+  letter-spacing: -.075em; margin: 14px 0 16px;
+}
+.hero p { font-size: 28px; line-height: 1.2; font-weight: 620; }
+.hero .team { margin-top: 15px; color: #d5dbff; font-size: 17px; font-weight: 500; }
+.tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px; }
+.tiles span {
+  display: grid; place-items: center; aspect-ratio: 1; border-radius: 17px;
+  border: 1px solid #ffffff35; background: #ffffff13;
+  color: #edf0ff; font-size: 48px; font-weight: 720;
+}
+.tiles span:nth-child(2), .tiles span:nth-child(3) { background: #eef0ff; color: #393ba0; }
+.module {
+  display: grid; grid-template-columns: 1fr 1.4fr 1.1fr; gap: 22px;
+  padding: 19px 22px; border: 1px solid #dce1f2; border-radius: 14px;
+}
+.module div + div { border-left: 1px solid #dce1f2; padding-left: 17px; }
+.module b { font-size: 20px; }
+.module span { display: block; font-size: 18px; color: #525e75; line-height: 1.35; margin-top: 7px; }
+.evidence { display: grid; gap: 13px; }
+.metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; }
+.metric { border: 1px solid #dbe1f2; border-radius: 14px; padding: 17px 19px; min-height: 131px; }
+.metric strong { display: block; color: #4245b3; font-size: 45px; font-weight: 780; letter-spacing: -.05em; }
+.metric b { display: block; font-size: 19px; margin: 2px 0 8px; }
+.metric span, .note { color: #525e75; font-size: 16px; line-height: 1.35; }
+.ask {
+  align-self: stretch; border-radius: 20px; background: #eef0ff; border: 1px solid #dce0ff;
+  padding: 28px 30px; display: grid; gap: 12px; align-content: center;
+}
+.ask h2 { font-size: 34px; color: #292b80; }
+.ask p, .ask li { font-size: 23px; line-height: 1.42; }
+.ask ul { margin: 2px 0 3px; padding-left: 26px; display: grid; gap: 4px; }
+.ask a {
+  justify-self: start; font-size: 18px; font-weight: 700; padding: 9px 15px;
+  border-radius: 7px; background: #4346ae; color: white; text-decoration: none;
+}
+footer {
+  padding-top: 12px; border-top: 1px solid #dce1f2;
+  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+}
+footer a { color: #3438a0; font-size: 19px; font-weight: 700; text-underline-offset: 4px; }
+footer span { color: #525e75; font-size: 15px; }
+</style>
+</head>
+<body>
+<main class="surface" aria-label="Chromis research and compute partnership poster">
+  <header class="hero">
+    <div>
+      <small>Human reference genomics</small>
+      <h1>Chromis</h1>
+      <p>Long-context DNA modeling with reverse-complement symmetry</p>
+      <p class="team">Chromis Research Team</p>
+    </div>
+    <div class="tiles" aria-hidden="true"><span>A</span><span>T</span><span>C</span><span>G</span></div>
+  </header>
+
+  <section class="module" aria-label="Model design">
+    <div><b>Paired strands</b><span>One base per token</span></div>
+    <div><b>3:1 hybrid backbone</b><span>Gated DeltaNet with sparse attention</span></div>
+    <div><b>Local sequence features</b><span>3-mer and 6-mer embeddings</span></div>
+  </section>
+
+  <section class="evidence">
+    <h2>Measured results</h2>
+    <div class="metrics">
+      <div class="metric"><strong>2.3378</strong><b>Held-out chr22 perplexity</b><span>Lowest of six variants at 4 kbp</span></div>
+      <div class="metric"><strong>0.8240</strong><b>NT-18 probe AUROC</b><span>After 2.70B processed bases</span></div>
+      <div class="metric"><strong>4.92×</strong><b>Throughput vs. dense</b><span>131 kbp, NVIDIA L4, ablation family</span></div>
+    </div>
+    <p class="note">Across the 131-kbp benchmark, peak memory was 11.86 GB for Chromis and 8.45 GB for dense attention.</p>
+  </section>
+
+  <section class="ask">
+    <h2>Compute partnership for the next scale</h2>
+    <p>We’re seeking GPU credits, cluster access, or a research collaboration.</p>
+    <ul>
+      <li>Calibrate and evaluate a ~100M-active model on human reference DNA.</li>
+      <li>Compare with existing 60M checkpoints and complete the GB-8 fine-tuning suite.</li>
+    </ul>
+    <a href="https://github.com/vietlinhh02">Contact the project maintainer</a>
+  </section>
+
+  <footer>
+    <a href="https://github.com/vietlinhh02/deltakmer-dna">github.com/vietlinhh02/deltakmer-dna</a>
+    <span>Manuscript, figures, and run logs</span>
+  </footer>
+</main>
+</body>
+</html>

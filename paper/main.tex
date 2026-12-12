@@ -18,19 +18,19 @@
 \usepackage{subcaption}
 
 % Figure and table colors
-\definecolor{mmHeroTint}{HTML}{E5F3EF}
-\definecolor{mmCrimson}{HTML}{08665E}
+\definecolor{mmHeroTint}{HTML}{EEF0FF}
+\definecolor{mmAccent}{HTML}{4045A7}
 \definecolor{mmSlate}{HTML}{4C4E57}
-\definecolor{mmBorder}{HTML}{A8CECA}
+\definecolor{mmBorder}{HTML}{CCD3F2}
 \definecolor{mmHeader}{HTML}{F6F7FA}
 
 \hypersetup{
   pdftitle={Chromis: Reverse-Complement Genomic Modeling},
   pdfauthor={Chromis Research Team},
   colorlinks=true,
-  linkcolor=mmCrimson,
+  linkcolor=mmAccent,
   citecolor=mmSlate,
-  urlcolor=mmCrimson
+  urlcolor=mmAccent
 }
 
 % Theorem environments
@@ -126,8 +126,8 @@ implementation trades throughput against memory as context grows.
     }{%
       \fbox{\parbox{0.96\textwidth}{\centering\vspace{1.2em}
       \textbf{Figure 1: \ModelName{} Architecture Schematic}\\[0.4em]
-      Vector source generated at \path{paper/figures/fig1_architecture.svg}.\\
-      Compile PDF/PNG via \texttt{python3 scripts/make\_figures.py --only fig1} once \texttt{rsvg-convert} is available.
+      HTML source at \path{paper/figures/fig1_architecture.html}.\\
+      Compile PDF/PNG via \texttt{python3 scripts/make\_figures.py --only fig1} with Playwright and Chromium installed.
       \vspace{1.2em}}}%
     }%
   }
@@ -493,7 +493,7 @@ Table~\ref{tab:ablation} compares the six iso-active parameter-matched variants 
   }{%
     \fbox{\parbox{0.92\textwidth}{\centering\vspace{0.9em}
     \textbf{Figure 2: Pretraining MLM Convergence \& Progressive Context Curriculum ($1.13\text{B} \to 2.70\text{B}$\,bp)}\\[0.3em]
-    Vector SVG rendered at \path{paper/figures/fig2_pretraining_curves.svg}.
+    HTML source at \path{paper/figures/fig2_pretraining_curves.html}.
     \vspace{0.9em}}}%
   }
   \caption{\textbf{Pretraining convergence.} (A) Validation perplexity for the six ablation configurations. (B) Initial and continued pretraining for Chromis-60M, plotted as separate segments for each stage. Validation batches and context lengths may differ between stages.}
@@ -623,7 +623,7 @@ As an additional $512$-bp positive-control diagnostic (\texttt{splice\_donor\_po
   }{%
     \fbox{\parbox{0.92\textwidth}{\centering\vspace{0.9em}
     \textbf{Supervised Long-Context VEP Linear Probe ($1\text{k} \to 32\text{k}$\,bp \& TSS Distance)}\\[0.3em]
-    Vector SVG rendered at \path{paper/figures/fig6_vep_probe.svg}.
+    HTML source at \path{paper/figures/fig6_vep_probe.html}.
     \vspace{0.9em}}}%
   }
   \caption{\textbf{Supervised variant-effect probes.} (A) ClinVar coding AUROC and (B) causal eQTL AUROC across evaluated context lengths. (C) Chromis-60M-ext eQTL AUROC stratified by distance to the transcription start site.}
@@ -637,7 +637,7 @@ As an additional $512$-bp positive-control diagnostic (\texttt{splice\_donor\_po
   }{%
     \fbox{\parbox{0.92\textwidth}{\centering\vspace{0.9em}
     \textbf{Downstream Benchmarks, Empirical RC-Flip \& Zero-Shot VEP}\\[0.3em]
-    Vector SVG rendered at \path{paper/figures/fig4_downstream_benchmarks.svg}.
+    HTML source at \path{paper/figures/fig4_downstream_benchmarks.html}.
     \vspace{0.9em}}}%
   }
   \caption{\textbf{Downstream evaluation.} (A) Mean MCC and observed RC label flips on NT-18 frozen linear probes. (B) Mean zero-shot variant-effect AUROC across tested context lengths.}
@@ -679,7 +679,7 @@ Table~\ref{tab:efficiency} and Figure~\ref{fig:efficiency} measure forward+backw
   }{%
     \fbox{\parbox{0.92\textwidth}{\centering\vspace{0.9em}
     \textbf{Figure 5: Throughput \& Peak VRAM Scaling ($1\text{k} \to 131\text{k}$\,bp)}\\[0.3em]
-    Vector SVG rendered at \path{paper/figures/fig3_efficiency_scaling.svg}.
+    HTML source at \path{paper/figures/fig3_efficiency_scaling.html}.
     \vspace{0.9em}}}%
   }
   \caption{\textbf{Training cost on NVIDIA L4.} (A) Forward and backward throughput and (B) peak allocated GPU memory with gradient checkpointing for the ablation model family. Curves end at the last successful measurement.}
@@ -755,7 +755,7 @@ Weight-norm enrichment alone is correlational and does not prove that downstream
   }{%
     \fbox{\parbox{0.92\textwidth}{\centering\vspace{0.9em}
     \textbf{$\RCPLE$ Gate Magnitudes, Motif Heatmap \& Causal Layer Knockout (\ModelName{}-60M-ext)}\\[0.3em]
-    Vector SVG rendered at \path{paper/figures/fig5_rc_ple_motifs.svg}.
+    HTML source at \path{paper/figures/fig5_rc_ple_motifs.html}.
     \vspace{0.9em}}}%
   }
   \caption{\textbf{RC-PLE analysis for Chromis-60M-ext.} (A) Mean absolute gate magnitude by layer. (B) Motif-enrichment $z$-scores by family and layer. (C) Change in masked-token loss after removing RC-PLE components, measured separately across all masked sites and the motif-site subset.}

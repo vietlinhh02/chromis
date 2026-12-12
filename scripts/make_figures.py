@@ -7,9 +7,8 @@ import argparse
 import html
 import json
 import math
+import os
 import shutil
-import subprocess
-import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -33,37 +32,18 @@ MM = {
     "border": "#D7D9E2",
     "macro_bg": "#F3F3F4",
     "arrow": "#8C8C8C",
-    # Hero Crimson / Coral
     "hero": "#087F75",
     "hero_dark": "#08665E",
     "hero_emph": "#125F58",
     "hero_tint": "#E5F3EF",
     "hero_border": "#A8CECA",
     "hero_border_soft": "#D2E8E4",
-    # Cool Graphite / Slate Baseline Hierarchy
     "slate1": "#4C4E57",
     "slate2": "#6D717E",
     "slate3": "#787A86",
     "slate4": "#8E929E",
     "slate5": "#B2B5C0",
-    # Architecture Pastels (M4_arch_v2.svg)
-    "gdn_fill": "#EDE6FC",
-    "gdn_pill": "#B199EB",
-    "gdn_stroke": "#7C56D4",
-    "bsa_fill": "#FFE8E7",
-    "bsa_pill": "#FFBEBB",
-    "bsa_pill2": "#FFCCCA",
-    "bsa_stroke": "#087F75",
-    "ple_fill": "#FFF1C7",
-    "ple_pill": "#FFD8C1",
-    "ple_stroke": "#C67B34",
-    "head_fill": "#EEF2F7",
-    "head_stroke": "#5B6472",
-    "neg_blue": "#4F6D9A",
 }
-
-FONT_STACK = "Lato, DejaVu Sans, sans-serif"
-MONO_STACK = "'JetBrains Mono', 'DejaVu Sans Mono', Menlo, monospace"
 
 VARIANT_STYLES: dict[str, dict[str, Any]] = {
     "transformer": {"label": "B1: Dense-BiTransformer", "color": MM["slate5"], "marker": "s", "ls": "--", "dash": "5,3"},
@@ -461,292 +441,141 @@ def _get_eff_kbp(rec: dict[str, Any]) -> float | None:
 
 
 # =============================================================================
-# SVG drawing primitives
+# HTML chart rendering
 # =============================================================================
 
 
-class _SvgDoc:
-    def __init__(self, width: int, height: int, title: str = "") -> None:
+_FIGURE_CSS = """
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  color: #202747; font-family: Lato, "DejaVu Sans", sans-serif;
+  font-variant-numeric: tabular-nums; print-color-adjust: exact;
+}
+@media print { main.surface { break-inside: avoid; } }
+main.surface {
+  width: var(--width); min-height: var(--height);
+  position: relative; overflow: hidden; background: #fff;
+}
+.surface.prose { padding: 26px 32px; }
+.prose header { margin-bottom: 19px; }
+.prose h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: -.03em; }
+.prose p { margin: 0; color: #525e75; font-size: 14px; line-height: 1.55; }
+.table-note { padding-top: 13px; }
+.chart-label { position: absolute; white-space: nowrap; line-height: 1; }
+.chart-mark { position: absolute; }
+table { width: 100%; border-collapse: collapse; table-layout: auto; font-size: 12px; }
+thead { background: #edf0fc; color: #353f70; }
+th, td { padding: 12px 8px; text-align: right; vertical-align: middle; }
+th:first-child, td:first-child { text-align: left; }
+tbody tr { border-bottom: 1px solid #e6e9f2; }
+tbody tr.highlight { background: #f0f1ff; color: #3334a7; font-weight: 650; }
+tbody th { font-weight: 650; }
+tbody th small { display: block; margin-top: 3px; font-weight: 400; color: #525e75; }
+.arch {
+  display: grid; grid-template-columns: .85fr 1.9fr .9fr;
+  gap: 18px; align-items: stretch;
+}
+.arch section { border: 1px solid #dce1f1; border-radius: 14px; padding: 17px; }
+.arch h2 { margin: 0 0 12px; font-size: 16px; }
+.arch span { display: block; padding: 8px 0; font-size: 13px; }
+.arch .mix { background: #f2f3ff; border-color: #dcdfff; }
+.layers { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 10px; }
+.layers b {
+  background: #fff; border: 1px solid #dce1f1; border-radius: 7px;
+  font-size: 12px; padding: 9px 4px; text-align: center;
+}
+.layers .sparse { background: #4649bb; border-color: #4649bb; color: #fff; }
+"""
+
+
+def _write_figure(
+    path: Path, title: str, size: tuple[int, int], body: str, *, prose: bool = False
+) -> Path:
+    width, height = size
+    style = f"@page {{ size: {width}px {height + 3}px; margin: 0; }}\n{_FIGURE_CSS}"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{_esc(title)}</title>
+<style>{style}</style>
+</head>
+<body>
+<main class="surface{' prose' if prose else ''}" aria-label="{_esc(title)}"
+      style="--width:{width}px;--height:{height}px">{body}</main>
+</body>
+</html>
+""",
+        encoding="utf-8",
+    )
+    return path
+
+
+class _Chart:
+    """Draw data marks and selectable labels with HTML elements styled by CSS."""
+
+    def __init__(self, width: int, height: int, title: str) -> None:
         self.w = width
         self.h = height
-        self.defs: list[str] = [
-            '<marker id="mmArrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">'
-            f'<path d="M 0 1.4 L 9 5 L 0 8.6 z" fill="{MM["arrow"]}"/></marker>',
-            '<marker id="mmArrowHero" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">'
-            f'<path d="M 0 1.4 L 9 5 L 0 8.6 z" fill="{MM["hero"]}"/></marker>',
-            '<marker id="mmArrowPle" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">'
-            f'<path d="M 0 1.4 L 9 5 L 0 8.6 z" fill="{MM["ple_stroke"]}"/></marker>',
-            '<marker id="mmArrowGdn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">'
-            f'<path d="M 0 1.4 L 9 5 L 0 8.6 z" fill="{MM["gdn_stroke"]}"/></marker>',
-        ]
-        self.body: list[str] = [f'<rect x="0" y="0" width="{width}" height="{height}" fill="{MM["bg"]}"/>']
         self.title = title
-
-    def add(self, elem: str) -> None:
-        self.body.append(elem)
+        self.body: list[str] = []
 
     def rect(
-        self,
-        x: float,
-        y: float,
-        w: float,
-        h: float,
-        rx: float = 0,
-        fill: str = "none",
-        stroke: str = "none",
-        sw: float = 0.8,
-        dash: str = "",
-        opacity: float = 1.0,
+        self, x: float, y: float, w: float, h: float, *,
+        rx: float = 0, fill: str = "transparent",
     ) -> None:
-        extra = f' stroke-dasharray="{dash}"' if dash else ""
-        op = f' fill-opacity="{opacity:.2f}"' if opacity < 1.0 else ""
         self.body.append(
-            f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="{rx:.1f}" '
-            f'fill="{fill}"{op} stroke="{stroke}" stroke-width="{sw:.2f}"{extra}/>'
+            '<div class="chart-mark" aria-hidden="true" '
+            f'style="left:{x:.2f}px;top:{y:.2f}px;width:{w:.2f}px;height:{h:.2f}px;'
+            f'border-radius:{rx}px;background:{fill}"></div>'
         )
 
     def line(
-        self,
-        x1: float,
-        y1: float,
-        x2: float,
-        y2: float,
-        stroke: str = MM["grid"],
-        sw: float = 0.75,
-        dash: str = "",
-        marker_end: str = "",
+        self, x1: float, y1: float, x2: float, y2: float,
+        stroke: str, sw: float = 1, dash: str = "",
     ) -> None:
-        extra = f' stroke-dasharray="{dash}"' if dash else ""
-        me = f' marker-end="url(#{marker_end})"' if marker_end else ""
+        length = math.hypot(x2 - x1, y2 - y1)
+        angle = math.degrees(math.atan2(y2 - y1, x2 - x1))
+        paint = stroke
+        if dash:
+            on, off, *_ = [float(value) for value in dash.split(",")]
+            paint = (
+                f"repeating-linear-gradient(90deg,{stroke} 0 {on}px,"
+                f"transparent {on}px {on + off}px)"
+            )
         self.body.append(
-            f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" '
-            f'stroke="{stroke}" stroke-width="{sw:.2f}"{extra}{me}/>'
+            '<div class="chart-mark" aria-hidden="true" '
+            f'style="left:{x1:.2f}px;top:{y1 - sw / 2:.2f}px;width:{length:.2f}px;'
+            f'height:{sw}px;background:{paint};'
+            f'transform-origin:0 50%;transform:rotate({angle:.3f}deg)"></div>'
         )
 
     def polyline(
-        self,
-        pts: list[tuple[float, float]],
-        stroke: str,
-        sw: float = 1.8,
-        dash: str = "",
-        fill: str = "none",
-        opacity: float = 1.0,
+        self, points: list[tuple[float, float]], stroke: str, sw: float, dash: str,
     ) -> None:
-        if len(pts) < 2:
-            return
-        pstr = " ".join(f"{x:.1f},{y:.1f}" for x, y in pts)
-        extra = f' stroke-dasharray="{dash}"' if dash else ""
-        op = f' fill-opacity="{opacity:.2f}"' if opacity < 1.0 else ""
-        self.body.append(
-            f'<polyline points="{pstr}" fill="{fill}"{op} stroke="{stroke}" '
-            f'stroke-width="{sw:.2f}" stroke-linejoin="round" stroke-linecap="round"{extra}/>'
-        )
+        for (x1, y1), (x2, y2) in zip(points, points[1:]):
+            self.line(x1, y1, x2, y2, stroke, sw, dash)
 
-    def polygon(self, pts: list[tuple[float, float]], fill: str, opacity: float = 1.0) -> None:
-        if len(pts) < 3:
-            return
-        pstr = " ".join(f"{x:.1f},{y:.1f}" for x, y in pts)
-        self.body.append(f'<polygon points="{pstr}" fill="{fill}" fill-opacity="{opacity:.2f}" stroke="none"/>')
-
-    def circle(self, cx: float, cy: float, r: float, fill: str, stroke: str = MM["bg"], sw: float = 1.0) -> None:
-        self.body.append(
-            f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}" fill="{fill}" stroke="{stroke}" stroke-width="{sw:.2f}"/>'
-        )
+    def circle(self, x: float, y: float, radius: float, fill: str) -> None:
+        self.rect(x - radius, y - radius, 2 * radius, 2 * radius, rx=radius, fill=fill)
 
     def text(
-        self,
-        x: float,
-        y: float,
-        s: str,
-        size: float = 10.5,
-        weight: str = "400",
-        fill: str = MM["ink"],
-        anchor: str = "start",
-        mono: bool = False,
-        italic: bool = False,
-        rotate: float = 0.0,
-        halo: bool = False,
+        self, x: float, y: float, label: str, size: float = 14, weight: str = "400",
+        fill: str = "#202747", anchor: str = "start",
     ) -> None:
-        fam = MONO_STACK if mono else FONT_STACK
-        st = ' font-style="italic"' if italic else ""
-        tr = f' transform="rotate({rotate:.1f} {x:.1f} {y:.1f})"' if rotate else ""
-        hl = ' paint-order="stroke" stroke="#FFFFFF" stroke-width="3.4" stroke-linejoin="round"' if halo else ""
+        offset = {"start": 0, "middle": -50, "end": -100}[anchor]
         self.body.append(
-            f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="{anchor}" font-family="{_esc(fam)}" '
-            f'font-size="{size:.1f}" font-weight="{weight}" fill="{fill}"{st}{tr}{hl}>{_esc(s)}</text>'
+            f'<span class="chart-label" style="left:{x:.2f}px;top:{y:.2f}px;'
+            f'font-size:{size}px;font-weight:{weight};color:{fill};'
+            f'transform:translate({offset}%,-82%)">{_esc(label)}</span>'
         )
 
-    def badge(
-        self,
-        x: float,
-        y: float,
-        text: str,
-        fill: str = MM["hero_tint"],
-        stroke: str = MM["hero_border"],
-        text_fill: str = MM["hero_emph"],
-        size: float = 9.8,
-        anchor: str = "start",
-        h: float = 22.0,
-    ) -> float:
-        """Draw a conservatively sized rounded pill with guaranteed >=10px horizontal & >=5px vertical inner padding.
-
-        `y` is the TOP edge of the pill rectangle for deterministic vertical stacking.
-        """
-        est_w = max(48.0, len(text) * size * 0.68 + 26.0)
-        bx = x if anchor == "start" else (x - est_w / 2 if anchor == "middle" else x - est_w)
-        self.rect(bx, y, est_w, h, rx=h / 2, fill=fill, stroke=stroke, sw=0.85)
-        self.text(bx + est_w / 2, y + h * 0.67, text, size=size, weight="700", fill=text_fill, anchor="middle")
-        return est_w
-
-    def save(self, out_path: Path) -> Path:
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        title_tag = f"<title>{_esc(self.title)}</title>" if self.title else ""
-        content = (
-            f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.w}" height="{self.h}" '
-            f'viewBox="0 0 {self.w} {self.h}">\n'
-            f"{title_tag}\n<defs>\n"
-            + "\n".join(self.defs)
-            + "\n</defs>\n"
-            + "\n".join(self.body)
-            + "\n</svg>\n"
-        )
-        out_path.write_text(content, encoding="utf-8")
-        return out_path
-
-
-def qa_svg_file(svg_path: Path) -> list[str]:
-    """Audit rendered SVG geometry for zero overlaps, border crossings, gridline crossings, and edge clipping."""
-    issues: list[str] = []
-    root = ET.fromstring(svg_path.read_text(encoding="utf-8"))
-    W = float(root.attrib.get("width", 0))
-    H = float(root.attrib.get("height", 0))
-
-    rects: list[dict[str, Any]] = []
-    hlines: list[dict[str, Any]] = []
-    texts: list[dict[str, Any]] = []
-
-    for idx, el in enumerate(root):
-        tag = el.tag.split("}")[-1]
-        if tag == "rect":
-            x = float(el.attrib.get("x", 0))
-            y = float(el.attrib.get("y", 0))
-            w = float(el.attrib.get("width", 0))
-            h = float(el.attrib.get("height", 0))
-            if x <= 0.1 and y <= 0.1 and w >= W - 0.5 and h >= H - 0.5:
-                continue
-            rects.append(
-                {
-                    "idx": idx,
-                    "x": x,
-                    "y": y,
-                    "w": w,
-                    "h": h,
-                    "fill": el.attrib.get("fill", "none"),
-                    "stroke": el.attrib.get("stroke", "none"),
-                    "opacity": float(el.attrib.get("fill-opacity", 1.0)),
-                }
-            )
-            if x < 8.0 or y < 8.0 or x + w > W - 8.0 or y + h > H - 8.0:
-                issues.append(f"EDGE_CLIP rect ({x:.1f},{y:.1f},{w:.1f},{h:.1f}) in {W:.0f}x{H:.0f}")
-        elif tag == "line":
-            x1, y1 = float(el.attrib.get("x1", 0)), float(el.attrib.get("y1", 0))
-            x2, y2 = float(el.attrib.get("x2", 0)), float(el.attrib.get("y2", 0))
-            if abs(y1 - y2) <= 0.5 and abs(x2 - x1) >= 24.0:
-                hlines.append({"idx": idx, "x0": min(x1, x2), "x1": max(x1, x2), "y": y1})
-        elif tag == "text":
-            txt = (el.text or "").strip()
-            if not txt:
-                continue
-            x = float(el.attrib.get("x", 0))
-            y = float(el.attrib.get("y", 0))
-            fs = float(el.attrib.get("font-size", 10.0))
-            wt = el.attrib.get("font-weight", "400")
-            is_bold = wt in ("600", "700", "bold")
-            anchor = el.attrib.get("text-anchor", "start")
-            is_halo = el.attrib.get("paint-order") == "stroke"
-            tr = el.attrib.get("transform", "")
-            cw = fs * (0.65 if is_bold else 0.58)
-            tw = len(txt) * cw
-            if "rotate(-90" in tr:
-                x0, x1 = x - fs * 0.85, x + fs * 0.25
-                y0, y1 = y - tw / 2.0, y + tw / 2.0
-            else:
-                if anchor == "middle":
-                    x0, x1 = x - tw / 2.0, x + tw / 2.0
-                elif anchor == "end":
-                    x0, x1 = x - tw, x
-                else:
-                    x0, x1 = x, x + tw
-                y0, y1 = y - fs * 0.82, y + fs * 0.22
-            texts.append(
-                {
-                    "idx": idx,
-                    "x0": x0,
-                    "y0": y0,
-                    "x1": x1,
-                    "y1": y1,
-                    "txt": txt,
-                    "fs": fs,
-                    "halo": is_halo,
-                }
-            )
-            if x0 < 8.0 or y0 < 8.0 or x1 > W - 8.0 or y1 > H - 8.0:
-                issues.append(f"EDGE_CLIP text '{txt[:28]}' bbox=({x0:.1f},{y0:.1f},{x1:.1f},{y1:.1f}) in {W:.0f}x{H:.0f}")
-
-    # 1. Text-to-text overlap
-    for i in range(len(texts)):
-        a = texts[i]
-        for j in range(i + 1, len(texts)):
-            b = texts[j]
-            if not (a["x1"] + 1.5 <= b["x0"] or b["x1"] + 1.5 <= a["x0"] or a["y1"] + 1.0 <= b["y0"] or b["y1"] + 1.0 <= a["y0"]):
-                issues.append(f"TEXT_OVERLAP '{a['txt'][:24]}' ({a['x0']:.1f}..{a['x1']:.1f}, {a['y0']:.1f}..{a['y1']:.1f}) <-> '{b['txt'][:24]}' ({b['x0']:.1f}..{b['x1']:.1f}, {b['y0']:.1f}..{b['y1']:.1f})")
-
-    # 2. Text touching/crossing stroked rect borders
-    for t in texts:
-        for r in rects:
-            if r["stroke"] == "none":
-                continue
-            inside = (
-                t["x0"] >= r["x"] + 4.5
-                and t["x1"] <= r["x"] + r["w"] - 4.5
-                and t["y0"] >= r["y"] + 3.5
-                and t["y1"] <= r["y"] + r["h"] - 3.5
-            )
-            outside = (
-                t["x1"] <= r["x"] - 5.0
-                or t["x0"] >= r["x"] + r["w"] + 5.0
-                or t["y1"] <= r["y"] - 5.0
-                or t["y0"] >= r["y"] + r["h"] + 5.0
-            )
-            if not inside and not outside:
-                issues.append(
-                    f"RECT_BORDER_CROSS text '{t['txt'][:24]}' ({t['x0']:.1f}..{t['x1']:.1f},{t['y0']:.1f}..{t['y1']:.1f}) "
-                    f"vs rect ({r['x']:.1f}..{r['x']+r['w']:.1f},{r['y']:.1f}..{r['y']+r['h']:.1f})"
-                )
-
-    # 3. Non-haloed text crossing horizontal lines (unless masked by an opaque rect drawn between line and text)
-    for t in texts:
-        if t["halo"]:
-            continue
-        for ln in hlines:
-            if t["y0"] <= ln["y"] <= t["y1"] and not (t["x1"] <= ln["x0"] or t["x0"] >= ln["x1"]):
-                masked = any(
-                    r["idx"] > ln["idx"]
-                    and r["idx"] < t["idx"]
-                    and r["fill"] != "none"
-                    and r["opacity"] >= 0.85
-                    and t["x0"] >= r["x"]
-                    and t["x1"] <= r["x"] + r["w"]
-                    and t["y0"] >= r["y"]
-                    and t["y1"] <= r["y"] + r["h"]
-                    for r in rects
-                )
-                if not masked:
-                    issues.append(
-                        f"LINE_CROSS text '{t['txt'][:24]}' ({t['x0']:.1f}..{t['x1']:.1f},{t['y0']:.1f}..{t['y1']:.1f}) "
-                        f"crosses hline y={ln['y']:.1f} ({ln['x0']:.1f}..{ln['x1']:.1f})"
-                    )
-    return issues
+    def save(self, path: Path) -> Path:
+        return _write_figure(path, self.title, (self.w, self.h), "\n".join(self.body))
 
 
 def _blend_hex(c1: str, c2: str, t: float) -> str:
@@ -761,8 +590,8 @@ def _blend_hex(c1: str, c2: str, t: float) -> str:
 
 def _diverging_color(z: float, vlim: float) -> str:
     if z >= 0:
-        return _blend_hex("#FFFFFF", MM["hero_dark"], min(1.0, z / max(vlim, 1e-6)))
-    return _blend_hex("#FFFFFF", MM["neg_blue"], min(1.0, -z / max(vlim, 1e-6)))
+        return _blend_hex("#FFFFFF", "#484cc3", min(1.0, z / max(vlim, 1e-6)))
+    return _blend_hex("#FFFFFF", "#a96348", min(1.0, -z / max(vlim, 1e-6)))
 
 
 # =============================================================================
@@ -908,21 +737,21 @@ class _Panel:
     y_format: str = ".2f"
 
 
-TEAL = "#087F75"
-INK = "#172D36"
-MUTED = "#51646F"
-GRID = "#DDE7E7"
-PALETTE = ["#536472", "#807249", "#6578A6", "#935C78", "#648C9C", TEAL]
+ACCENT = "#484cc3"
+INK = "#202747"
+MUTED = "#525e75"
+GRID = "#e4e8f2"
+PALETTE = ["#5d6679", "#936129", "#427d83", "#a65072", "#5877a7", ACCENT]
 VEP_TICKS = [(math.log2(n), f"{n // 1024}k") for n in VEP_LENGTHS]
 
 
-def _heading(doc: _SvgDoc, title: str, detail: str) -> None:
+def _heading(doc: _Chart, title: str, detail: str) -> None:
     doc.text(24, 33, title, size=24, weight="700", fill=INK)
     doc.text(24, 56, detail, size=14, fill=MUTED)
     doc.line(24, 73, doc.w - 24, 73, stroke=GRID, sw=1)
 
 
-def _plot(doc: _SvgDoc, panel: _Panel, series: list[_Series], *, markers: bool = True) -> None:
+def _plot(doc: _Chart, panel: _Panel, series: list[_Series], *, markers: bool = True) -> None:
     left, top, width, height = panel.box
     xmin, xmax = panel.x_ticks[0][0], panel.x_ticks[-1][0]
     ymin, ymax = panel.y_ticks[0], panel.y_ticks[-1]
@@ -941,22 +770,18 @@ def _plot(doc: _SvgDoc, panel: _Panel, series: list[_Series], *, markers: bool =
     for tick, label in panel.x_ticks:
         doc.text(x_pos(tick), top + height + 21, label, 13, fill=MUTED, anchor="middle")
     doc.text(left + width / 2, top + height + 45, panel.x_label, 14, fill=MUTED, anchor="middle")
-    clip = f"panel-{doc.w}-{doc.h}-{left}-{top}"
-    doc.defs.append(
-        f'<clipPath id="{clip}"><rect x="{left - 5}" y="{top - 5}" '
-        f'width="{width + 10}" height="{height + 10}"/></clipPath>'
-    )
-    doc.add(f'<g clip-path="url(#{clip})">')
+    inset = f"{top - 5}px {doc.w - left - width - 5}px {doc.h - top - height - 5}px {left - 5}px"
+    doc.body.append(f'<div style="position:absolute;inset:0;clip-path:inset({inset})">')
     for item in series:
         points = [(x_pos(x), y_pos(y)) for x, y in item.points]
-        doc.polyline(points, stroke=item.color, sw=3.2 if item.color == TEAL else 2.3, dash=item.dash)
+        doc.polyline(points, stroke=item.color, sw=3 if item.color == ACCENT else 2, dash=item.dash)
         if markers:
             for x, y in points:
-                doc.circle(x, y, 4, fill=item.color, sw=1.2)
-    doc.add("</g>")
+                doc.circle(x, y, 3.6, fill=item.color)
+    doc.body.append("</div>")
 
 
-def _legend(doc: _SvgDoc, series: list[_Series], y: int) -> None:
+def _legend(doc: _Chart, series: list[_Series], y: int) -> None:
     for i, item in enumerate(series):
         left = 28 + i % 3 * 294
         top = y + i // 3 * 24
@@ -969,39 +794,42 @@ def _context_ticks(lengths: list[int]) -> list[tuple[float, str]]:
     return [(math.log2(n), "131k" if n == 131072 else f"{n // 1024}k") for n in lengths]
 
 
-def _generate_fig1_svg(out_path: Path) -> Path:
-    doc = _SvgDoc(900, 338, "Chromis architecture")
-    _heading(doc, "One model, two DNA orientations", "Paired representations retain one position per base.")
-    doc.text(28, 106, "Input", 17, "700", INK)
-    doc.text(238, 106, "Repeating four-layer block", 17, "700", INK)
-    doc.text(702, 106, "Task heads", 17, "700", INK)
-    for y, label in [(154, "Forward strand"), (211, "Reverse complement")]:
-        doc.rect(25, y - 24, 160, 40, rx=8, fill="#EDF2F6")
-        doc.text(105, y + 1, label, 15, "600", INK, "middle")
-        doc.line(201, y - 4, 230, y - 4, MUTED, 1.6, marker_end="mmArrow")
-    doc.rect(237, 123, 405, 110, rx=10, fill="#E5F3EF")
-    for i, label in enumerate(["DeltaNet", "DeltaNet", "DeltaNet", "Sparse attn."]):
-        x = 250 + 96 * i
-        doc.rect(x, 142, 90, 71, rx=6, fill=TEAL if i == 3 else "#FFFFFF")
-        color = "#FFFFFF" if i == 3 else INK
-        doc.text(x + 45, 172, label, 13, "700", color, "middle")
-        doc.text(x + 45, 194, "bidirectional", 11, fill=color, anchor="middle")
-    for y, first, second in [(152, "Masked bases", "RC-equivariant"), (209, "Classification", "RC-invariant")]:
-        doc.line(646, y - 3, 694, y - 3, MUTED, 1.6, marker_end="mmArrow")
-        doc.rect(701, y - 26, 174, 46, rx=8, fill="#EDF2F6")
-        doc.text(788, y - 5, first, 15, "700", INK, "middle")
-        doc.text(788, y + 12, second, 12, fill=MUTED, anchor="middle")
-    doc.rect(237, 258, 405, 42, rx=8, fill="#F4EDDA")
-    doc.text(440, 284, "3-mer and 6-mer embeddings at each layer", 15, "600", INK, "middle")
-    doc.line(440, 255, 440, 237, "#806B33", 1.6, marker_end="mmArrow")
-    return doc.save(out_path)
+def _generate_fig1_html(out_path: Path) -> Path:
+    title = "Chromis architecture"
+    body = """
+<header>
+  <h1>Paired strands, one shared backbone</h1>
+  <p>Chromis represents both DNA orientations at single-base resolution.</p>
+</header>
+<div class="arch">
+  <section>
+    <h2>Input strands</h2>
+    <span>Forward orientation</span>
+    <span>Reverse complement</span>
+  </section>
+  <section class="mix">
+    <h2>Four-layer block</h2>
+    <div class="layers">
+      <b>1 · Bidirectional DeltaNet</b><b>2 · Bidirectional DeltaNet</b>
+      <b>3 · Bidirectional DeltaNet</b><b class="sparse">4 · Sparse attention</b>
+    </div>
+    <p>3-mer and 6-mer features enter every layer.</p>
+  </section>
+  <section>
+    <h2>Task heads</h2>
+    <span>RC-equivariant masked tokens</span>
+    <span>RC-invariant classification</span>
+  </section>
+</div>
+"""
+    return _write_figure(out_path, title, (900, 315), body, prose=True)
 
 
-def _generate_fig2_svg(logs_dir: Path, out_path: Path) -> list[Path]:
+def _generate_fig2_html(logs_dir: Path, out_path: Path) -> list[Path]:
     ablations, stages = _collect_fig2_data(logs_dir)
     if not ablations or not stages:
         return []
-    doc = _SvgDoc(900, 459, "Pretraining convergence")
+    doc = _Chart(900, 459, "Pretraining convergence")
     _heading(doc, "Pretraining convergence", "Validation perplexity on GRCh38. Each stage is drawn separately.")
     variants = [
         _Series(VARIANT_STYLES[row["variant"]]["label"].replace(" (Ours)", ""),
@@ -1010,7 +838,7 @@ def _generate_fig2_svg(logs_dir: Path, out_path: Path) -> list[Path]:
     ]
     curriculum = [
         _Series(row["label"], [(x / 1000, y) for x, y in row["pts"]],
-                TEAL if i >= 3 else "#6578A6")
+                ACCENT if i >= 3 else "#77818d")
         for i, row in enumerate(stages)
     ]
     limits = [y for row in variants for _, y in row.points]
@@ -1027,21 +855,21 @@ def _generate_fig2_svg(logs_dir: Path, out_path: Path) -> list[Path]:
                       [stage_bottom + (stage_top - stage_bottom) * i / 4 for i in range(5)],
                       "Processed bases (billions)"), curriculum, markers=False)
     _legend(doc, variants, 397)
-    doc.text(28, 440, "Panel B: blue = initial training; teal = continued training. Validation draws can differ by stage.", 13, fill=MUTED)
+    doc.text(28, 440, "Panel B: slate = initial training; indigo = continued training. Validation draws can differ by stage.", 13, fill=MUTED)
     return [doc.save(out_path)]
 
 
-def _generate_fig3_svg(logs_dir: Path, out_path: Path) -> list[Path]:
+def _generate_fig3_html(logs_dir: Path, out_path: Path) -> list[Path]:
     raw = _read_json(logs_dir / "bench_efficiency_gc.json")
     if not raw:
         return []
     data = _parse_efficiency_log(raw)
-    doc = _SvgDoc(900, 455, "Systems efficiency")
+    doc = _Chart(900, 455, "Systems efficiency")
     _heading(doc, "Systems efficiency by context length", "NVIDIA L4, BF16, batch size 1, gradient checkpointing.")
     series_by_metric = [[], []]
     for i, variant in enumerate(VARIANT_ORDER):
         style = VARIANT_STYLES[variant]
-        color = TEAL if variant == "deltakmer" else PALETTE[i]
+        color = ACCENT if variant == "deltakmer" else PALETTE[i]
         records = [(math.log2(n), data[variant][n]) for n in EFFICIENCY_LENGTHS
                    if n in data.get(variant, {}) and not data[variant][n].get("oom")]
         for target, get_value in zip(series_by_metric, [_get_eff_kbp, lambda row: row.get("peak_vram_gb")]):
@@ -1061,18 +889,18 @@ def _generate_fig3_svg(logs_dir: Path, out_path: Path) -> list[Path]:
     return [doc.save(out_path)]
 
 
-def _generate_fig4_svg(logs_dir: Path, out_path: Path) -> list[Path]:
+def _generate_fig4_html(logs_dir: Path, out_path: Path) -> list[Path]:
     nt_rows, vep_rows = _collect_fig4_data(logs_dir)
     if not nt_rows or not vep_rows:
         return []
-    doc = _SvgDoc(900, 520, "Downstream benchmark comparisons")
+    doc = _Chart(900, 520, "Downstream benchmark comparisons")
     _heading(doc, "Downstream benchmark comparisons", "NT-18 frozen linear probes and zero-shot variant scores.")
     doc.text(27, 105, "A  NT-18 across models", 17, "700", INK)
     doc.text(216, 134, "Mean MCC", 14, "700", INK)
     doc.text(385, 134, "RC flips", 14, "700", INK)
     for i, row in enumerate(sorted(nt_rows, key=lambda item: -item["mcc"])):
         y = 157 + i * 25
-        color = TEAL if row["hero"] else INK
+        color = ACCENT if row["hero"] else INK
         if i % 2 == 0:
             doc.rect(24, y - 15, 429, 23, rx=3, fill="#F1F5F5")
         doc.text(32, y, row["label"], 14, "700" if row["hero"] else "400", color)
@@ -1083,7 +911,7 @@ def _generate_fig4_svg(logs_dir: Path, out_path: Path) -> list[Path]:
         doc.text(438, y, "—" if flip is None else f"{flip:.2f}%", 13, fill=color, anchor="end")
     vep_series = [
         _Series(row["label"], [(math.log2(n), value) for n, value in row["pts"]],
-                TEAL if row["hero"] else PALETTE[i], "" if row["hero"] else "5,3")
+                ACCENT if row["hero"] else PALETTE[i], "" if row["hero"] else "5,3")
         for i, row in enumerate(vep_rows)
     ]
     _plot(doc, _Panel("B  Zero-shot VEP AUROC", (524, 124, 335, 225), VEP_TICKS,
@@ -1096,18 +924,18 @@ def _generate_fig4_svg(logs_dir: Path, out_path: Path) -> list[Path]:
     return [doc.save(out_path)]
 
 
-def _generate_fig5_svg(logs_dir: Path, out_path: Path) -> list[Path]:
+def _generate_fig5_html(logs_dir: Path, out_path: Path) -> list[Path]:
     data = _read_json(logs_dir / "motif_60m_ext_chr22.json")
     if not data:
         return []
     layers = data["layers"]
-    doc = _SvgDoc(900, 574, "Embedding gates, motif enrichment, and interventions")
+    doc = _Chart(900, 574, "Embedding gates, motif enrichment, and interventions")
     _heading(doc, "What the embedding pathway contributes", "Chromis-60M-ext. Motif enrichment and interventions on chr22.")
     gates = [(row["layer"], row["gate"]["mean_abs"]) for row in layers]
     _plot(doc, _Panel("A  Mean absolute gate", (68, 121, 317, 137),
                       [(i, str(i)) for i in (0, 3, 6, 9, 12, 15)],
                       [.06, .10, .14, .18, .22], "Layer"),
-          [_Series("RC-PLE", gates, TEAL)])
+          [_Series("RC-PLE", gates, ACCENT)])
     _motif_heatmap(doc, layers)
     knockout = data["causal_knockout"]
     rows = [("All RC-PLE", knockout["knockout_all_ple"]),
@@ -1116,13 +944,13 @@ def _generate_fig5_svg(logs_dir: Path, out_path: Path) -> list[Path]:
     rows.extend((key.title(), val) for key, val in knockout["knockout_stages"].items())
     doc.text(28, 350, "C  Loss change after knockout", 17, "700", INK)
     doc.text(28, 372, "Held-out masked-token loss, ×10⁻⁴", 14, fill=MUTED)
-    metrics = [("delta_loss", "All sites", TEAL), ("motif_site_delta_loss", "Motif sites", "#826536")]
+    metrics = [("delta_loss", "All sites", ACCENT), ("motif_site_delta_loss", "Motif sites", "#826536")]
     values = [row[key] * 1e4 for _, row in rows for key, _, _ in metrics]
     lo, hi = min(0, min(values)), max(values)
     scale = 572 / (hi - lo or 1)
     origin = 155 - lo * scale
     doc.line(origin, 390, origin, 524, GRID, 1)
-    doc.text(766, 375, "All sites", 11, "700", TEAL, "end")
+    doc.text(766, 375, "All sites", 11, "700", ACCENT, "end")
     doc.text(860, 375, "Motif sites", 11, "700", "#826536", "end")
     for i, (label, row) in enumerate(rows):
         y = 399 + i * 23
@@ -1136,7 +964,7 @@ def _generate_fig5_svg(logs_dir: Path, out_path: Path) -> list[Path]:
     return [doc.save(out_path)]
 
 
-def _motif_heatmap(doc: _SvgDoc, layers: list[dict[str, Any]]) -> None:
+def _motif_heatmap(doc: _Chart, layers: list[dict[str, Any]]) -> None:
     doc.text(447, 104, "B  Motif enrichment", 17, "700", INK)
     families = [("3mer", "cpg_3mer"), *[
         ("6mer", name) for name in layers[0]["kmers"]["6mer"]["motif_enrichment"]
@@ -1160,11 +988,11 @@ def _motif_heatmap(doc: _SvgDoc, layers: list[dict[str, Any]]) -> None:
     doc.text(684, 339, "Mean z-score", 12, fill=MUTED, anchor="middle")
 
 
-def _generate_fig6_svg(logs_dir: Path, out_path: Path) -> list[Path]:
+def _generate_fig6_html(logs_dir: Path, out_path: Path) -> list[Path]:
     rows = _collect_fig6_data(logs_dir)
     if not rows:
         return []
-    doc = _SvgDoc(900, 649, "Supervised variant-effect probes")
+    doc = _Chart(900, 649, "Supervised variant-effect probes")
     _heading(doc, "Supervised variant-effect probes", "Chromosome-disjoint linear probing across context lengths.")
     for task, title, left, ticks in [
         ("clinvar", "A  ClinVar coding AUROC", 78, [.54, .61, .68, .75, .82]),
@@ -1182,7 +1010,7 @@ def _generate_fig6_svg(logs_dir: Path, out_path: Path) -> list[Path]:
         distance = []
         for key, label, color in [
             ("proximal_le_4k", "Proximal (≤4 kb)", "#536472"),
-            ("medium_4k_to_16k", "Medium (4–16 kb)", TEAL),
+            ("medium_4k_to_16k", "Medium (4–16 kb)", ACCENT),
             ("distal_gt_16k", "Distal (>16 kb)", "#807249"),
         ]:
             points = [(math.log2(n), value) for n, rec in sorted(primary["eqtl"].items())
@@ -1195,10 +1023,26 @@ def _generate_fig6_svg(logs_dir: Path, out_path: Path) -> list[Path]:
     return [doc.save(out_path)]
 
 
-def make_svg_tables(logs_dir: Path, figures_dir: Path) -> list[Path]:
-    saved: list[Path] = []
+def _write_html_table(
+    path: Path, title: str, columns: list[str], rows: list[tuple[list[Any], bool]], note: str
+) -> Path:
+    headers = "".join(f'<th scope="col">{_esc(column)}</th>' for column in columns)
+    body = []
+    for (first, *values), highlight in rows:
+        name, detail = first if isinstance(first, tuple) else (first, "")
+        subtitle = f"<small>{_esc(detail)}</small>" if detail else ""
+        cells = "".join(f"<td>{_esc(value)}</td>" for value in values)
+        row_class = ' class="highlight"' if highlight else ""
+        body.append(f'<tr{row_class}><th scope="row">{_esc(name)}{subtitle}</th>{cells}</tr>')
+    markup = (
+        f"<header><h1>{_esc(title)}</h1></header>"
+        f"<table><thead><tr>{headers}</tr></thead><tbody>{''.join(body)}</tbody></table>"
+        f'<p class="table-note">{_esc(note)}</p>'
+    )
+    return _write_figure(path, title, (1040, 540), markup, prose=True)
 
-    # --- 1. table_overview.svg (Crisp 1040px benchmark overview) ---
+
+def _benchmark_table(logs_dir: Path, figures_dir: Path) -> Path:
     model_specs = [
         ("NTv2-50M", "Multi-sp. · 300B tok", "eval_sota_ntv2_50m_nt18.json", None, "eval_sota_ntv2_50m_vep.json", "eval_sota_ntv2_50m_vep_probe.json", False, False),
         ("DNABERT-2-117M", "Multi-sp. · 32.5B tok", "eval_sota_dnabert2_117m_nt18.json", None, "eval_sota_dnabert2_117m_vep.json", "eval_sota_dnabert2_117m_vep_probe.json", False, False),
@@ -1208,34 +1052,8 @@ def make_svg_tables(logs_dir: Path, figures_dir: Path) -> list[Path]:
         ("Chromis-60M-ext (2.70B)", "GRCh38 · 2.70B processed bp", "eval_60m_ext_nt18_lp.json", "eval_60m_ext_gb8_lp.json", None, "eval_60m_ext_vep_probe.json", True, True),
     ]
 
-    doc = _SvgDoc(1040, 526, "Chromis vs SOTA Benchmark Overview Table")
-    doc.text(28, 34, "Benchmark Overview: Chromis-60M / 60M-ext vs. Published DNA Models", size=17.2, weight="700", fill=MM["ink"])
-    doc.text(28, 56, "Auto-generated strictly from verified JSON logs in experiments/logs/*.json (— = not run under budget)", size=11.0, fill=MM["muted"])
-    doc.badge(28, 68, "0.00% NT/GB RC-Flip · 0.0 VEP RC-LLR · ClinVar 0.721 (+3.48 pp @ 32k)", size=9.8, h=24.0)
-
-    tx, ty, tw = 28, 104, 984
-    cols = [
-        ("Model", 218, "start"),
-        ("NT-18", 76, "middle"),
-        ("NT Flip", 76, "middle"),
-        ("GB-8", 72, "middle"),
-        ("VEP 32k", 78, "middle"),
-        ("|ΔLLR|", 70, "middle"),
-        ("eQTL 1k / 32k", 132, "middle"),
-        ("ClinVar 1k / 32k", 140, "middle"),
-        ("Probe Flip", 122, "middle"),
-    ]
-    doc.rect(tx, ty, tw, 40, rx=8, fill=MM["macro_bg"], stroke=MM["border"], sw=0.85)
-    cx = tx
-    for cname, cw, anchor in cols:
-        lx = cx + 14 if anchor == "start" else cx + cw / 2
-        doc.text(lx, ty + 24.5, cname, size=10.8, weight="700", fill=MM["ink_sub"], anchor=anchor)
-        cx += cw
-
-    ry = ty + 46
-    row_h = 48
-    hero_bottom = ry
-    for row_idx, (name, sub, nt_fn, gb_fn, vep_fn, pr_fn, is_hero, is_primary) in enumerate(model_specs):
+    table = []
+    for name, sub, nt_fn, gb_fn, vep_fn, pr_fn, is_hero, _ in model_specs:
         nt_log = _read_json(logs_dir / nt_fn) if nt_fn else None
         gb_log = _read_json(logs_dir / gb_fn) if gb_fn else None
         vep_log = _read_json(logs_dir / vep_fn) if vep_fn else None
@@ -1264,16 +1082,6 @@ def make_svg_tables(logs_dir: Path, figures_dir: Path) -> list[Path]:
         flips = [float(rec["rc_flip_rate"]) for mp in (eq, cv) for rec in mp.values() if not rec.get("oom") and rec.get("rc_flip_rate") is not None]
         pflip_s = f"{max(flips) * 100:.2f}%" if flips else "—"
 
-        cur_h = 52 if is_primary else row_h
-        if is_primary:
-            ry += 4
-            doc.rect(tx, ry, tw, cur_h, rx=9, fill=MM["hero_tint"], stroke=MM["hero_border"], sw=1.2)
-        elif is_hero:
-            ry += 4
-            doc.rect(tx, ry, tw, cur_h, rx=8, fill="#FFF8F8", stroke=MM["hero_border_soft"], sw=0.9)
-        elif row_idx < 3:
-            doc.line(tx + 8, ry + cur_h, tx + tw - 8, ry + cur_h, stroke=MM["grid"], sw=0.75)
-
         vals = [
             (name, sub),
             f"{nt_mcc:.3f}" if nt_mcc is not None else "—",
@@ -1285,30 +1093,17 @@ def make_svg_tables(logs_dir: Path, figures_dir: Path) -> list[Path]:
             _pair_str(cv),
             pflip_s,
         ]
-        cx = tx
-        for idx, ((_, cw, anchor), val) in enumerate(zip(cols, vals)):
-            if idx == 0:
-                doc.text(cx + 14, ry + (22 if is_primary else 20), val[0], size=11.0, weight="700" if is_hero else "600", fill=MM["hero_emph"] if is_hero else MM["ink"])
-                doc.text(cx + 14, ry + (39 if is_primary else 36), val[1], size=9.0, fill=MM["muted"])
-            else:
-                is_dash = val == "—"
-                is_fail = "MaxLen" in val or "OOM" in val
-                fill_c = MM["muted"] if is_dash else (MM["hero_emph"] if is_hero else (MM["slate3"] if is_fail else MM["ink_sub"]))
-                doc.text(cx + cw / 2, ry + cur_h * 0.58, val, size=10.8, weight="700" if is_primary else ("600" if is_hero else "500"), fill=fill_c, anchor="middle")
-            cx += cw
-        hero_bottom = ry + cur_h
-        ry += cur_h + 2
-
-    doc.text(
-        28,
-        hero_bottom + 26,
-        "†DNABERT-2 hits CUDA OOM on 32k eQTL. Chromis-60M-ext beats HyenaDNA on NT-18 (0.496 vs 0.495) and reaches 0.721 ClinVar AUROC (0.00–0.03% flip).",
-        size=9.5,
-        fill=MM["muted"],
+        table.append((vals, is_hero))
+    return _write_html_table(
+        figures_dir / "table_overview.html", "Downstream benchmark overview",
+        ["Model", "NT-18 MCC", "NT RC flips", "GB-8 acc.", "VEP 32k", "|ΔLLR|",
+         "eQTL 1k / 32k", "ClinVar 1k / 32k", "Probe RC flips"],
+        table,
+        "VEP and probe columns report AUROC. †DNABERT-2 ran out of GPU memory on the 32k eQTL task.",
     )
-    saved.append(doc.save(figures_dir / "table_overview.svg"))
 
-    # --- 2. table_ablation.svg (Crisp 1040px Phase 2 Six-Way Ablation & 131k Card) ---
+
+def _ablation_table(logs_dir: Path, figures_dir: Path) -> Path:
     cal = (_read_json(logs_dir / "train_phase2_calibration.json") or {}).get("probes") or {}
     eff = _parse_efficiency_log(_read_json(logs_dir / "bench_efficiency_gc.json") or {})
     abl_rows = [
@@ -1320,33 +1115,8 @@ def make_svg_tables(logs_dir: Path, figures_dir: Path) -> list[Path]:
         ("Ours", "Chromis (3:1 + Per-Layer PLE)", "deltakmer", "train_ablation_deltakmer.json", "eval_ablation_deltakmer_chr22.json", "eval_ablation_deltakmer_nt18.json", "ablation_deltakmer"),
     ]
 
-    doc2 = _SvgDoc(1040, 506, "Controlled Iso-Active Six-Way Ablation & 131k Scaling")
-    doc2.text(28, 34, "Controlled Iso-Active Ablation (21.3M Active, 0.82% Spread) & 131k bp Scaling", size=17.5, weight="700", fill=MM["ink"])
-    doc2.text(28, 56, "Locked 262.14M bp GRCh38 budget, identical chr22 test (314,749 tokens, sha256=eaa712d1), and L4 131k bp scaling", size=11.2, fill=MM["muted"])
-    doc2.badge(28, 68, "#1 Held-Out chr22 PPL (2.3378) · 4.92× Faster vs Transformer @ 131k", size=10.0, h=24.0)
-
-    cols2 = [
-        ("ID", 48, "middle"),
-        ("Architecture Variant", 256, "start"),
-        ("Active / PLE", 110, "middle"),
-        ("Val PPL", 84, "middle"),
-        ("chr22 PPL", 92, "middle"),
-        ("chr22 Acc", 88, "middle"),
-        ("NT-18 MCC", 96, "middle"),
-        ("4k kbp/s", 84, "middle"),
-        ("131k Thr / GB", 126, "middle"),
-    ]
-    doc2.rect(tx, ty, tw, 40, rx=8, fill=MM["macro_bg"], stroke=MM["border"], sw=0.85)
-    cx = tx
-    for cname, cw, anchor in cols2:
-        lx = cx + 10 if anchor == "start" else cx + cw / 2
-        doc2.text(lx, ty + 24.5, cname, size=10.6, weight="700", fill=MM["ink_sub"], anchor=anchor)
-        cx += cw
-
-    ry = ty + 46
-    row_h2 = 46
-    hero_bottom2 = ry
-    for row_idx, (rid, rname, var, tfn, cfn, nfn, ckey) in enumerate(abl_rows):
+    table = []
+    for rid, rname, var, tfn, cfn, nfn, ckey in abl_rows:
         is_hero = var == "deltakmer"
         tlog = _read_json(logs_dir / tfn) or {}
         clog = _extract_suite_metrics(_read_json(logs_dir / cfn), "mlm_test")
@@ -1367,13 +1137,6 @@ def make_svg_tables(logs_dir: Path, figures_dir: Path) -> list[Path]:
         else:
             e131_s = f"{_get_eff_kbp(e131):.2f} / {float(e131.get('peak_vram_gb') or e131.get('peak_memory_gb')):.2f}"
 
-        cur_h = 52 if is_hero else row_h2
-        if is_hero:
-            ry += 6
-            doc2.rect(tx, ry, tw, cur_h, rx=9, fill=MM["hero_tint"], stroke=MM["hero_border"], sw=1.2)
-        elif row_idx < len(abl_rows) - 2:
-            doc2.line(tx + 8, ry + cur_h, tx + tw - 8, ry + cur_h, stroke=MM["grid"], sw=0.75)
-
         vals2 = [
             rid,
             rname,
@@ -1385,30 +1148,18 @@ def make_svg_tables(logs_dir: Path, figures_dir: Path) -> list[Path]:
             f"{float(t4k):.2f}" if t4k is not None else "—",
             e131_s,
         ]
-        cx = tx
-        for idx, ((_, cw, anchor), val) in enumerate(zip(cols2, vals2)):
-            is_dash = val == "—"
-            lx = cx + 10 if anchor == "start" else cx + cw / 2
-            fill_c = MM["muted"] if is_dash else (MM["hero_emph"] if is_hero else (MM["hero_dark"] if val == "OOM" else MM["ink_sub"]))
-            doc2.text(lx, ry + cur_h * 0.58, val, size=11.0, weight="700" if (is_hero or idx == 0) else "500", fill=fill_c, anchor=anchor)
-            cx += cw
-        hero_bottom2 = ry + cur_h
-        ry += cur_h + 2
-
-    doc2.text(
-        28,
-        hero_bottom2 + 26,
-        "All 6 variants achieve 0.00% empirical NT-18 RC-flip and ≤2.4e-7 chr22 RC probability diff. Identical chr22 test resolves B2 val_batches=128 vs 32.",
-        size=9.8,
-        fill=MM["muted"],
+        table.append(([(vals2[1], vals2[0]), *vals2[2:]], is_hero))
+    return _write_html_table(
+        figures_dir / "table_ablation.html", "Matched architecture ablation",
+        ["Architecture", "Active / PLE", "Val PPL", "chr22 PPL", "chr22 acc.",
+         "NT-18 MCC", "4k kbp/s", "131k kbp/s / GB"],
+        table,
+        "The six variants share the 262.14M-base training budget and locked chr22 evaluation batches.",
     )
-    saved.append(doc2.save(figures_dir / "table_ablation.svg"))
-    return saved
 
 
-# =============================================================================
-# Auto-Generated LaTeX Table Macros (paper/generated_tables.tex)
-# =============================================================================
+def make_html_tables(logs_dir: Path, figures_dir: Path) -> list[Path]:
+    return [_benchmark_table(logs_dir, figures_dir), _ablation_table(logs_dir, figures_dir)]
 
 
 def _macro_cmd(name: str, value: str) -> str:
@@ -1884,14 +1635,20 @@ def generate_latex_tables(logs_dir: Path, out_path: Path) -> Path:
 
 
 def generate_html_preview(figures_dir: Path, out_path: Path) -> Path:
-    """Build a self-contained visual index for the current manuscript."""
-    figures = []
-    for svg in sorted(figures_dir.glob("fig[1-6]_*.svg")):
-        markup = svg.read_text(encoding="utf-8")
-        markup = markup.replace('id="mmArrow', f'id="{svg.stem}-mmArrow')
-        markup = markup.replace("url(#mmArrow", f"url(#{svg.stem}-mmArrow")
-        figures.append(f"<figure>{markup}</figure>")
-    body = "\n".join(figures)
+    """Build the gallery with links to the live HTML figures and print exports."""
+    items = []
+    for source in sorted(figures_dir.glob("*.html")):
+        relative = Path(os.path.relpath(source, out_path.parent))
+        label = source.stem.replace("_", " ").title()
+        items.append(
+            f'<article><h2>{_esc(label)}</h2>'
+            f'<a class="figure" href="{_esc(relative.as_posix())}">'
+            f'<img src="{_esc(relative.with_suffix(".png").as_posix())}" '
+            f'alt="{_esc(label)}" loading="lazy"></a>'
+            f'<div class="links"><a href="{_esc(relative.as_posix())}">HTML figure</a>'
+            f'<a href="{_esc(relative.with_suffix(".pdf").as_posix())}">PDF</a></div></article>'
+        )
+    body = "\n".join(items)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(
         f"""<!doctype html>
@@ -1899,19 +1656,26 @@ def generate_html_preview(figures_dir: Path, out_path: Path) -> Path:
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chromis | Manuscript figures</title>
+<title>Chromis | Figures and poster</title>
 <style>
-body {{ margin: 0; background: #edf3f2; color: #172d36; font: 1rem system-ui, sans-serif; }}
-main {{ max-width: 980px; margin: auto; padding: 1.5rem; }}
-header {{ margin-bottom: 2rem; }}
-a {{ color: #08665e; }}
-figure {{ margin: 0 0 1.5rem; padding: 1rem; background: white; border-radius: .5rem; }}
-svg {{ width: 100%; height: auto; display: block; }}
+* {{ box-sizing: border-box; }}
+body {{ margin: 0; background: #f3f4fb; color: #202747; font: 1rem Inter, system-ui, sans-serif; }}
+main {{ max-width: 1100px; margin: auto; padding: 36px 22px; }}
+header {{ border-bottom: 1px solid #d9dff1; padding-bottom: 22px; margin-bottom: 22px; }}
+h1 {{ margin: 0 0 14px; letter-spacing: -.04em; font-size: clamp(2rem, 6vw, 3.4rem); }}
+h2 {{ font-size: 17px; margin: 0; padding: 14px 16px 0; }}
+a {{ color: #4045a7; text-underline-offset: 3px; }}
+article {{ margin-bottom: 20px; background: white; border: 1px solid #dfe4f3; border-radius: 14px; }}
+.figure {{ display: block; padding: 10px; }}
+img {{ width: 100%; height: auto; display: block; }}
+.links, nav {{ display: flex; flex-wrap: wrap; gap: 18px; }}
+article .links {{ padding: 0 16px 14px; }}
 </style>
 </head>
 <body><main><header>
-<h1>Chromis manuscript figures</h1>
-<p><a href="main.pdf">Read the manuscript</a> · <a href="poster.pdf">Research poster</a></p>
+<h1>Chromis figures</h1>
+<nav><a href="main.pdf">Manuscript PDF</a> <a href="poster.html">HTML poster</a>
+<a href="poster.pdf">Poster PDF</a></nav>
 </header>{body}</main></body></html>
 """,
         encoding="utf-8",
@@ -1919,97 +1683,108 @@ svg {{ width: 100%; height: auto; display: block; }}
     return out_path
 
 
-def _export_figures(paths: list[Path], formats: list[str]) -> list[Path]:
-    """Render each vector original to PDF or PNG with librsvg."""
-    outputs = []
-    converter = shutil.which("rsvg-convert")
-    if not converter and formats:
-        raise SystemExit("Install librsvg's rsvg-convert, or run with --svg-only.")
-    for path in paths:
+def _render_page(browser: Any, source: Path, formats: list[str]) -> list[Path]:
+    """Render an HTML surface and check that its labels fit the print area."""
+    page = browser.new_page(viewport={"width": 1200, "height": 1400}, device_scale_factor=2)
+    try:
+        page.goto(source.resolve().as_uri(), wait_until="load")
+        page.evaluate("document.fonts.ready")
+        surface = page.locator("main.surface")
+        size = surface.bounding_box()
+        if size is None:
+            raise ValueError(f"No visible figure surface in {source}")
+        page.set_viewport_size({"width": math.ceil(size["width"]), "height": math.ceil(size["height"])})
+        clipped_labels = surface.evaluate(
+            """element => {
+                const bounds = element.getBoundingClientRect();
+                return [...element.querySelectorAll('.chart-label, h1, h2, p, td, th')]
+                    .filter(label => {
+                        const rect = label.getBoundingClientRect();
+                        return rect.right > bounds.right + 1 || rect.bottom > bounds.bottom + 1
+                            || rect.left < bounds.left - 1 || rect.top < bounds.top - 1;
+                    })
+                    .map(label => label.textContent);
+            }"""
+        )
+        if clipped_labels:
+            raise ValueError(f"Labels outside {source.name}: {clipped_labels}")
+        saved = []
         for fmt in formats:
-            target = path.with_suffix(f".{fmt}")
-            command = [converter, "-f", fmt, "-o", str(target), str(path)]
+            output = source.with_suffix(f".{fmt}")
             if fmt == "png":
-                command[1:1] = ["--zoom", "2"]
-            subprocess.run(command, check=True)
-            outputs.append(target)
-    return outputs
+                surface.screenshot(path=output)
+            else:
+                page.pdf(path=output, print_background=True, prefer_css_page_size=True)
+            saved.append(output)
+        return saved
+    finally:
+        page.close()
+
+
+def _export_figures(paths: list[Path], formats: list[str]) -> list[Path]:
+    """Render each HTML source to 2× PNG or print PDF using Chromium."""
+    if not paths or not formats:
+        return []
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError as error:
+        raise SystemExit("Install Playwright for PDF/PNG export, or use --html-only.") from error
+    chrome = shutil.which("google-chrome") or shutil.which("chromium")
+    exports = []
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=chrome)
+        try:
+            for source in paths:
+                exports.extend(_render_page(browser, source, formats))
+        finally:
+            browser.close()
+    return exports
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Generate Chromis figures, HTML preview, and LaTeX table macros."
-    )
-    parser.add_argument("--logs-dir", type=Path, default=DEFAULT_LOGS_DIR, help="Directory containing JSON logs")
-    parser.add_argument("--figures-dir", type=Path, default=DEFAULT_FIGURES_DIR, help="Output directory for figures")
-    parser.add_argument("--tables-out", type=Path, default=DEFAULT_TABLES_OUT, help="Output LaTeX macros file")
-    parser.add_argument("--html-out", type=Path, default=DEFAULT_HTML_OUT, help="Output standalone HTML preview path")
-    parser.add_argument("--formats", nargs="+", choices=["pdf", "png", "svg"], default=["pdf", "png", "svg"], help="Export formats")
-    parser.add_argument("--svg-only", action="store_true", help="Force zero-dependency pure-Python SVG output for all figures")
-    parser.add_argument("--svg-tables", action="store_true", help="Generate summary charts and tables")
-    parser.add_argument("--html", action="store_true", help="Generate the HTML figure preview (paper/preview.html)")
-    parser.add_argument("--tables", action="store_true", help="Auto-generate paper/generated_tables.tex only")
-    parser.add_argument(
-        "--only",
-        nargs="*",
-        choices=["fig1", "fig2", "fig3", "fig4", "fig5", "fig6", "svg_tables", "html", "tables"],
-        default=None,
-        help="Optionally generate only selected artifacts",
-    )
+    parser = argparse.ArgumentParser(description="Build Chromis HTML figures and PDF/PNG exports.")
+    parser.add_argument("--logs-dir", type=Path, default=DEFAULT_LOGS_DIR)
+    parser.add_argument("--figures-dir", type=Path, default=DEFAULT_FIGURES_DIR)
+    parser.add_argument("--tables-out", type=Path, default=DEFAULT_TABLES_OUT)
+    parser.add_argument("--html-out", type=Path, default=DEFAULT_HTML_OUT)
+    parser.add_argument("--formats", nargs="+", choices=["pdf", "png"], default=["pdf", "png"])
+    parser.add_argument("--html-only", action="store_true", help="Skip Chromium PDF and PNG exports")
+    parser.add_argument("--html", action="store_true", help="Generate the HTML gallery")
+    parser.add_argument("--tables", action="store_true", help="Generate LaTeX table macros")
+    plots = {
+        "fig2": (_generate_fig2_html, "fig2_pretraining_curves"),
+        "fig3": (_generate_fig3_html, "fig3_efficiency_scaling"),
+        "fig4": (_generate_fig4_html, "fig4_downstream_benchmarks"),
+        "fig5": (_generate_fig5_html, "fig5_rc_ple_motifs"),
+        "fig6": (_generate_fig6_html, "fig6_vep_probe"),
+    }
+    all_targets = ["fig1", *plots, "summary_tables", "poster", "html", "tables"]
+    parser.add_argument("--only", nargs="+", choices=all_targets)
     args = parser.parse_args()
-
+    targets = set(args.only or all_targets)
     if args.tables:
         targets = {"tables"}
-    elif args.only:
-        targets = set(args.only)
-    elif args.svg_only or args.svg_tables or args.html:
-        targets = set()
-        if args.svg_only:
-            targets |= {"fig1", "fig2", "fig3", "fig4", "fig5", "fig6"}
-        if args.svg_tables:
-            targets.add("svg_tables")
-        if args.html:
-            targets.add("html")
-    else:
-        targets = {"fig1", "fig2", "fig3", "fig4", "fig5", "fig6", "svg_tables", "html", "tables"}
+    elif args.html:
+        targets = {"html"}
 
     figures = []
     if "fig1" in targets:
-        figures.append(_generate_fig1_svg(args.figures_dir / "fig1_architecture.svg"))
-    plots = {
-        "fig2": (_generate_fig2_svg, "fig2_pretraining_curves"),
-        "fig3": (_generate_fig3_svg, "fig3_efficiency_scaling"),
-        "fig4": (_generate_fig4_svg, "fig4_downstream_benchmarks"),
-        "fig5": (_generate_fig5_svg, "fig5_rc_ple_motifs"),
-        "fig6": (_generate_fig6_svg, "fig6_vep_probe"),
-    }
+        figures.append(_generate_fig1_html(args.figures_dir / "fig1_architecture.html"))
     for name, (generate, filename) in plots.items():
         if name in targets:
-            figures.extend(generate(args.logs_dir, args.figures_dir / f"{filename}.svg"))
-    if "svg_tables" in targets:
-        figures.extend(make_svg_tables(args.logs_dir, args.figures_dir))
-    formats = [] if args.svg_only else [fmt for fmt in args.formats if fmt != "svg"]
-    generated = figures + _export_figures(figures, formats)
+            figures.extend(generate(args.logs_dir, args.figures_dir / f"{filename}.html"))
+    if "summary_tables" in targets:
+        figures.extend(make_html_tables(args.logs_dir, args.figures_dir))
+
+    poster = REPO_ROOT / "paper" / "poster.html"
+    renderables = figures + ([poster] if "poster" in targets else [])
+    generated = figures + _export_figures(renderables, [] if args.html_only else args.formats)
     if "html" in targets:
         generated.append(generate_html_preview(args.figures_dir, args.html_out))
     if "tables" in targets:
         generated.append(generate_latex_tables(args.logs_dir, args.tables_out))
-
-    all_qa_issues: list[str] = []
-    for p in generated:
-        print(f"[make_figures] Wrote {p}")
-        if p.suffix.lower() == ".svg":
-            errs = qa_svg_file(p)
-            if errs:
-                print(f"[make_figures] QA FAIL {p.name}: {len(errs)} issue(s)")
-                for e in errs[:12]:
-                    print(f"    - {e}")
-                all_qa_issues.extend([f"{p.name}: {e}" for e in errs])
-            else:
-                print(f"[make_figures] QA PASS {p.name}: 0 geometry defects")
-
-    if all_qa_issues:
-        raise SystemExit(f"[make_figures] SVG QA FAILED with {len(all_qa_issues)} total defect(s).")
+    for path in generated:
+        print(f"[make_figures] Wrote {path}")
 
 
 if __name__ == "__main__":

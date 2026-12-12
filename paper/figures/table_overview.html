@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Downstream benchmark overview</title>
+<style>@page { size: 1040px 543px; margin: 0; }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  color: #202747; font-family: Lato, "DejaVu Sans", sans-serif;
+  font-variant-numeric: tabular-nums; print-color-adjust: exact;
+}
+@media print { main.surface { break-inside: avoid; } }
+main.surface {
+  width: var(--width); min-height: var(--height);
+  position: relative; overflow: hidden; background: #fff;
+}
+.surface.prose { padding: 26px 32px; }
+.prose header { margin-bottom: 19px; }
+.prose h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: -.03em; }
+.prose p { margin: 0; color: #525e75; font-size: 14px; line-height: 1.55; }
+.table-note { padding-top: 13px; }
+.chart-label { position: absolute; white-space: nowrap; line-height: 1; }
+.chart-mark { position: absolute; }
+table { width: 100%; border-collapse: collapse; table-layout: auto; font-size: 12px; }
+thead { background: #edf0fc; color: #353f70; }
+th, td { padding: 12px 8px; text-align: right; vertical-align: middle; }
+th:first-child, td:first-child { text-align: left; }
+tbody tr { border-bottom: 1px solid #e6e9f2; }
+tbody tr.highlight { background: #f0f1ff; color: #3334a7; font-weight: 650; }
+tbody th { font-weight: 650; }
+tbody th small { display: block; margin-top: 3px; font-weight: 400; color: #525e75; }
+.arch {
+  display: grid; grid-template-columns: .85fr 1.9fr .9fr;
+  gap: 18px; align-items: stretch;
+}
+.arch section { border: 1px solid #dce1f1; border-radius: 14px; padding: 17px; }
+.arch h2 { margin: 0 0 12px; font-size: 16px; }
+.arch span { display: block; padding: 8px 0; font-size: 13px; }
+.arch .mix { background: #f2f3ff; border-color: #dcdfff; }
+.layers { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 10px; }
+.layers b {
+  background: #fff; border: 1px solid #dce1f1; border-radius: 7px;
+  font-size: 12px; padding: 9px 4px; text-align: center;
+}
+.layers .sparse { background: #4649bb; border-color: #4649bb; color: #fff; }
+</style>
+</head>
+<body>
+<main class="surface prose" aria-label="Downstream benchmark overview"
+      style="--width:1040px;--height:540px"><header><h1>Downstream benchmark overview</h1></header><table><thead><tr><th scope="col">Model</th><th scope="col">NT-18 MCC</th><th scope="col">NT RC flips</th><th scope="col">GB-8 acc.</th><th scope="col">VEP 32k</th><th scope="col">|ΔLLR|</th><th scope="col">eQTL 1k / 32k</th><th scope="col">ClinVar 1k / 32k</th><th scope="col">Probe RC flips</th></tr></thead><tbody><tr><th scope="row">NTv2-50M<small>Multi-sp. · 300B tok</small></th><td>0.504</td><td>20.95%</td><td>—</td><td>MaxLen</td><td>5.278</td><td>0.684 / MaxLen</td><td>0.610 / MaxLen</td><td>42.23%</td></tr><tr><th scope="row">DNABERT-2-117M<small>Multi-sp. · 32.5B tok</small></th><td>0.518</td><td>15.90%</td><td>—</td><td>0.476†</td><td>23.538</td><td>0.681 / OOM</td><td>0.659 / 0.590</td><td>41.80%</td></tr><tr><th scope="row">HyenaDNA-32k<small>Human · 1-bp conv</small></th><td>0.495</td><td>19.13%</td><td>—</td><td>0.510</td><td>7.029</td><td>0.696 / 0.679</td><td>0.560 / 0.596</td><td>45.67%</td></tr><tr><th scope="row">Caduceus-PS-131k<small>Human · 35B · Bi-Mamba</small></th><td>0.523</td><td>0.38%</td><td>—</td><td>0.517</td><td>0.125</td><td>0.697 / 0.699</td><td>0.782 / 0.793</td><td>3.83%</td></tr><tr class="highlight"><th scope="row">Chromis-60M (1.13B)<small>GRCh38 · 3:1+PLE</small></th><td>0.493</td><td>0.00%</td><td>77.45%</td><td>0.523</td><td>0.0</td><td>0.694 / 0.685</td><td>0.654 / 0.663</td><td>0.03%</td></tr><tr class="highlight"><th scope="row">Chromis-60M-ext (2.70B)<small>GRCh38 · 2.70B processed bp</small></th><td>0.496</td><td>0.00%</td><td>77.64%</td><td>—</td><td>—</td><td>0.663 / 0.675</td><td>0.687 / 0.721</td><td>0.03%</td></tr></tbody></table><p class="table-note">VEP and probe columns report AUROC. †DNABERT-2 ran out of GPU memory on the 32k eQTL task.</p></main>
+</body>
+</html>

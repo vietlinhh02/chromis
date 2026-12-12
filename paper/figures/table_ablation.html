@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matched architecture ablation</title>
+<style>@page { size: 1040px 543px; margin: 0; }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  color: #202747; font-family: Lato, "DejaVu Sans", sans-serif;
+  font-variant-numeric: tabular-nums; print-color-adjust: exact;
+}
+@media print { main.surface { break-inside: avoid; } }
+main.surface {
+  width: var(--width); min-height: var(--height);
+  position: relative; overflow: hidden; background: #fff;
+}
+.surface.prose { padding: 26px 32px; }
+.prose header { margin-bottom: 19px; }
+.prose h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: -.03em; }
+.prose p { margin: 0; color: #525e75; font-size: 14px; line-height: 1.55; }
+.table-note { padding-top: 13px; }
+.chart-label { position: absolute; white-space: nowrap; line-height: 1; }
+.chart-mark { position: absolute; }
+table { width: 100%; border-collapse: collapse; table-layout: auto; font-size: 12px; }
+thead { background: #edf0fc; color: #353f70; }
+th, td { padding: 12px 8px; text-align: right; vertical-align: middle; }
+th:first-child, td:first-child { text-align: left; }
+tbody tr { border-bottom: 1px solid #e6e9f2; }
+tbody tr.highlight { background: #f0f1ff; color: #3334a7; font-weight: 650; }
+tbody th { font-weight: 650; }
+tbody th small { display: block; margin-top: 3px; font-weight: 400; color: #525e75; }
+.arch {
+  display: grid; grid-template-columns: .85fr 1.9fr .9fr;
+  gap: 18px; align-items: stretch;
+}
+.arch section { border: 1px solid #dce1f1; border-radius: 14px; padding: 17px; }
+.arch h2 { margin: 0 0 12px; font-size: 16px; }
+.arch span { display: block; padding: 8px 0; font-size: 13px; }
+.arch .mix { background: #f2f3ff; border-color: #dcdfff; }
+.layers { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 10px; }
+.layers b {
+  background: #fff; border: 1px solid #dce1f1; border-radius: 7px;
+  font-size: 12px; padding: 9px 4px; text-align: center;
+}
+.layers .sparse { background: #4649bb; border-color: #4649bb; color: #fff; }
+</style>
+</head>
+<body>
+<main class="surface prose" aria-label="Matched architecture ablation"
+      style="--width:1040px;--height:540px"><header><h1>Matched architecture ablation</h1></header><table><thead><tr><th scope="col">Architecture</th><th scope="col">Active / PLE</th><th scope="col">Val PPL</th><th scope="col">chr22 PPL</th><th scope="col">chr22 acc.</th><th scope="col">NT-18 MCC</th><th scope="col">4k kbp/s</th><th scope="col">131k kbp/s / GB</th></tr></thead><tbody><tr><th scope="row">Dense-BiTransformer<small>B1</small></th><td>21.24M / 0</td><td>2.8720</td><td>2.4432</td><td>62.49%</td><td>0.4736</td><td>25.98</td><td>3.30 / 8.45</td></tr><tr><th scope="row">Bi-SSM (Caduceus-like)<small>B2</small></th><td>21.38M / 0</td><td>2.8064</td><td>2.3510</td><td>64.38%</td><td>0.4853</td><td>5.47</td><td>OOM</td></tr><tr><th scope="row">Pure-BiDeltaNet<small>B3</small></th><td>21.42M / 0</td><td>2.8199</td><td>2.3591</td><td>64.20%</td><td>0.4750</td><td>20.24</td><td>16.41 / 11.26</td></tr><tr><th scope="row">Hybrid-BiDeltaNet-SA (3:1)<small>B4</small></th><td>21.37M / 0</td><td>2.8182</td><td>2.3591</td><td>64.17%</td><td>0.4809</td><td>20.01</td><td>17.39 / 11.14</td></tr><tr><th scope="row">Chromis (Input-Only PLE)<small>B4+</small></th><td>21.37M / 0.57M</td><td>2.8210</td><td>2.3563</td><td>64.24%</td><td>0.4818</td><td>19.89</td><td>—</td></tr><tr class="highlight"><th scope="row">Chromis (3:1 + Per-Layer PLE)<small>Ours</small></th><td>21.37M / 6.79M</td><td>2.8169</td><td>2.3378</td><td>64.59%</td><td>0.4776</td><td>18.83</td><td>16.25 / 11.86</td></tr></tbody></table><p class="table-note">The six variants share the 262.14M-base training budget and locked chr22 evaluation batches.</p></main>
+</body>
+</html>

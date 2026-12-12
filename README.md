@@ -4,7 +4,7 @@ Chromis is a bidirectional DNA sequence model for studying long-range context in
 human reference genome. It processes one base per token and uses a paired-strand
 architecture to preserve reverse-complement (RC) symmetry.
 
-[Manuscript](paper/main.pdf) · [Research poster](paper/poster.pdf) · [Figure preview](paper/preview.html) ·
+[Manuscript](paper/main.pdf) · [Research poster](paper/poster.html) · [Figure preview](paper/preview.html) ·
 [Results and protocols](experiments/RESULTS.md) · [Run artifacts](experiments/logs) ·
 [Compute collaboration](#compute-collaboration)
 
@@ -73,8 +73,9 @@ uv pip install -e '.[gpu]'
 - **Artifacts.** Rebuild table macros with `python scripts/make_figures.py --tables`
   in the evaluation environment. The [manuscript source](paper/main.tex) uses the
   generated macros, [figures](paper/figures), and [bibliography](paper/references.bib).
-  Run `python scripts/make_figures.py` with `rsvg-convert` installed to rebuild vector PDF,
-  SVG, and PNG exports. Use `--svg-only` to regenerate just the six SVG figures.
+  The figures and [poster](paper/poster.html) use editable HTML/CSS. To rebuild PNG
+  and PDF exports, run `python scripts/make_figures.py` in an environment with Playwright
+  and Chromium. Use `--html-only` to regenerate the figure sources without a browser.
   Checkpoint weights and raw GRCh38 files are outside this repository.
 
 ## Compute collaboration
