@@ -1,0 +1,37 @@
+:root {
+  --ink: #15294d;
+  --copy: #213757;
+  --muted: #435a7b;
+  --blue: #1768d2;
+  --coral: #e25d33;
+  --teal: #16917d;
+  --rule: #bfd3e8;
+  --rule-soft: #d2e0ee;
+  --strip: #e9f4ff;
+  --highlight: #d8edff;
+  --paper: #f5f8ff;
+  --wash: linear-gradient(180deg, #ebf5ff 0%, #f1f7ff 34%, #f5f8ff 36%, #f5f8ff 100%);
+  font-family: "Google Sans", "DejaVu Sans", sans-serif;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  print-color-adjust: exact;
+}
+
+* { box-sizing: border-box; }
+a { color: var(--blue); text-underline-offset: .18em; }
+.kicker {
+  display: flex;
+  align-items: center;
+  gap: .65em;
+  color: var(--blue);
+  font-weight: 700;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+.kicker::before { content: ""; width: 1.9em; height: .15em; background: #ff8059; }
+.section-tag {
+  color: var(--blue);
+  font-weight: 700;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}

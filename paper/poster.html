@@ -3,115 +3,193 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chromis · Research poster and compute partnership</title>
+<title>Chromis · A0 research poster and compute partnership</title>
+<link rel="stylesheet" href="research-template.css">
 <style>
-@page { size: 1080px 1350px; margin: 0; }
-* { box-sizing: border-box; }
-html, body { margin: 0; }
-body {
-  color: #202747; font-family: Lato, "DejaVu Sans", sans-serif;
-  background: #eaedf8; print-color-adjust: exact;
-}
+@page { size: 841mm 1189mm; margin: 0; }
+html, body { margin: 0; background: var(--paper); }
 .surface {
-  width: 1080px; height: 1350px; margin: 0 auto; padding: 52px 58px 48px;
-  display: grid; grid-template-rows: auto auto auto 1fr auto; gap: 27px;
-  background: #fff; overflow: hidden;
+  width: 1080px; height: 1527px; padding: 48px 54px 42px;
+  margin: 0 auto; display: flex; flex-direction: column;
+  justify-content: space-between; gap: 24px; background: var(--wash);
 }
-h1, h2, p { margin: 0; }
-h2 { font-size: 25px; letter-spacing: -.025em; }
-.hero {
-  min-height: 326px; border-radius: 25px; padding: 34px 38px;
-  display: grid; grid-template-columns: minmax(0, 1fr) 245px;
-  align-items: center; gap: 20px; color: #fff;
-  background: linear-gradient(130deg, #252969, #4547a9);
+@media print {
+  main.surface { margin: 0; zoom: 2.94; break-inside: avoid; }
 }
-.hero small { font-size: 20px; color: #d5dbff; font-weight: 650; }
-.hero h1 {
-  font: 900 116px/.96 Lato, "DejaVu Sans", sans-serif;
-  letter-spacing: -.075em; margin: 14px 0 16px;
+h1, h2, h3, p { margin: 0; }
+h2 { font-size: 28px; line-height: 1.12; letter-spacing: -.015em; margin: 7px 0 14px; }
+h3 { font-size: 19px; letter-spacing: -.01em; }
+p, .methods li { color: var(--copy); font-size: 18px; line-height: 1.42; }
+.kicker, .section-tag { font-size: 15px; }
+.header {
+  display: grid; grid-template-columns: 1fr 225px; gap: 29px; align-items: center;
 }
-.hero p { font-size: 28px; line-height: 1.2; font-weight: 620; }
-.hero .team { margin-top: 15px; color: #d5dbff; font-size: 17px; font-weight: 500; }
-.tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px; }
-.tiles span {
-  display: grid; place-items: center; aspect-ratio: 1; border-radius: 17px;
-  border: 1px solid #ffffff35; background: #ffffff13;
-  color: #edf0ff; font-size: 48px; font-weight: 720;
+.header h1 {
+  margin: 15px 0 15px; font-size: 56px; line-height: 1.04;
+  letter-spacing: -.035em; font-weight: 700;
 }
-.tiles span:nth-child(2), .tiles span:nth-child(3) { background: #eef0ff; color: #393ba0; }
-.module {
-  display: grid; grid-template-columns: 1fr 1.4fr 1.1fr; gap: 22px;
-  padding: 19px 22px; border: 1px solid #dce1f2; border-radius: 14px;
+.title-accent { color: var(--blue); }
+.authors { font-size: 20px; font-weight: 700; }
+.affiliation { margin-top: 4px; color: var(--muted); font-size: 15px; }
+.strands {
+  position: relative; display: grid; align-content: center; gap: 42px;
+  height: 203px; padding: 17px; border: 1px solid var(--rule);
+  background: #f7fbff; border-radius: 6px;
 }
-.module div + div { border-left: 1px solid #dce1f2; padding-left: 17px; }
-.module b { font-size: 20px; }
-.module span { display: block; font-size: 18px; color: #525e75; line-height: 1.35; margin-top: 7px; }
-.evidence { display: grid; gap: 13px; }
-.metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; }
-.metric { border: 1px solid #dbe1f2; border-radius: 14px; padding: 17px 19px; min-height: 131px; }
-.metric strong { display: block; color: #4245b3; font-size: 45px; font-weight: 780; letter-spacing: -.05em; }
-.metric b { display: block; font-size: 19px; margin: 2px 0 8px; }
-.metric span, .note { color: #525e75; font-size: 16px; line-height: 1.35; }
-.ask {
-  align-self: stretch; border-radius: 20px; background: #eef0ff; border: 1px solid #dce0ff;
-  padding: 28px 30px; display: grid; gap: 12px; align-content: center;
+.strands::before {
+  content: ""; position: absolute; top: 81px; bottom: 81px; left: 19px; right: 19px;
+  background: repeating-linear-gradient(90deg, transparent 0 21px, #a5c8ea 21px 23px, transparent 23px 47px);
 }
-.ask h2 { font-size: 34px; color: #292b80; }
-.ask p, .ask li { font-size: 23px; line-height: 1.42; }
-.ask ul { margin: 2px 0 3px; padding-left: 26px; display: grid; gap: 4px; }
-.ask a {
-  justify-self: start; font-size: 18px; font-weight: 700; padding: 9px 15px;
-  border-radius: 7px; background: #4346ae; color: white; text-decoration: none;
+.strand-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; z-index: 1; }
+.strand-row span {
+  display: grid; place-items: center; border: 1px solid var(--rule);
+  height: 41px; background: var(--highlight); color: var(--blue);
+  font-size: 25px; font-weight: 700;
 }
-footer {
-  padding-top: 12px; border-top: 1px solid #dce1f2;
-  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+.strand-row:last-of-type span { background: #fff2ec; border-color: #efc7b6; color: var(--coral); }
+.strand-caption { position: absolute; left: 17px; bottom: 9px; color: var(--muted); font-size: 12px; }
+.kpi-box {
+  padding: 19px 23px 21px; background: var(--strip);
+  border-top: 2px solid #8ab2db; border-bottom: 1px solid #b9d2ea;
 }
-footer a { color: #3438a0; font-size: 19px; font-weight: 700; text-underline-offset: 4px; }
-footer span { color: #525e75; font-size: 15px; }
+.kpi-box h2 { margin: 0 0 16px; font-size: 24px; }
+.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 17px; }
+.kpi { border-left: 1px solid var(--rule); padding-left: 22px; }
+.kpi:first-child { border-left: 0; padding-left: 0; }
+.kpi strong { display: block; font-size: 43px; line-height: 1; letter-spacing: -.025em; }
+.kpi b { display: block; font-size: 17px; margin: 7px 0 4px; }
+.kpi span { font-size: 15px; color: var(--muted); }
+.kpi:nth-child(1) strong { color: var(--blue); }
+.kpi:nth-child(2) strong { color: var(--coral); }
+.kpi:nth-child(3) strong { color: var(--teal); }
+.section-row {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 27px;
+  border-top: 1px solid var(--rule); padding-top: 20px;
+}
+.col-right { border-left: 1px solid var(--rule-soft); padding-left: 27px; }
+.methods { list-style: none; padding: 0; margin: 0; }
+.methods li {
+  display: grid; grid-template-columns: 118px 1fr; gap: 10px;
+  padding: 8px 0; border-bottom: 1px solid var(--rule-soft);
+}
+.methods li:first-child { padding-top: 0; }
+.methods li:last-child { border-bottom: 0; }
+.methods b { color: var(--blue); }
+.split-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; margin-top: 17px; }
+.split-stats div { border-top: 1px solid var(--rule); padding-top: 8px; }
+.split-stats strong { display: block; color: var(--blue); font-size: 24px; }
+.split-stats span { color: var(--muted); font-size: 13px; }
+.results { border-top: 1px solid var(--rule); padding-top: 20px; }
+.results-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 29px; align-items: start; }
+table { width: 100%; border-collapse: collapse; font-size: 16px; }
+th, td { border-bottom: 1px solid var(--rule-soft); text-align: right; padding: 9px 8px; }
+thead th { color: var(--muted); padding-top: 0; }
+tr > :first-child { text-align: left; padding-left: 0; }
+td.best { color: #104e9d; font-weight: 700; background: var(--highlight); }
+.note { color: var(--muted); font-size: 14px; margin-top: 9px; }
+.bar-row {
+  display: grid; grid-template-columns: 76px 1fr 48px; gap: 9px;
+  align-items: center; margin-top: 13px; font-size: 15px;
+}
+.bar-row span:last-child { text-align: right; }
+.track { background: #dce8f5; height: 13px; }
+.track span { display: block; height: 100%; width: var(--value); background: var(--blue); }
+.bar-row.baseline .track span { background: #93a9c5; }
+.takeaway { color: var(--blue); font-weight: 700; }
+.footer {
+  border-top: 1px solid var(--rule); padding-top: 13px;
+  display: flex; justify-content: space-between; gap: 18px;
+  font-size: 15px; color: var(--muted);
+}
 </style>
 </head>
 <body>
-<main class="surface" aria-label="Chromis research and compute partnership poster">
-  <header class="hero">
+<main class="surface" aria-label="Chromis research poster">
+  <header class="header">
     <div>
-      <small>Human reference genomics</small>
-      <h1>Chromis</h1>
-      <p>Long-context DNA modeling with reverse-complement symmetry</p>
-      <p class="team">Chromis Research Team</p>
+      <div class="kicker">Human reference genomics</div>
+      <h1>Chromis<span class="title-accent"> for long-context<br>DNA modeling</span></h1>
+      <p class="authors">Chromis Research Team</p>
+      <p class="affiliation">Single-base resolution and reverse-complement symmetry</p>
     </div>
-    <div class="tiles" aria-hidden="true"><span>A</span><span>T</span><span>C</span><span>G</span></div>
+    <div class="strands" aria-label="Illustration of complementary DNA bases">
+      <div class="strand-row"><span>A</span><span>C</span><span>G</span><span>T</span></div>
+      <div class="strand-row"><span>T</span><span>G</span><span>C</span><span>A</span></div>
+      <span class="strand-caption">Paired DNA strands</span>
+    </div>
   </header>
 
-  <section class="module" aria-label="Model design">
-    <div><b>Paired strands</b><span>One base per token</span></div>
-    <div><b>3:1 hybrid backbone</b><span>Gated DeltaNet with sparse attention</span></div>
-    <div><b>Local sequence features</b><span>3-mer and 6-mer embeddings</span></div>
-  </section>
-
-  <section class="evidence">
-    <h2>Measured results</h2>
-    <div class="metrics">
-      <div class="metric"><strong>2.3378</strong><b>Held-out chr22 perplexity</b><span>Lowest of six variants at 4 kbp</span></div>
-      <div class="metric"><strong>0.8240</strong><b>NT-18 probe AUROC</b><span>After 2.70B processed bases</span></div>
-      <div class="metric"><strong>4.92×</strong><b>Throughput vs. dense</b><span>131 kbp, NVIDIA L4, ablation family</span></div>
+  <section class="kpi-box" aria-label="Measured results">
+    <h2>Held-out prediction and long-context throughput</h2>
+    <div class="kpis">
+      <div class="kpi"><strong>2.3378</strong><b>chr22 perplexity</b><span>Lowest of six variants at 4 kbp</span></div>
+      <div class="kpi"><strong>0.8240</strong><b>NT-18 probe AUROC</b><span>After 2.70B processed bases</span></div>
+      <div class="kpi"><strong>4.92×</strong><b>Throughput vs. dense</b><span>At 131 kbp on NVIDIA L4</span></div>
     </div>
-    <p class="note">Across the 131-kbp benchmark, peak memory was 11.86 GB for Chromis and 8.45 GB for dense attention.</p>
   </section>
 
-  <section class="ask">
-    <h2>Compute partnership for the next scale</h2>
-    <p>We’re seeking GPU credits, cluster access, or a research collaboration.</p>
-    <ul>
-      <li>Calibrate and evaluate a ~100M-active model on human reference DNA.</li>
-      <li>Compare with existing 60M checkpoints and complete the GB-8 fine-tuning suite.</li>
-    </ul>
-    <a href="https://github.com/vietlinhh02">Contact the project maintainer</a>
+  <section class="section-row">
+    <div>
+      <div class="section-tag">Study design</div>
+      <h2>Human reference genome</h2>
+      <p>We evaluate masked-base prediction on held-out GRCh38 chromosome 22, plus frozen probes for downstream comparisons.</p>
+      <div class="split-stats">
+        <div><strong>6</strong><span>Architecture variants</span></div>
+        <div><strong>32 kbp</strong><span>Longest pretraining context</span></div>
+        <div><strong>18</strong><span>NT-18 probe tasks</span></div>
+      </div>
+    </div>
+    <div class="col-right">
+      <div class="section-tag">Architecture</div>
+      <h2>One base per token</h2>
+      <ul class="methods">
+        <li><b>Paired strands</b><span>Shared parameters tie forward and reverse-complement inputs.</span></li>
+        <li><b>Hybrid mixer</b><span>Three bidirectional Gated DeltaNet layers per sparse attention layer.</span></li>
+        <li><b>Local features</b><span>3-mer and 6-mer embeddings enter each layer.</span></li>
+      </ul>
+    </div>
   </section>
 
-  <footer>
+  <section class="results">
+    <div class="section-tag">Results</div>
+    <h2>More pretraining lowers held-out perplexity</h2>
+    <div class="results-grid">
+      <div>
+        <table>
+          <thead><tr><th scope="col">Processed bases</th><th scope="col">chr22 PPL</th><th scope="col">NT-18 AUROC</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">1.13B</th><td>2.5632</td><td>0.8197</td></tr>
+            <tr><th scope="row">2.70B</th><td class="best">2.4407</td><td class="best">0.8240</td></tr>
+          </tbody>
+        </table>
+        <p class="note">Perplexity uses matched 32,768-bp test batches. NT-18 classifiers are frozen linear probes.</p>
+      </div>
+      <div>
+        <h3>131-kbp training throughput</h3>
+        <p class="note">NVIDIA L4 · kbp/s · ablation model family</p>
+        <div class="bar-row"><b>Chromis</b><div class="track"><span style="--value:100%"></span></div><span>16.25</span></div>
+        <div class="bar-row baseline"><b>Dense</b><div class="track"><span style="--value:20.31%"></span></div><span>3.30</span></div>
+        <p class="note">Peak GPU memory was 11.86 GB for Chromis and 8.45 GB for dense attention.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section-row">
+    <div>
+      <div class="section-tag">Takeaway</div>
+      <h2>Modeling at single-base resolution</h2>
+      <p>The extended checkpoint showed <span class="takeaway">zero observed RC label flips</span> on the NT-18 and GB-8 frozen probes.</p>
+    </div>
+    <div class="col-right">
+      <div class="section-tag">Compute partnership</div>
+      <h2>Test the next model scale</h2>
+      <p>We seek GPU credits or cluster time for a proposed ~100M-active model and a controlled comparison against the 60M family.</p>
+    </div>
+  </section>
+
+  <footer class="footer">
     <a href="https://github.com/vietlinhh02/chromis">github.com/vietlinhh02/chromis</a>
-    <span>Manuscript, figures, and run logs</span>
+    <a href="https://github.com/vietlinhh02">Contact the maintainer for compute collaboration</a>
   </footer>
 </main>
 </body>

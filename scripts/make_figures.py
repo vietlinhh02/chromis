@@ -18,6 +18,7 @@ DEFAULT_LOGS_DIR = REPO_ROOT / "experiments" / "logs"
 DEFAULT_FIGURES_DIR = REPO_ROOT / "paper" / "figures"
 DEFAULT_TABLES_OUT = REPO_ROOT / "paper" / "generated_tables.tex"
 DEFAULT_HTML_OUT = REPO_ROOT / "paper" / "preview.html"
+RESEARCH_STYLE = REPO_ROOT / "paper" / "research-template.css"
 
 # =============================================================================
 # Figure palette
@@ -446,46 +447,48 @@ def _get_eff_kbp(rec: dict[str, Any]) -> float | None:
 
 
 _FIGURE_CSS = """
-* { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
-body {
-  color: #202747; font-family: Lato, "DejaVu Sans", sans-serif;
-  font-variant-numeric: tabular-nums; print-color-adjust: exact;
-}
 @media print { main.surface { break-inside: avoid; } }
 main.surface {
   width: var(--width); min-height: var(--height);
-  position: relative; overflow: hidden; background: #fff;
+  position: relative; overflow: hidden; background: var(--wash);
 }
 .surface.prose { padding: 26px 32px; }
-.prose header { margin-bottom: 19px; }
-.prose h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: -.03em; }
-.prose p { margin: 0; color: #525e75; font-size: 14px; line-height: 1.55; }
+.prose header { margin-bottom: 19px; border-bottom: 1px solid var(--rule); padding-bottom: 14px; }
+.prose h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: -.02em; color: var(--ink); }
+.prose p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.chart-heading {
+  position: absolute; inset: 14px 24px auto; height: 60px;
+  border-bottom: 1px solid var(--rule);
+}
+.chart-heading h1 { font-size: 24px; margin: 0 0 5px; letter-spacing: -.02em; }
+.chart-heading p { margin: 0; font-size: 14px; color: var(--muted); }
 .table-note { padding-top: 13px; }
 .chart-label { position: absolute; white-space: nowrap; line-height: 1; }
 .chart-mark { position: absolute; }
 table { width: 100%; border-collapse: collapse; table-layout: auto; font-size: 12px; }
-thead { background: #edf0fc; color: #353f70; }
+thead { border-bottom: 1px solid var(--rule); color: var(--muted); }
 th, td { padding: 12px 8px; text-align: right; vertical-align: middle; }
 th:first-child, td:first-child { text-align: left; }
-tbody tr { border-bottom: 1px solid #e6e9f2; }
-tbody tr.highlight { background: #f0f1ff; color: #3334a7; font-weight: 650; }
+tbody tr { border-bottom: 1px solid var(--rule-soft); }
+tbody tr.highlight { background: var(--highlight); color: #104e9d; font-weight: 700; }
 tbody th { font-weight: 650; }
-tbody th small { display: block; margin-top: 3px; font-weight: 400; color: #525e75; }
+tbody th small { display: block; margin-top: 3px; font-weight: 400; color: var(--muted); }
 .arch {
   display: grid; grid-template-columns: .85fr 1.9fr .9fr;
   gap: 18px; align-items: stretch;
 }
-.arch section { border: 1px solid #dce1f1; border-radius: 14px; padding: 17px; }
-.arch h2 { margin: 0 0 12px; font-size: 16px; }
+.arch section { border-left: 1px solid var(--rule-soft); padding: 14px 14px 12px; }
+.arch section:first-child { border: 0; padding-left: 0; }
+.arch h2 { margin: 0 0 12px; font-size: 16px; color: var(--blue); }
 .arch span { display: block; padding: 8px 0; font-size: 13px; }
-.arch .mix { background: #f2f3ff; border-color: #dcdfff; }
+.arch .mix { background: var(--strip); border-color: var(--rule); }
 .layers { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 10px; }
 .layers b {
-  background: #fff; border: 1px solid #dce1f1; border-radius: 7px;
+  background: #f8fbff; border: 1px solid var(--rule-soft);
   font-size: 12px; padding: 9px 4px; text-align: center;
 }
-.layers .sparse { background: #4649bb; border-color: #4649bb; color: #fff; }
+.layers .sparse { background: var(--highlight); border-color: var(--rule); color: #104e9d; }
 """
 
 
@@ -494,6 +497,7 @@ def _write_figure(
 ) -> Path:
     width, height = size
     style = f"@page {{ size: {width}px {height + 3}px; margin: 0; }}\n{_FIGURE_CSS}"
+    theme = _esc(Path(os.path.relpath(RESEARCH_STYLE, path.parent)).as_posix())
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         f"""<!doctype html>
@@ -502,6 +506,7 @@ def _write_figure(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{_esc(title)}</title>
+<link rel="stylesheet" href="{theme}">
 <style>{style}</style>
 </head>
 <body>
@@ -565,7 +570,7 @@ class _Chart:
 
     def text(
         self, x: float, y: float, label: str, size: float = 14, weight: str = "400",
-        fill: str = "#202747", anchor: str = "start",
+        fill: str = "#15294d", anchor: str = "start",
     ) -> None:
         offset = {"start": 0, "middle": -50, "end": -100}[anchor]
         self.body.append(
@@ -590,8 +595,8 @@ def _blend_hex(c1: str, c2: str, t: float) -> str:
 
 def _diverging_color(z: float, vlim: float) -> str:
     if z >= 0:
-        return _blend_hex("#FFFFFF", "#484cc3", min(1.0, z / max(vlim, 1e-6)))
-    return _blend_hex("#FFFFFF", "#a96348", min(1.0, -z / max(vlim, 1e-6)))
+        return _blend_hex("#FFFFFF", "#1768d2", min(1.0, z / max(vlim, 1e-6)))
+    return _blend_hex("#FFFFFF", "#c66d52", min(1.0, -z / max(vlim, 1e-6)))
 
 
 # =============================================================================
@@ -737,18 +742,18 @@ class _Panel:
     y_format: str = ".2f"
 
 
-ACCENT = "#484cc3"
-INK = "#202747"
-MUTED = "#525e75"
-GRID = "#e4e8f2"
-PALETTE = ["#5d6679", "#936129", "#427d83", "#a65072", "#5877a7", ACCENT]
+ACCENT = "#1768d2"
+INK = "#15294d"
+MUTED = "#435a7b"
+GRID = "#d2e0ee"
+PALETTE = ["#62778f", "#b85a37", "#268674", "#8c5880", "#6284aa", ACCENT]
 VEP_TICKS = [(math.log2(n), f"{n // 1024}k") for n in VEP_LENGTHS]
 
 
 def _heading(doc: _Chart, title: str, detail: str) -> None:
-    doc.text(24, 33, title, size=24, weight="700", fill=INK)
-    doc.text(24, 56, detail, size=14, fill=MUTED)
-    doc.line(24, 73, doc.w - 24, 73, stroke=GRID, sw=1)
+    doc.body.append(
+        f'<header class="chart-heading"><h1>{_esc(title)}</h1><p>{_esc(detail)}</p></header>'
+    )
 
 
 def _plot(doc: _Chart, panel: _Panel, series: list[_Series], *, markers: bool = True) -> None:
@@ -838,7 +843,7 @@ def _generate_fig2_html(logs_dir: Path, out_path: Path) -> list[Path]:
     ]
     curriculum = [
         _Series(row["label"], [(x / 1000, y) for x, y in row["pts"]],
-                ACCENT if i >= 3 else "#77818d")
+                ACCENT if i >= 3 else "#6f849c")
         for i, row in enumerate(stages)
     ]
     limits = [y for row in variants for _, y in row.points]
@@ -855,7 +860,7 @@ def _generate_fig2_html(logs_dir: Path, out_path: Path) -> list[Path]:
                       [stage_bottom + (stage_top - stage_bottom) * i / 4 for i in range(5)],
                       "Processed bases (billions)"), curriculum, markers=False)
     _legend(doc, variants, 397)
-    doc.text(28, 440, "Panel B: slate = initial training; indigo = continued training. Validation draws can differ by stage.", 13, fill=MUTED)
+    doc.text(28, 440, "Panel B: slate = initial training; blue = continued training. Validation draws can differ by stage.", 13, fill=MUTED)
     return [doc.save(out_path)]
 
 
@@ -1649,6 +1654,7 @@ def generate_html_preview(figures_dir: Path, out_path: Path) -> Path:
             f'<a href="{_esc(relative.with_suffix(".pdf").as_posix())}">PDF</a></div></article>'
         )
     body = "\n".join(items)
+    theme = _esc(Path(os.path.relpath(RESEARCH_STYLE, out_path.parent)).as_posix())
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(
         f"""<!doctype html>
@@ -1657,15 +1663,14 @@ def generate_html_preview(figures_dir: Path, out_path: Path) -> Path:
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chromis | Figures and poster</title>
+<link rel="stylesheet" href="{theme}">
 <style>
-* {{ box-sizing: border-box; }}
-body {{ margin: 0; background: #f3f4fb; color: #202747; font: 1rem Inter, system-ui, sans-serif; }}
+body {{ margin: 0; background: var(--wash); }}
 main {{ max-width: 1100px; margin: auto; padding: 36px 22px; }}
-header {{ border-bottom: 1px solid #d9dff1; padding-bottom: 22px; margin-bottom: 22px; }}
+header {{ border-bottom: 1px solid var(--rule); padding-bottom: 22px; margin-bottom: 22px; }}
 h1 {{ margin: 0 0 14px; letter-spacing: -.04em; font-size: clamp(2rem, 6vw, 3.4rem); }}
 h2 {{ font-size: 17px; margin: 0; padding: 14px 16px 0; }}
-a {{ color: #4045a7; text-underline-offset: 3px; }}
-article {{ margin-bottom: 20px; background: white; border: 1px solid #dfe4f3; border-radius: 14px; }}
+article {{ margin-bottom: 20px; background: var(--paper); border-top: 1px solid var(--rule); }}
 .figure {{ display: block; padding: 10px; }}
 img {{ width: 100%; height: auto; display: block; }}
 .links, nav {{ display: flex; flex-wrap: wrap; gap: 18px; }}

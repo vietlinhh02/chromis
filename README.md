@@ -105,8 +105,9 @@ contexts up to 32,768 bp. Processed bases count sampled windows with multiplicit
 - **Artifacts.** Rebuild table macros with `python scripts/make_figures.py --tables`
   in the evaluation environment. The [manuscript source](paper/main.tex) uses the
   generated macros, [figures](paper/figures), and [bibliography](paper/references.bib).
-  The figures and [poster](paper/poster.html) use editable HTML/CSS. To rebuild PNG
-  and PDF exports, run `python scripts/make_figures.py` in an environment with Playwright
+  The figures and [A0 poster](paper/poster.html) share an editable
+  [research template](paper/research-template.css). Install Google Sans for matching
+  renders. To rebuild PNG and PDF exports, run `python scripts/make_figures.py` in an environment with Playwright
   and Chromium. Use `--html-only` to regenerate the figure sources without a browser.
   Checkpoint weights and raw GRCh38 files are outside this repository.
 
