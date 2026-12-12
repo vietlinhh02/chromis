@@ -25,7 +25,7 @@ to the private repository.
 ### 1. Clone and run the CPU checks
 
 ```bash
-git clone https://github.com/vietlinhh02/chromis.git
+git clone https://github.com/vietlinhh02/chromis-clean.git
 cd chromis
 uv venv --python 3.13
 uv pip install -e .
@@ -68,7 +68,9 @@ binary sequence files under `data/processed/grch38/`. Use that path with the
 trainer's `--data-dir` and one of the [experiment configs](configs).
 The [experiment report](experiments/RESULTS.md) describes the split, model,
 and training budget for each comparison. Original checkpoints require
-separate access.
+separate access. For checkpoint transfers, pass your authorized Hub repository
+with `--hf-repo` for training and evaluation, or `--repo`
+for `scripts/hf_sync.py`.
 
 ## Reported results
 
