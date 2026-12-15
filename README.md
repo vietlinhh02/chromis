@@ -1,12 +1,15 @@
 # Chromis
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25229630.svg)](https://doi.org/10.5281/zenodo.25229630)
+
 Chromis is a bidirectional DNA sequence model for studying long-range context in the
 human reference genome. It processes one base per token and uses a paired-strand
 architecture to preserve reverse-complement (RC) symmetry.
 
+[Preprint (Zenodo DOI)](https://doi.org/10.5281/zenodo.25229630) ·
 [Manuscript](paper/Chromis-paper.pdf) · [Research poster](paper/poster.html) · [Figure preview](paper/preview.html) ·
 [Results and protocols](experiments/RESULTS.md) · [Run artifacts](experiments/logs) ·
-[Compute collaboration](#compute-collaboration)
+[Compute & Funding Proposal](docs/COMPUTE_PROPOSAL.md)
 
 ![Chromis architecture diagram showing paired DNA strands and a hybrid sequence mixer](paper/figures/fig1_architecture.png)
 
@@ -115,19 +118,22 @@ contexts up to 32,768 bp. Processed bases count sampled windows with multiplicit
 
 ## Compute collaboration
 
-We are seeking GPU credits, cluster time, or a research collaboration to evaluate
-the [approximately 100M-active parameter configuration](configs/flagship_100m_long.yaml)
-on human reference DNA. A short hardware calibration will establish memory use,
-throughput, and the cost of a staged training run.
+Under an audited self-funded budget of **1,043.20 Google Colab units (~$100)**, we pretrained
+the 60M-family checkpoints (`Chromis-60M-ext`, 65.23M active / 79.20M total parameters,
+2.70B processed bases) and achieved **0.00% observed RC-flip** on NT-18 and GB-8 frozen
+probes. We are seeking GPU credits, cluster time, micro-grants, or a research collaboration
+to scale Chromis to **100M–300M active parameters**, **35B+ processed bases across
+multi-species genomes**, and **131 kbp native context**, starting from the
+[approximately 100M-active parameter configuration](configs/flagship_100m_long.yaml).
 
-The proposed study will compare the larger model with the 60M-family checkpoints at
-matched training exposure where feasible, complete the outstanding GB-8 fine-tuning
-runs, and publish configurations, run logs, and both positive and negative results.
-GPU-hour targets can be scoped with the provider after calibration.
-See the [compute partnership proposal](docs/COMPUTE_PROPOSAL.md) for milestones and deliverables.
+The proposed study will compare the scaled model against published baselines at matched
+training exposure, complete the outstanding GB-8 fine-tuning runs, release all open weights
+on Hugging Face, and submit the full study to a peer-reviewed venue.
+See the [compute & funding proposal](docs/COMPUTE_PROPOSAL.md) for verified results,
+milestones, and budget estimates.
 
 For compute or research collaboration, contact the
-[repository maintainer](https://github.com/vietlinhh02).
+[repository maintainer](https://github.com/vietlinhh02) (`2022606767@st.haui.edu.vn`).
 
 ## Repository layout
 
@@ -141,5 +147,16 @@ For compute or research collaboration, contact the
 | [`paper/`](paper) | Manuscript and figures |
 | [`docs/archive/`](docs/archive) | Original research plan |
 
-If you refer to this project, cite the manuscript title and link to the Git commit or
-release you used.
+## Citation
+
+If you refer to this project, please cite the Zenodo preprint:
+
+```bibtex
+@misc{nguyen2026chromis,
+  title  = {Chromis: Bidirectional Hybrid Gated DeltaNet with Block-Sparse Attention and Reverse-Complement Per-Layer k-mer Embeddings for Long-Range Genomic Modeling},
+  author = {Nguyen, Viet Linh},
+  year   = {2026},
+  doi    = {10.5281/zenodo.25229630},
+  url    = {https://doi.org/10.5281/zenodo.25229630}
+}
+```
